@@ -5787,13 +5787,47 @@ function jobTeamCard(){ const p = projOf(W), ro = lock();
     <span class="k lbl">Estimator</span><span class="v">${esc(p.est||'Unassigned')}</span><span></span>
     ${CROLES.map(r=>{ const f = CROLE_KEY[r]; return `<span class="k lbl">${r}</span><span class="v">${avSel('jt.'+f, p[f]||'', contactOpts(r, p[f]), `setJobContact('${f}', this.value)`)}</span><span></span>`; }).join('')}</div></fieldset></div>`; }
 
+// ---------- Move your setup: carry what was entered by hand in one browser (contacts, photos, team photos, T&C templates) into another, such as the live app ----------
+// Prototype data lives in each browser's own storage, so it does not travel with the code. This packs it into one file and merges it back in.
+function setupPack(){ const st = tcStore();
+  return {kind:'estimating-hub-setup', v:1, at:new Date().toISOString(), from:ME.name,
+    contacts:dirInit().contacts.map(c=>({...c})), team:TEAM.map(t=>({name:t.name, role:t.role, avatar:t.avatar||'', hub:t.hub||'', active:t.active!==false})),
+    tc:{stdName:st.stdName||'', stdNote:st.stdNote||'', stdCat:st.stdCat||'', cats:st.cats||null, versions:st.versions||[], vars:st.vars||[]},
+    me:{key:ME.key, name:ME.name, avatar:ME.avatar||'', avatars:ME.avatars||{}}, weekHrs:TCFG.weekHrs}; }
+function setupCounts(p){ const c = p.contacts||[], t = p.team||[];
+  return [[c.length, 'contacts'], [c.filter(x=>x.avatar).length, 'contact photos'], [t.filter(x=>x.avatar).length, 'team photos'], [((p.tc||{}).vars||[]).length, 'T&C templates'], [((p.tc||{}).versions||[]).length, 'company T&C versions']]; }
+function setupDownload(){ const p = setupPack(); saveFile(`estimating-hub-setup-${TODAY}.json`, JSON.stringify(p), 'application/json'); }
+function setupPick(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = () => { const f = i.files && i.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => setupLoad(String(r.result||'')); r.readAsText(f); }; i.click(); }
+function setupLoad(txt){ let p; try { p = JSON.parse(txt); } catch (e) { toast("That file isn't a setup file."); return; }
+  if (!p || p.kind!=='estimating-hub-setup') { toast("That file isn't a setup file."); return; }
+  if (DMODE==='sample') { confirmAsk({title:'Load into sample data?', ok:'Load into sample anyway', body:'<p>You are looking at sample data, so the setup would land in the sample set. Switch the Sample data toggle off first to load it into your live data.</p>'}, ()=>setupApply(p)); return; }
+  setupApply(p); }
+function setupApply(p){ const D = dirInit(), low = s => String(s||'').trim().toLowerCase(); let cAdd = 0, cUpd = 0, tUpd = 0, vAdd = 0, vVer = 0; const skipped = [];
+  (p.contacts||[]).forEach(c=>{ if (!c || !c.name) return; const ex = D.contacts.find(x=>low(x.name)===low(c.name) && (x.role===c.role || !x.role || !c.role));
+    if (ex) { let ch = false; ['avatar','team','email','role'].forEach(k=>{ if (c[k] && ex[k]!==c[k]) { ex[k] = c[k]; ch = true; } }); if (c.active===false && ex.active!==false) { ex.active = false; ch = true; } if (ch) cUpd++; }
+    else { D.contacts.push({...c, id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}); cAdd++; } });
+  (p.team||[]).forEach(t=>{ const ex = TEAM.find(x=>low(x.name)===low(t.name)); if (!ex) { skipped.push(t.name); return; } let ch = false; if (t.avatar && ex.avatar!==t.avatar) { ex.avatar = t.avatar; ch = true; } if (t.role && ex.role!==t.role) { ex.role = t.role; ch = true; } if (ch) tUpd++; });
+  const st = tcStore(), T = p.tc||{};
+  ['stdName','stdNote','stdCat'].forEach(k=>{ if (T[k] && !st[k]) st[k] = T[k]; }); if (T.cats && !st.cats) st.cats = T.cats;
+  st.vars = st.vars || []; (T.vars||[]).forEach(v=>{ if (!st.vars.some(x=>x.id===v.id || low(x.name)===low(v.name))) { st.vars.push({...v}); vAdd++; } });
+  (T.versions||[]).forEach(v=>{ if (!st.versions.some(x=>x.n===v.n)) { st.versions.push({...v}); vVer++; } }); st.versions.sort((a,b)=>a.n-b.n);
+  if (p.me && p.me.key===ME.key && p.me.avatar && !ME.avatar) { ME.avatar = p.me.avatar; try { localStorage.setItem('eh-pw-me', JSON.stringify(ME)); } catch (e) {} }
+  scheduleSave(); render();
+  S.setupDone = {cAdd, cUpd, tUpd, vAdd, vVer, skipped}; render(); toast('Setup loaded.'); }
+function setSetup(){ const p = setupPack(), d = S.setupDone;
+  return setHead('Move your setup', 'Everything entered by hand lives in the browser it was entered in: contacts and their photos, team photos, and Terms & Conditions templates. Download it here, then load it into the live app.') +
+  `<div class="card setupc"><h3>In this browser</h3><div class="setupn">${setupCounts(p).map(([n,l])=>`<span><b class="num">${n}</b><small>${l}</small></span>`).join('')}</div>
+    <p class="mut sm">Shows, workbooks, and rates are not included. Shows and workbooks in this browser are sample data, and rates come from the published rate card.</p>
+    <div class="setupb"><button class="btn ink" onclick="setupDownload()">${ico('export')} Download setup</button><button class="btn" onclick="setupPick()">${ico('up')} Load a setup file</button></div>
+    ${d ? `<div class="setupd"><b>Loaded.</b> ${d.cAdd} contacts added, ${d.cUpd} updated, ${d.tUpd} team members updated, ${d.vAdd} T&C templates added, ${d.vVer} company T&C versions added.${d.skipped.length?` Not on the team here, so skipped: ${d.skipped.map(esc).join(', ')}. Add them in Team members, then load the file again.`:''}</div>` : ''}
+    <p class="mut sm">Loading never deletes anything. It adds what is missing and fills in photos, teams, and roles. Team access and roles stay as set in Access.</p></div>`; }
 // ---------- Settings ----------
 const SET_NAV = [['Account', [['profile','Profile','user'],['notifications','Notifications','bell'],['appearance','Appearance','sun'],['signin','Sign-in','key']]],
   ['Workspace', [['rates','Rate cards','rates'],['terms','Terms & Conditions','terms'],['timeline','Timeline','cal']]],
-  ['Admin', [['team','Team members','h-team'],['contacts','Cross-department','contacts'],['access','Access','shield'],['rewards','Steelhead Rewards','spark'],['fbinbox','Feedback inbox','chat']]]];
+  ['Admin', [['team','Team members','h-team'],['contacts','Cross-department','contacts'],['access','Access','shield'],['rewards','Steelhead Rewards','spark'],['fbinbox','Feedback inbox','chat'],['setup','Move your setup','export']]]];
 function setNav(){ return SET_NAV.filter(([g])=>g!=='Admin' || isAdminish()); }
 function settingsView(){ const nav = setNav(), all = nav.flatMap(g=>g[1]); let t = S.stab; if (!all.some(x=>x[0]===t)) t = S.stab = 'profile';
-  const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, team:setTeamPage, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true)}[t]();
+  const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, team:setTeamPage, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
   return `<div class="setwrap"><nav class="setnav" aria-label="Settings">${nav.map(([g, items])=>`<p class="setg">${g}</p>${items.map(([k,l,ic])=>`<button class="${k===t?'on':''}" ${k===t?'aria-current="page"':''} onclick="S.stab='${k}';render()">${ico(ic)}<span>${l}</span>${k==='rewards'&&!rwCfg().on?'<em class="setoff">Off</em>':''}</button>`).join('')}`).join('')}</nav>
     <div class="setmain" data-sk="setmain:${t}">${body}</div></div>`; }
 const setHead = (title, lead, act='') => `<div class="sethead"><div><h2>${title}</h2>${lead?`<p class="mut">${lead}</p>`:''}</div>${act}</div>`;
