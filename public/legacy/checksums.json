@@ -1,0 +1,42 @@
+[
+ {
+  "file": "head-meta.html",
+  "bytes": 260,
+  "sha256_16": "676299d8f7295238"
+ },
+ {
+  "file": "hub-1.css",
+  "bytes": 372,
+  "sha256_16": "a4a477526673b7cb"
+ },
+ {
+  "file": "hub-2.css",
+  "bytes": 674946,
+  "sha256_16": "06255ccc10683028"
+ },
+ {
+  "file": "hub-3.css",
+  "bytes": 14529,
+  "sha256_16": "593195cbc5a82cb0"
+ },
+ {
+  "file": "hub-4.css",
+  "bytes": 7071,
+  "sha256_16": "d5512db15b6a8f0c"
+ },
+ {
+  "file": "shell.html",
+  "bytes": 257,
+  "sha256_16": "94a4b90024f83deb"
+ },
+ {
+  "file": "hub-app.js",
+  "bytes": 2795766,
+  "sha256_16": "56641204e0587e38"
+ },
+ {
+  "file": "hub-summary.js",
+  "bytes": 16093,
+  "sha256_16": "050873ec76595afe"
+ }
+]

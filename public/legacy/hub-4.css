@@ -1,0 +1,61 @@
+
+/* ---------- Summary dock and Summary card (V62) ---------- */
+#sumdock{position:fixed;top:8px;left:0;width:0;z-index:30;height:46px;display:flex;align-items:center;gap:4px;padding:0 6px 0 4px;
+  background:color-mix(in srgb,var(--eh-surface) 86%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(18px);backdrop-filter:saturate(1.4) blur(18px);
+  border:1px solid var(--eh-border);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.10);color:var(--eh-ink);
+  opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .16s ease,transform .16s ease;overflow:hidden;contain:layout paint}
+#sumdock.on{opacity:1;transform:none;pointer-events:auto}
+#sumdock .sdk{display:grid;gap:0;padding:4px 12px;min-width:0;border-radius:10px;line-height:1.1;white-space:nowrap}
+#sumdock .sdk + .sdk{box-shadow:-1px 0 0 var(--eh-border-soft)}
+#sumdock .sdk span{font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--eh-muted)}
+#sumdock .sdk b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#sumdock .sdk.ok b{color:var(--eh-ok-ink)} #sumdock .sdk.low{background:var(--eh-warn-surface)} #sumdock .sdk.low b{color:var(--eh-warn-ink)}
+#sumdock .sdsp{flex:1;min-width:8px}
+#sumdock .sdd{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:500;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis;background:var(--eh-surface-2);color:var(--eh-ink-soft)}
+#sumdock .sdd b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--eh-ink)} #sumdock .sdd.dn b{color:var(--eh-warn-ink)}
+#sumdock .sdstep{font-size:12px;color:var(--eh-muted);white-space:nowrap;padding:0 8px;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#sumdock .sdstep b{color:var(--eh-ink);font-weight:600}
+#sumdock .sdbtn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:1px solid var(--eh-border);border-radius:9px;background:var(--eh-surface);color:var(--eh-ink);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+#sumdock .sdbtn:hover{border-color:var(--eh-border-strong);background:var(--eh-surface-2)} #sumdock .sdbtn svg{width:15px;height:15px;color:var(--eh-muted)}
+#sumdock .sdbtn b{font-size:11px;font-weight:600;padding:1px 6px;border-radius:99px;background:var(--eh-surface-3)} #sumdock .sdbtn.hot b{background:var(--eh-pink);color:#fff}
+#sumdock .sdbtn.on{border-color:var(--eh-pink);box-shadow:inset 0 0 0 1px var(--eh-pink)} #sumdock .sdbtn.on svg{color:var(--eh-pink)}
+#sumdock button:focus-visible,#sumcard button:focus-visible{outline:2px solid var(--eh-pink);outline-offset:2px}
+@media (max-width:1180px){#sumdock .sdk.cost,#sumdock .sdk.mu,#sumdock .sdstep{display:none}}
+@media (max-width:760px){#sumdock .sdd,#sumdock .sdk.tax,#sumdock .sdbtn span{display:none}#sumdock .sdk{padding:4px 9px}}
+
+#sumcard{position:fixed;z-index:39;width:340px;max-width:calc(100vw - 24px);color:var(--eh-ink);background:color-mix(in srgb,var(--eh-surface) 92%,transparent);
+  -webkit-backdrop-filter:saturate(1.4) blur(22px);backdrop-filter:saturate(1.4) blur(22px);border:1px solid var(--eh-border);border-radius:18px;
+  box-shadow:0 24px 60px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.05);overflow:hidden;display:none;animation:fadeIn .14s ease}
+#sumcard.on{display:block}
+#sumcard .sch{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 12px;cursor:grab;user-select:none;touch-action:none;border-bottom:1px solid var(--eh-border-soft)}
+#sumcard.drag .sch{cursor:grabbing}
+#sumcard .sch .grip{width:16px;height:16px;color:var(--eh-muted);flex:0 0 auto} #sumcard .sch .grip svg{width:16px;height:16px}
+#sumcard .sch>div{flex:1;min-width:0;display:grid;line-height:1.2} #sumcard .sch b{font-size:14px;font-weight:600}
+#sumcard .sch small{font-size:11.5px;color:var(--eh-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sumcard .scib{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--eh-muted);cursor:pointer;flex:0 0 auto}
+#sumcard .scib:hover{background:var(--eh-surface-2);color:var(--eh-ink)} #sumcard .scib svg{width:16px;height:16px}
+#sumcard .scb{max-height:calc(100dvh - 140px);overflow:auto;padding:6px 16px 14px;scrollbar-width:thin;scrollbar-color:var(--eh-border) transparent}
+#sumcard .scb::-webkit-scrollbar{width:6px} #sumcard .scb::-webkit-scrollbar-thumb{background:var(--eh-border);border-radius:6px} #sumcard .scb::-webkit-scrollbar-track{background:transparent}
+#sumcard .scr{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px}
+#sumcard .scr span{color:var(--eh-ink-soft);min-width:0} #sumcard .scr span small{display:block;font-size:11px;color:var(--eh-muted);margin-top:1px}
+#sumcard .scr b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sumcard .scr.ok b{color:var(--eh-ok-ink)} #sumcard .scr.low b{color:var(--eh-warn-ink)} #sumcard .scr.neg b{color:var(--eh-pink-dark)}
+#sumcard .scrule{height:1px;background:var(--eh-border-soft);margin:6px 0}
+#sumcard .schero{display:grid;gap:2px;margin:8px -4px;padding:12px 14px;border-radius:14px;background:var(--eh-surface-2)}
+#sumcard .schero span{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--eh-muted)}
+#sumcard .schero b{font-size:26px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.15}
+#sumcard .schero em{font-style:normal;font-size:11.5px;color:var(--eh-muted)}
+#sumcard .scr.all{font-size:14px;padding-top:9px} #sumcard .scr.all span{color:var(--eh-ink);font-weight:600}
+#sumcard .scmode{display:flex;align-items:flex-start;gap:8px;margin-top:8px;padding:9px 11px;border-radius:11px;border:1px solid var(--eh-border-soft);font-size:12px;color:var(--eh-ink-soft)}
+#sumcard .scmode svg{width:15px;height:15px;color:var(--eh-pink);flex:0 0 auto;margin-top:1px}
+#sumcard .sctab{margin-top:10px;padding:10px 12px;border-radius:12px;border-left:3px solid var(--eh-pink);background:var(--eh-pink-soft);font-size:12px;color:var(--eh-ink-soft)}
+#sumcard .sctab.zero{border-left-color:var(--eh-border);background:var(--eh-surface-2)}
+#sumcard .sctab b{color:var(--eh-ink);font-weight:600} #sumcard .sctab .num{font-variant-numeric:tabular-nums}
+#sumcard .sctab .scdl{display:flex;gap:14px;margin-top:4px;font-size:13px}
+#sumcard .sctab button{margin-top:6px}
+/* Minimized: one line, still draggable */
+#sumcard.min{width:auto;border-radius:14px} #sumcard.min .scb{display:none} #sumcard.min .sch{border-bottom:0;padding:6px 6px 6px 10px}
+#sumcard.min .sch small{display:none} #sumcard.min .sch b{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sumcard.min .sch b i{font-style:normal;color:var(--eh-muted);font-weight:500;margin-left:6px}
+.wbt.on{border-color:var(--eh-pink);box-shadow:inset 0 0 0 1px var(--eh-pink)} .wbt.on svg{color:var(--eh-pink)}
+@media (prefers-reduced-motion:reduce){#sumdock,#sumcard{transition:none;animation:none}}
