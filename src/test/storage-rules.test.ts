@@ -6,10 +6,15 @@ import {
   buildRCS,
   buildTimeOff,
   diff,
+  maySave,
   onRemoteSave,
+  ownViewTime,
   projectRow,
   saveOutcome,
+  startMode,
+  timeKeys,
   timeOffRow,
+  withViewTime,
   workbookRow,
   workbookStatus,
 } from "@/legacy/storage-rules";
@@ -244,5 +249,41 @@ describe("time off", () => {
       JSON.stringify(entry),
     );
     expect(buildTimeOff([row], new Map())[0]).toMatchObject({ reason: "" });
+  });
+});
+
+describe("sample data", () => {
+  it("opens on live data unless this browser was left on the sample set", () => {
+    expect(startMode(null)).toBe("clean");
+    expect(startMode("clean")).toBe("clean");
+    expect(startMode("anything")).toBe("clean");
+    expect(startMode("sample")).toBe("sample");
+  });
+
+  it("is saved by admins only; live data is saved by everyone", () => {
+    expect(maySave("sample", false)).toBe(false);
+    expect(maySave("sample", true)).toBe(true);
+    expect(maySave("live", false)).toBe(true);
+    expect(maySave("live", true)).toBe(true);
+  });
+});
+
+describe("time spent viewing a colleague's version", () => {
+  const naomi = { u: "Naomi Maggio", s: "2026-12-10T17:00:00.000Z", secs: 600 };
+  const liz1 = { u: "Liz Tran", s: "2026-12-11T18:00:00.000Z", secs: 120 };
+  const liz2 = { u: "Liz Tran", s: "2026-12-11T19:00:00.000Z", secs: 60 };
+
+  it("saves only this person's sittings that the version itself does not hold", () => {
+    const server = timeKeys({ time: [naomi, liz1] });
+    expect(ownViewTime({ time: [naomi, liz1, liz2] }, server, "Liz Tran")).toEqual([liz2]);
+    expect(ownViewTime({ time: [naomi, liz1] }, server, "Liz Tran")).toEqual([]);
+    expect(ownViewTime({}, new Set(), "Liz Tran")).toEqual([]);
+  });
+
+  it("shows each sitting once, and leaves a version with nothing to add untouched", () => {
+    const doc = { id: "w1", time: [naomi, liz1] };
+    expect(withViewTime(doc, [liz1])).toBe(doc);
+    expect(withViewTime(doc, [liz1, liz2, liz2])).toEqual({ id: "w1", time: [naomi, liz1, liz2] });
+    expect(withViewTime({ id: "w2" }, [liz2])).toEqual({ id: "w2", time: [liz2] });
   });
 });

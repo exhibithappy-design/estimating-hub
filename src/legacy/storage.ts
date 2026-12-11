@@ -16,11 +16,16 @@ import {
   buildTimeOff,
   datasetOf,
   diff,
+  maySave,
   onRemoteSave,
   otherDataset,
+  ownViewTime,
   projectRow,
   saveOutcome,
+  startMode,
+  timeKeys,
   timeOffRow,
+  withViewTime,
   workbookRow,
   workbookStatus,
   type Dataset,
@@ -32,7 +37,8 @@ import {
 const STORE_KEY = "eh-pw-v3-state-11"; // the prototype's STORE_KEY
 const LOCAL_KEY = "eh-pw-v3-state-11.local"; // the browser-only copy, set aside while signed in
 const OWNER_KEY = "eh-cloud-owner";
-const MODE_KEY = "eh-cloud-mode";
+/** Which data set this browser was left on; cleared at sign-in, so that opens on live data. */
+export const MODE_KEY = "eh-hub-data-mode";
 const DATASETS: Dataset[] = ["sample", "live"];
 const CHUNK = 25;
 
@@ -42,6 +48,7 @@ const DENIED =
   "Only the assigned estimator or an admin can change this one. Your changes to it are not saved.";
 const LOCKED = "Issued and signed versions are read only. That change was not saved.";
 const FAILED = "Some changes could not be saved. Check your connection, then reload.";
+const PRACTICE = "Sample data is on, for practice. Changes you make here are not saved.";
 const NOT_LOADED =
   "Your work could not be loaded from Lovable Cloud. Reload to try again. Nothing in this session is saved.";
 
@@ -118,6 +125,7 @@ const base = {
   contacts: new Map<string, string>(),
   feedback: new Map<string, string>(),
   timeOff: new Map<string, string>(),
+  viewTime: new Map<string, string>(),
   versions: new Set<string>(),
   draft: "",
   tcfg: undefined as string | undefined,
@@ -133,6 +141,10 @@ const lockedDocs = perSet(() => new Map<string, Doc>());
 // Who the server says owns each project: only that estimator, or an admin, may change it
 // and its versions.
 const owners = perSet(() => new Map<string, string | null>());
+// Live versions only. Time spent in a version that is someone else's to change is kept beside
+// it: everyone's such sittings, and the sittings the server's own copy of each version holds.
+const viewExtras = new Map<string, Doc[]>();
+const serverTime = new Map<string, Set<string>>();
 // Records this page stopped saving: someone else has a newer copy, or it is not ours to change.
 const blocked = new Set<string>();
 // A data set that was reset in this browser; the saved copy is left alone.
@@ -172,9 +184,12 @@ function trackOwner(d: Dataset, project: Doc): void {
   owners[d].set(String(project["id"]), typeof project["est"] === "string" ? project["est"] : null);
 }
 
-/** Admins change anything; an estimator changes their own projects and those projects' versions. */
+/**
+ * Admins change anything; an estimator changes their own projects and those projects' versions.
+ * The sample set is never sent by an estimator, so anything in it may be tried out.
+ */
 function editable(table: Table, d: Dataset, doc: Doc): boolean {
-  if (!ctx || ctx.admin) return true;
+  if (!ctx || ctx.admin || d === "sample") return true;
   const pid = String(table === "projects" ? doc["id"] : doc["pid"]);
   return !owners[d].has(pid) || owners[d].get(pid) === ctx.self.name;
 }
@@ -239,7 +254,8 @@ interface RecordRow {
 
 async function fetchState(state: SessionState, userId: string): Promise<string> {
   const admin = state.self.role === "Admin";
-  const sets: Dataset[] = admin ? DATASETS : ["live"];
+  // Everyone reads both sets; who may save which is decided in maySave and by the database.
+  const sets: Dataset[] = DATASETS;
   const [
     projects,
     workbooks,
@@ -252,6 +268,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     settings,
     off,
     reasons,
+    viewed,
   ] = await Promise.all([
     db.from("projects").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
     db.from("workbooks").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
@@ -277,6 +294,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     db.from("settings").select("doc").eq("key", "TCFG"),
     db.from("time_off").select("id,doc").order("created_at").order("id"),
     db.from("time_off_reasons").select("time_off_id,reason"),
+    db.from("view_time").select("workbook_id,user_id,entries").eq("dataset", "live"),
   ]);
 
   const projectRows = rows<RecordRow>(projects);
@@ -290,6 +308,12 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   const settingRows = rows<{ doc: Doc }>(settings);
   const offRows = rows<{ id: string; doc: Doc | null }>(off);
   const reasonRows = rows<{ time_off_id: string; reason: string }>(reasons);
+  const viewRows = rows<{ workbook_id: string; user_id: string; entries: unknown }>(viewed);
+  for (const r of viewRows) {
+    const entries = Array.isArray(r.entries) ? (r.entries as Doc[]) : [];
+    viewExtras.set(r.workbook_id, [...(viewExtras.get(r.workbook_id) ?? []), ...entries]);
+    if (r.user_id === userId) base.viewTime.set(r.workbook_id, JSON.stringify(entries));
+  }
 
   const RCS = buildRCS(rateRows);
   if (!RCS) throw new Error("No published rate card in the database");
@@ -299,7 +323,12 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   const setFor = (d: Dataset): SetData & { empty: boolean } => {
     const PROJ = projectRows.filter((r) => r.dataset === d).map((r) => r.doc);
     const WBK: Record<string, Doc> = {};
-    workbookRows.filter((r) => r.dataset === d).forEach((r) => (WBK[r.id] = r.doc));
+    workbookRows
+      .filter((r) => r.dataset === d)
+      .forEach((r) => {
+        const extras = d === "live" ? viewExtras.get(r.id) : undefined;
+        WBK[r.id] = extras ? withViewTime(r.doc, extras) : r.doc;
+      });
     const mine = markRows.find((r) => r.dataset === d);
     const readIds = mine
       ? new Set(Array.isArray(mine.read_notes) ? (mine.read_notes as string[]) : [])
@@ -317,13 +346,12 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   };
 
   const saved = read(MODE_KEY);
-  const mode: Mode = !admin ? "clean" : saved === "clean" ? "clean" : "sample";
+  const mode: Mode = startMode(saved);
   const current = setFor(datasetOf(mode));
-  const other = admin ? setFor(otherDataset(datasetOf(mode))) : null;
-  const alt: SetData | null =
-    other && !other.empty
-      ? { PROJ: other.PROJ, WBK: other.WBK, NOTES: other.NOTES, MARKS: other.MARKS }
-      : null;
+  const other = setFor(otherDataset(datasetOf(mode)));
+  const alt: SetData | null = !other.empty
+    ? { PROJ: other.PROJ, WBK: other.WBK, NOTES: other.NOTES, MARKS: other.MARKS }
+    : null;
 
   const reasonOf = new Map(reasonRows.map((r) => [r.time_off_id, r.reason]));
   liveOoo = buildTimeOff(
@@ -341,6 +369,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     known.workbooks[r.dataset].set(r.id, r.updated_at);
     // r.doc is not the object the prototype gets: load() parses its own copy from the entry.
     trackLock(r.dataset, r.id, r.doc);
+    if (r.dataset === "live") serverTime.set(r.id, timeKeys(r.doc));
   }
   for (const r of noteRows) base.notes[r.dataset].add(r.id);
   for (const r of markRows) base.marks[r.dataset] = "";
@@ -461,7 +490,7 @@ function setsOf(st: Store): { dataset: Dataset; set: DataSet }[] {
   return out;
 }
 
-const mayWrite = (d: Dataset): boolean => !!ctx && (ctx.admin || d === "live") && !frozen.has(d);
+const mayWrite = (d: Dataset): boolean => !!ctx && maySave(d, ctx.admin) && !frozen.has(d);
 const blockKey = (table: Table, d: Dataset, id: string): string => `${table}/${d}/${id}`;
 
 interface WriteError {
@@ -839,15 +868,41 @@ async function syncShared(st: Store): Promise<void> {
   if (admin) await syncRateCards(st);
 }
 
+/**
+ * The time this person spent in live versions that are someone else's to change. The version
+ * itself is not theirs to save, so those sittings go to their own record beside it.
+ */
+async function syncViewTime(set: DataSet): Promise<void> {
+  if (!ctx || ctx.admin) return;
+  const me = ctx;
+  for (const doc of Object.values(set.WBK)) {
+    const id = String(doc["id"]);
+    if (!base.workbooks.live.has(id) || editable("workbooks", "live", doc)) continue;
+    const mine = ownViewTime(doc, serverTime.get(id) ?? new Set(), me.self.name);
+    const json = JSON.stringify(mine);
+    if (json === (base.viewTime.get(id) ?? "[]")) continue;
+    const key = { dataset: "live", workbook_id: id, user_id: me.userId };
+    const ok = await check(
+      mine.length
+        ? db
+            .from("view_time")
+            .upsert({ ...key, entries: mine }, { onConflict: "dataset,workbook_id,user_id" })
+        : db.from("view_time").delete().match(key),
+    );
+    if (ok) base.viewTime.set(id, json);
+  }
+}
+
 async function sync(): Promise<void> {
   if (!ctx) return;
   syncedSeq = editSeq;
   const st = bridge().get();
-  if (ctx.admin) quiet(() => localStorage.setItem(MODE_KEY, st.DMODE));
+  quiet(() => localStorage.setItem(MODE_KEY, st.DMODE));
   for (const { dataset, set } of setsOf(st)) {
     if (!mayWrite(dataset)) continue;
     await syncRecords(dataset, set);
     await syncNotesAndMarks(dataset, set);
+    if (dataset === "live") await syncViewTime(set);
   }
   await syncShared(st);
 }
@@ -959,6 +1014,14 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
     onScreen && st.S["layer"] === "wb" && st.S["wbId"] === id;
   const placeVersion = (row: { id: string; doc: Doc; updated_at: string }): void => {
     trackLock(d, row.id, structuredClone(row.doc));
+    if (d === "live") {
+      const keys = timeKeys(row.doc);
+      serverTime.set(row.id, keys);
+      // Time kept beside the version stays on it, with this person's sittings not yet sent.
+      const before = set.WBK[row.id];
+      const mine = before && ctx ? ownViewTime(before, keys, ctx.self.name) : [];
+      row.doc = withViewTime(row.doc, [...(viewExtras.get(row.id) ?? []), ...mine]);
+    }
     legacy().normW(row.doc);
     set.WBK[row.id] = row.doc;
     if (onScreen && st.W && st.W["id"] === row.id) b.setW(row.doc);
@@ -1097,7 +1160,11 @@ function installDecks(): void {
   // Ids repeat between the sample and live sets, so each set has its own folder.
   const path = (id: string): string => `${datasetOf(b.get().DMODE)}/${id}.pdf`;
   const bucket = () => db.storage.from("decks");
+  // In a set this person does not save, a PDF stays on the screen only, as the prototype
+  // already keeps it in memory.
+  const practice = (): boolean => !mayWrite(datasetOf(b.get().DMODE));
   w.deckPut = async (id, buf) => {
+    if (practice()) return;
     const { error } = await bucket().upload(
       path(id),
       new Blob([buf], { type: "application/pdf" }),
@@ -1128,6 +1195,7 @@ function installDecks(): void {
   };
   w.deckDel = async (id) => {
     Reflect.deleteProperty(b.get().DECKS, id);
+    if (practice()) return;
     const { error } = await bucket().remove([path(id)]);
     if (error) console.error(error);
   };
@@ -1151,6 +1219,8 @@ function foreignRecords(
   }
 }
 
+// How many draws of the prototype's are under way (they do not nest in practice).
+let drawing = 0;
 // The version that was on screen the last time the prototype drew.
 let drawnVersion: string | null = null;
 
@@ -1192,8 +1262,9 @@ export function installStorage(): void {
     setTimeout(() => w.toast(NOT_LOADED), 600);
     return;
   }
-  // First admin visit: the sample set is the prototype's own generated data, then saved.
-  if (ctx.admin && ctx.mode === "sample") {
+  // Until an admin has saved the sample set, it is the prototype's own generated data; the
+  // first admin to open it saves it.
+  if (ctx.mode === "sample") {
     if (!hadSampleProjects) b.fresh();
     else b.repair();
     st = b.get();
@@ -1237,7 +1308,12 @@ export function installStorage(): void {
   if (!ctx.admin) {
     const render = w.render;
     w.render = () => {
-      render();
+      drawing++;
+      try {
+        render();
+      } finally {
+        drawing--;
+      }
       absorbForeign();
       const now = b.get().S;
       drawnVersion = now["layer"] === "wb" && typeof now["wbId"] === "string" ? now["wbId"] : null;
@@ -1246,7 +1322,10 @@ export function installStorage(): void {
   w.scheduleSave = () => {
     localPending = true;
     editSeq++;
-    if (ctx && !ctx.admin) foreignEdits();
+    // While the prototype is drawing, a request to save is its own doing (it brings a deal
+    // record up to date, or logs time), never the person's; what it filled in is taken as the
+    // copy to compare against once the draw is done.
+    if (ctx && !ctx.admin && drawing === 0) foreignEdits();
     scheduleSave();
   };
 
@@ -1290,6 +1369,8 @@ export function installStorage(): void {
     const tcfg = b.get().TCFG;
     if (mode === "clean") tcfg["ooo"] = liveOoo;
     else Reflect.deleteProperty(tcfg, "ooo");
+    // Said after the prototype's own message for the switch, in its place.
+    if (mode === "sample" && ctx && !maySave("sample", ctx.admin)) w.toast(PRACTICE);
   };
 
   installDecks();
@@ -1298,7 +1379,7 @@ export function installStorage(): void {
   window.addEventListener("beforeunload", (event) => {
     if (working > 0) event.preventDefault();
   });
-  // Sends the generated sample set on the first admin visit; otherwise finds nothing to send.
+  // Sends the generated sample set on an admin's first visit to it; otherwise nothing to send.
   st.SAVE.status = "saving";
   queueSync();
 }

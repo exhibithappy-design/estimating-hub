@@ -5,6 +5,7 @@
 
 import { installAuthHooks, prepareSession } from "./auth";
 import { installStorage } from "./storage";
+import { todayIn, withToday } from "./today";
 
 const BASE = "/legacy/";
 const STYLES = ["hub-1.css", "hub-2.css", "hub-3.css", "hub-4.css"] as const;
@@ -37,10 +38,32 @@ function styleReady(file: string): Promise<void> {
   });
 }
 
+// The prototype's fixed date becomes today's. The committed file is not touched: the copy
+// that runs is the same text with that one line changed, still a classic script.
+const DATED = "hub-app.js";
+const sources = new Map<string, string>();
+
+async function prepareScript(file: string): Promise<void> {
+  const response = await fetch(BASE + file);
+  if (!response.ok) throw new Error(`Legacy script failed: ${file} ${response.status}`);
+  if (file !== DATED) {
+    await response.blob();
+    return;
+  }
+  const dated = withToday(await response.text(), todayIn(new Date()));
+  if (dated === null) {
+    // The script no longer has the fixed date line; it runs as committed.
+    console.error("Legacy date line not found; the script keeps its own date.");
+    return;
+  }
+  const blob = new Blob([dated], { type: "text/javascript;charset=utf-8" });
+  sources.set(file, URL.createObjectURL(blob));
+}
+
 function runScript(file: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = BASE + file;
+    script.src = sources.get(file) ?? BASE + file;
     script.async = false;
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener("error", () => reject(new Error(`Legacy script failed: ${file}`)), {
@@ -95,8 +118,8 @@ async function start(): Promise<void> {
       return r.text();
     }),
     ...STYLES.map(styleReady),
-    // Warm the cache so the scripts execute back to back.
-    ...SCRIPTS.map((file) => fetch(BASE + file).then((r) => r.blob())),
+    // Fetched ahead so the scripts execute back to back.
+    ...SCRIPTS.map(prepareScript),
     // hub-app.js reads the signed-in person and its data from browser storage as it loads.
     prepareSession(),
   ]);

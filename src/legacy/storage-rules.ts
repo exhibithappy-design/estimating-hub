@@ -11,6 +11,15 @@ export const modeOf = (dataset: Dataset): Mode => (dataset === "sample" ? "sampl
 export const otherDataset = (dataset: Dataset): Dataset =>
   dataset === "sample" ? "live" : "sample";
 
+/** Everyone opens on live data; the sample set shows only when this browser was left on it. */
+export const startMode = (saved: string | null): Mode => (saved === "sample" ? "sample" : "clean");
+
+/**
+ * Only admins save the sample set. For everyone else it is there to look at and practise on:
+ * nothing done in it is sent, and nothing from it reaches the live set.
+ */
+export const maySave = (dataset: Dataset, admin: boolean): boolean => admin || dataset === "live";
+
 const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const int = (v: unknown): number | null =>
   typeof v === "number" && Number.isInteger(v) ? v : null;
@@ -227,4 +236,33 @@ export function buildBlob(parts: BlobParts): Doc {
     ...(parts.TCFG ? { TCFG: parts.TCFG } : {}),
     ...(parts.at ? { at: parts.at } : {}),
   };
+}
+
+/** A time entry is one sitting by one person: who, and when it started. */
+const timeKey = (t: Doc): string => `${String(t["u"])}|${String(t["s"])}`;
+const timeList = (doc: Doc): Doc[] => (Array.isArray(doc["time"]) ? (doc["time"] as Doc[]) : []);
+
+/** The sittings the server's copy of a version already holds. */
+export function timeKeys(doc: Doc): Set<string> {
+  return new Set(timeList(doc).map(timeKey));
+}
+
+/**
+ * Time someone spent in a version that is not theirs to change is kept beside the version, not
+ * in it. Shown to everyone, it is added to the version's own list, each sitting once.
+ */
+export function withViewTime(doc: Doc, extras: readonly Doc[]): Doc {
+  const have = timeKeys(doc);
+  const missing = extras.filter((t) => {
+    const key = timeKey(t);
+    if (have.has(key)) return false;
+    have.add(key);
+    return true;
+  });
+  return missing.length ? { ...doc, time: [...timeList(doc), ...missing] } : doc;
+}
+
+/** This person's sittings on a version that the server's copy of it does not hold. */
+export function ownViewTime(local: Doc, server: ReadonlySet<string>, name: string): Doc[] {
+  return timeList(local).filter((t) => t["u"] === name && !server.has(timeKey(t)));
 }

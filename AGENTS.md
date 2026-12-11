@@ -33,6 +33,7 @@ use the editor.
 
 - `public/legacy/` is read-only and arrives through Git: never edit, reformat, lint, minify, bundle, rename or recreate its files. Why: the port is pixel-identical only because it is the same bytes; verify against `public/legacy/checksums.json`.
 - Load `hub-app.js` then `hub-summary.js` as classic `<script src>` tags from `/legacy/`, in order, once per document; never import them. Why: inline `onclick` handlers and top-level `const`/`let` need one shared global scope, and a second run throws.
+- The date is set at load: `loader.ts` runs a copy of `hub-app.js` (a blob URL) whose `const TODAY = '…';` line holds today in America/Los_Angeles (`src/legacy/today.ts`, tested against the committed file); the file itself keeps its fixed date. Why: the file is replaced through Git and must keep matching `checksums.json`.
 - Link the legacy stylesheets with plain `<link>` tags; never `@import` or import them in JS. Why: Vite must not process them.
 - Do not load `src/styles.css` (Tailwind, shadcn) globally; only non-legacy React screens link it. Why: its base reset would shift the legacy screens.
 - React must not render or own `#shell` or `#layer`; insert `shell.html` as direct children of `<body>`. Why: the legacy scripts write these nodes' contents directly.

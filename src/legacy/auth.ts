@@ -2,6 +2,8 @@
 // The prototype's own functions and markup stay as committed: before its scripts run, the
 // browser copies it reads are written from the session; after they run, its sign-in
 // functions are replaced from outside. Nothing in public/legacy is edited.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { supabase } from "@/integrations/supabase/client";
 
 import {
@@ -9,15 +11,20 @@ import {
   buildState,
   isCompanyEmail,
   mergeMe,
+  userKey,
   type HubUser,
   type SessionState,
 } from "./auth-rules";
-import { prepareStorage, storageIdle } from "./storage";
+import { MODE_KEY, prepareStorage, storageIdle } from "./storage";
 
 const AUTH_KEY = "eh-hub-session"; // the prototype's AUTH_KEY
 const ME_KEY = "eh-pw-me";
 const BYPASS_KEY = "eh-hub-bypass";
 const VIEW_AS_KEY = "eh-hub-view-as";
+
+const PHOTOS = "avatars";
+const PHOTO_SYNC_KEY = "eh-hub-photo-synced";
+const PHOTO_FAILED = "Your photo could not be saved. It stays in this browser only.";
 
 const MISMATCH = "That email and password don’t match.";
 
@@ -34,6 +41,7 @@ interface LegacyWindow {
   authForgot: () => void;
   authIn: (u: HubUser) => void;
   signOut: () => void;
+  setMe: (key: string, value: unknown) => void;
   switchUser: (key: string) => void;
   userCard: () => string;
   toast: (message: string) => void;
@@ -42,6 +50,55 @@ interface LegacyWindow {
 let state: SessionState | null = null;
 let sessionUserId: string | null = null;
 let busy = false;
+// Saved photos by the prototype's user key: this person's, and for an admin everyone's.
+let photos = new Map<string, string>();
+// A photo this browser holds for the signed-in person that is not saved yet.
+let unsavedPhoto = "";
+
+// The generated client is typed per table; the photo calls are few and simple.
+const cloud = supabase as unknown as SupabaseClient;
+const photoPath = (userId: string): string => `${userId}/avatar.jpg`;
+
+function asDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("Photo could not be read"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function loadPhotos(
+  rows: { email: string; avatar_path: string | null }[],
+): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  await Promise.all(
+    rows.map(async (row) => {
+      if (!row.avatar_path) return;
+      const file = await cloud.storage.from(PHOTOS).download(row.avatar_path);
+      if (file.error) return;
+      found.set(userKey(row.email), await asDataUrl(file.data));
+    }),
+  );
+  return found;
+}
+
+/** The signed-in person's own photo: saved, replaced, or removed when blank. */
+async function savePhoto(userId: string, dataUrl: string): Promise<void> {
+  const path = photoPath(userId);
+  if (dataUrl) {
+    const blob = await (await fetch(dataUrl)).blob();
+    const up = await cloud.storage
+      .from(PHOTOS)
+      .upload(path, blob, { upsert: true, cacheControl: "0", contentType: "image/jpeg" });
+    if (up.error) throw up.error;
+  } else {
+    const gone = await cloud.storage.from(PHOTOS).remove([path]);
+    if (gone.error) throw gone.error;
+  }
+  const set = await cloud.rpc("set_my_avatar_path", { _path: dataUrl ? path : null });
+  if (set.error) throw set.error;
+}
 
 function store(action: () => void): void {
   try {
@@ -65,12 +122,17 @@ async function loadState(): Promise<SessionState | null> {
   sessionUserId = userId ?? null;
   if (!userId) return null;
   const [profiles, roles] = await Promise.all([
-    supabase.from("profiles").select("user_id,name,email"),
+    supabase.from("profiles").select("user_id,name,email,avatar_path"),
     supabase.from("user_roles").select("user_id,role"),
   ]);
   if (profiles.error) throw profiles.error;
   if (roles.error) throw roles.error;
-  return buildState(userId, profiles.data, roles.data);
+  const next = buildState(userId, profiles.data, roles.data);
+  if (next) {
+    const keys = new Set(next.accounts.map((u) => u.key));
+    photos = await loadPhotos(profiles.data.filter((p) => keys.has(userKey(p.email))));
+  }
+  return next;
 }
 
 function viewedUser(current: SessionState): HubUser {
@@ -86,7 +148,27 @@ function saveMe(user: HubUser): void {
   } catch {
     saved = null;
   }
-  const next = JSON.stringify(mergeMe(saved, user));
+  const me = mergeMe(saved, user);
+  if (state) {
+    // Saved photos win over whatever this browser held.
+    const self = state.self.key;
+    const local = typeof me["avatar"] === "string" ? me["avatar"] : "";
+    const mine = user.key === self ? local : String(me.avatars?.[self] ?? "");
+    // Once, a photo this browser held from before photos were saved is sent up. After that
+    // no saved photo means there is none, here as everywhere else.
+    const first = read(PHOTO_SYNC_KEY) !== sessionUserId;
+    unsavedPhoto = !photos.has(self) && first ? mine : "";
+    me.avatars = { ...(me.avatars ?? {}), ...Object.fromEntries(photos) };
+    if (!photos.has(self) && !first) {
+      me.avatars[self] = "";
+      if (user.key === self) me["avatar"] = "";
+    }
+    const photo = photos.get(user.key);
+    if (photo) me["avatar"] = photo;
+    const owner = sessionUserId ?? "";
+    store(() => localStorage.setItem(PHOTO_SYNC_KEY, owner));
+  }
+  const next = JSON.stringify(me);
   store(() => localStorage.setItem(ME_KEY, next));
 }
 
@@ -139,16 +221,36 @@ export function installAuthHooks(): void {
   const original = {
     authBypass: w.authBypass,
     signOut: w.signOut,
+    setMe: w.setMe,
     switchUser: w.switchUser,
     userCard: w.userCard,
   };
   if (state) setUsers(state.accounts);
+
+  // A photo set on the Settings screen is saved to the person's account. While an admin is
+  // viewing as someone else, that person's photo is not theirs to change.
+  const keepPhoto = (dataUrl: string): void => {
+    if (!state || !sessionUserId) return;
+    savePhoto(sessionUserId, dataUrl).catch((error: unknown) => {
+      console.error(error);
+      w.toast(PHOTO_FAILED);
+    });
+  };
+  w.setMe = (key, value) => {
+    original.setMe(key, value);
+    const me = b.me();
+    if (key === "avatar" && state && me["key"] === state.self.key)
+      keepPhoto(typeof me["avatar"] === "string" ? me["avatar"] : "");
+  };
+  // A photo this browser already held, from before photos were saved.
+  if (unsavedPhoto) keepPhoto(unsavedPhoto);
 
   const leave = (): void => {
     state = null;
     store(() => {
       localStorage.removeItem(BYPASS_KEY);
       localStorage.removeItem(VIEW_AS_KEY);
+      localStorage.removeItem(MODE_KEY);
     });
     setUsers(prototypeUsers);
     original.signOut();
@@ -183,6 +285,8 @@ export function installAuthHooks(): void {
       store(() => {
         localStorage.removeItem(BYPASS_KEY);
         localStorage.removeItem(VIEW_AS_KEY);
+        // A fresh sign-in always opens on live data.
+        localStorage.removeItem(MODE_KEY);
         localStorage.setItem(AUTH_KEY, next.self.key);
         localStorage.setItem("eh-hub-last-email", next.self.email);
       });

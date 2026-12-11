@@ -473,6 +473,39 @@ export type Database = {
         }
         Relationships: []
       }
+      view_time: {
+        Row: {
+          dataset: string
+          entries: NonNullable<Json>
+          updated_at: string
+          user_id: string
+          workbook_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          dataset: string
+          entries?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+          workbook_id: string
+        }
+        Update: {
+          dataset?: string
+          entries?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+          workbook_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "view_time_dataset_workbook_id_fkey"
+            columns: ["dataset", "workbook_id"]
+            isOneToOne: false
+            referencedRelation: "workbooks"
+            referencedColumns: ["dataset", "id"]
+          },
+        ]
+      }
       workbooks: {
         Row: {
           concept: string | null
@@ -549,6 +582,11 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_team_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      set_my_avatar_path: { Args: { _path: string }; Returns: undefined }
+      upsert_hub_client: {
+        Args: { _doc?: Json; _hub_client_id: string; _name: string }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "team_lead" | "estimator"

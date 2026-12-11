@@ -73,7 +73,12 @@ describe("sign-in rules", () => {
   });
 
   it("takes the role from the account, not from what the browser saved", () => {
-    const liz = { key: "liz", name: "Liz Tran", email: "elizabetht@exhibithappy.com", role: "Estimator" as const };
+    const liz = {
+      key: "liz",
+      name: "Liz Tran",
+      email: "elizabetht@exhibithappy.com",
+      role: "Estimator" as const,
+    };
     expect(mergeMe({ key: "liz", role: "Admin", avatar: "photo" }, liz)).toMatchObject({
       role: "Estimator",
       avatar: "photo",
