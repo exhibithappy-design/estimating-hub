@@ -1,0 +1,630 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      audit_log: {
+        Row: {
+          actor: string | null
+          actor_name: string | null
+          after: Json | null
+          at: string
+          before: Json | null
+          id: number
+          record_id: string | null
+          table_name: string
+          tool: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          actor_name?: string | null
+          after?: Json | null
+          at?: string
+          before?: Json | null
+          id?: never
+          record_id?: string | null
+          table_name: string
+          tool?: string | null
+        }
+        Update: {
+          actor?: string | null
+          actor_name?: string | null
+          after?: Json | null
+          at?: string
+          before?: Json | null
+          id?: never
+          record_id?: string | null
+          table_name?: string
+          tool?: string | null
+        }
+        Relationships: []
+      }
+      clients: {
+        Row: {
+          created_at: string
+          doc: Json | null
+          exhibitforce_customer_no: string | null
+          hub_client_id: string | null
+          id: string
+          name: string
+          source: string | null
+          stream_account_id: string | null
+          synced_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          doc?: Json | null
+          exhibitforce_customer_no?: string | null
+          hub_client_id?: string | null
+          id?: string
+          name: string
+          source?: string | null
+          stream_account_id?: string | null
+          synced_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          doc?: Json | null
+          exhibitforce_customer_no?: string | null
+          hub_client_id?: string | null
+          id?: string
+          name?: string
+          source?: string | null
+          stream_account_id?: string | null
+          synced_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      contacts: {
+        Row: {
+          doc: NonNullable<Json>
+          id: string
+          name: string
+          role: string | null
+          team: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          id: string
+          name: string
+          role?: string | null
+          team?: string | null
+          updated_at?: string
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          id?: string
+          name?: string
+          role?: string | null
+          team?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          created_at: string
+          doc: NonNullable<Json>
+          id: string
+          kind: string | null
+          target: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          doc: NonNullable<Json>
+          id: string
+          kind?: string | null
+          target?: string | null
+        }
+        Update: {
+          created_at?: string
+          doc?: NonNullable<Json>
+          id?: string
+          kind?: string | null
+          target?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_path: string | null
+          created_at: string
+          email: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_path?: string | null
+          created_at?: string
+          email: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_path?: string | null
+          created_at?: string
+          email?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          client: string | null
+          client_id: string | null
+          dataset: string
+          doc: NonNullable<Json>
+          due: string | null
+          estimator: string | null
+          id: string
+          job_no: string | null
+          show: string | null
+          show_open: string | null
+          status: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client?: string | null
+          client_id?: string | null
+          dataset?: string
+          doc: NonNullable<Json>
+          due?: string | null
+          estimator?: string | null
+          id: string
+          job_no?: string | null
+          show?: string | null
+          show_open?: string | null
+          status?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          client?: string | null
+          client_id?: string | null
+          dataset?: string
+          doc?: NonNullable<Json>
+          due?: string | null
+          estimator?: string | null
+          id?: string
+          job_no?: string | null
+          show?: string | null
+          show_open?: string | null
+          status?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rate_cards: {
+        Row: {
+          doc: NonNullable<Json>
+          id: string
+          note: string | null
+          published_at: string | null
+          published_by: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          id?: string
+          note?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          version: string
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          id?: string
+          note?: string | null
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: string
+        }
+        Relationships: []
+      }
+      settings: {
+        Row: {
+          doc: NonNullable<Json>
+          key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      team: {
+        Row: {
+          access: string | null
+          active: boolean
+          doc: NonNullable<Json>
+          id: string
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access?: string | null
+          active?: boolean
+          doc: NonNullable<Json>
+          id?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          access?: string | null
+          active?: boolean
+          doc?: NonNullable<Json>
+          id?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      time_off: {
+        Row: {
+          bamboohr_request_id: string | null
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          date_from: string
+          date_to: string
+          half_day: boolean
+          id: string
+          person: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          bamboohr_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          date_from: string
+          date_to: string
+          half_day?: boolean
+          id: string
+          person: string
+          source?: string
+        }
+        Update: {
+          bamboohr_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          date_from?: string
+          date_to?: string
+          half_day?: boolean
+          id?: string
+          person?: string
+          source?: string
+        }
+        Relationships: []
+      }
+      time_off_reasons: {
+        Row: {
+          reason: string
+          time_off_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          reason: string
+          time_off_id: string
+        }
+        Update: {
+          reason?: string
+          time_off_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_off_reasons_time_off_id_fkey"
+            columns: ["time_off_id"]
+            isOneToOne: true
+            referencedRelation: "time_off"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_marks: {
+        Row: {
+          doc: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      workbooks: {
+        Row: {
+          concept: string | null
+          dataset: string
+          doc: NonNullable<Json>
+          id: string
+          phase: string | null
+          project_id: string
+          rate_card_version: string | null
+          round: number | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+          vno: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          concept?: string | null
+          dataset?: string
+          doc: NonNullable<Json>
+          id: string
+          phase?: string | null
+          project_id: string
+          rate_card_version?: string | null
+          round?: number | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          vno?: number | null
+        }
+        Update: {
+          concept?: string | null
+          dataset?: string
+          doc?: NonNullable<Json>
+          id?: string
+          phase?: string | null
+          project_id?: string
+          rate_card_version?: string | null
+          round?: number | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          vno?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workbooks_dataset_project_id_fkey"
+            columns: ["dataset", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["dataset", "id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      current_profile_name: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_team_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+    }
+    Enums: {
+      app_role: "admin" | "team_lead" | "estimator"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "team_lead", "estimator"],
+    },
+  },
+} as const

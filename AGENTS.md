@@ -39,3 +39,13 @@ use the editor.
 - Run the two legacy scripts through `src/legacy/loader.ts` only; keep its "document still loading" shim. Why: the prototype's first render runs at DOMContentLoaded, after `hub-summary.js` has wrapped `render()`; without the shim the boot order and the order of the floating panels in `<body>` differ.
 - Keep router `scrollRestoration` and `defaultHashScrollIntoView` off. Why: the legacy scripts set the `#hash` and scroll position themselves.
 - Reference material sits at the repo root: `screens/` (46 screenshots), `assets/` (decoded assets and `manifest.json`), `seed/`, and the single-file prototype. Why: compare against these, never against memory.
+
+## Database (Lovable Cloud)
+
+- Every `doc` column is `json`, never `jsonb`. Why: `jsonb` reorders object keys, and the legacy screens list rows in key order; `json` returns the prototype's objects byte for byte.
+- Roles live in `user_roles` (`admin`, `team_lead`, `estimator`), not on `profiles`; policies use `is_staff()`, `is_admin()`, `is_team_admin()`. Why: a role column on a profile row can be self-edited; an account without a role must see nothing.
+- Ownership is by name: `projects.estimator = current_profile_name()`, so only admins may change `profiles`. Why: the prototype matches people by name (`ME.name`).
+- `projects` and `workbooks` are keyed `(dataset, id)`. Why: the prototype numbers `p101`, `w1` per data set, so sample and live ids collide.
+- `workbooks.status` is `draft`, `issued` or `signed`; a trigger rejects any doc change or delete on an issued or signed row unless the status changes in the same update. Why: locked versions are read only, yet sign and reopen must still work.
+- Time off reasons live in `time_off_reasons`, apart from `time_off`. Why: fewer people may read the reason than the dates.
+- Large seed or data SQL is generated into a `.sql` file and applied with the migration tool's `source_path`, never retyped. Why: retyping 300 KB of JSON drifts.
