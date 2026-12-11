@@ -4501,7 +4501,8 @@ function cpDocs(s){ if (!s || s.kind==='ballpark') return [];
 const cpSig = s => JSON.stringify({...s, tl:null});
 function pubState(){ const pj = projOf(W), pb = pubOf(pj, W.concept); if (!pb) return {pub:false};
   const other = pb.wbId !== W.id; return {pub:true, P:pb, other, same: !other && cpSig(pb.snap)===cpSig(clientSnap(compute()))}; }
-const cpLink = () => { const pj = projOf(W); return `exhibithappy.com/p/${slug(pj.client)}-${String(pj.jobno||'').replace(/\D/g,'')}`; };
+// The proposal room lives on its own domain. Lovable can set window.EH_ROOM_HOST if it ever moves.
+const cpLink = () => { const pj = projOf(W); return `${window.EH_ROOM_HOST||'proposal.exhibithappy.com'}/${slug(pj.client)}-${String(pj.jobno||'').replace(/\D/g,'')}`; };
 function publishClient(){ const R = compute(), snap = clientSnap(R), pj = projOf(W);
   if (snap.expires < TODAY) { toast('The expiry date has passed. Set a new one in the header first.'); return; }
   const pb = pubOf(pj, W.concept), n = pb ? pb.n + 1 : 1; setPub(pj, W.concept, {wbId:W.id, vno:W.vno, at:new Date().toISOString(), by:ME.name, n, snap});
