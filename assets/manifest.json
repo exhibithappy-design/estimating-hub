@@ -1,0 +1,198 @@
+[
+ {
+  "file": "assets/01-font.otf",
+  "mime": "font/otf",
+  "bytes": 137844,
+  "sha256": "4a6966b4435c3ba33c980aa35214b217c811daf7cefae1b29a2ffa170f81fa7c",
+  "source_line": 11
+ },
+ {
+  "file": "assets/02-font.otf",
+  "mime": "font/otf",
+  "bytes": 139780,
+  "sha256": "134f6b7cd8c24db90af1886caf17a5e3b3eea680f7b9da70c8799bb0ebe34842",
+  "source_line": 18
+ },
+ {
+  "file": "assets/03-avatar.jpg",
+  "mime": "image/jpeg",
+  "bytes": 3781,
+  "sha256": "e085b22147cfa659bcdfc11c91906c853a199bdce6464a9547ba3577224a03ef",
+  "source_line": 2835
+ },
+ {
+  "file": "assets/04-avatar.jpg",
+  "mime": "image/jpeg",
+  "bytes": 4319,
+  "sha256": "b7fde8e0ed949a5d332826035325bb5513c0c63bdb3d855ae16b85bb4ed015af",
+  "source_line": 2835
+ },
+ {
+  "file": "assets/05-avatar.jpg",
+  "mime": "image/jpeg",
+  "bytes": 4017,
+  "sha256": "9af02c63aa66e4ac0cef802da18a5697aac01c3ad9856e2edf1d40f7da0f4b7c",
+  "source_line": 2835
+ },
+ {
+  "file": "assets/06-avatar.jpg",
+  "mime": "image/jpeg",
+  "bytes": 4304,
+  "sha256": "7f95466069ee5352807edbf5ba1930cdf0e57ba6052301c1445286c1278a8102",
+  "source_line": 2835
+ },
+ {
+  "file": "assets/07-avatar.jpg",
+  "mime": "image/jpeg",
+  "bytes": 3600,
+  "sha256": "d602d98baf607cce52b7245a1066db0ac358d085e689e95cd5d1188eca278e21",
+  "source_line": 2835
+ },
+ {
+  "file": "assets/08-chip.png",
+  "mime": "image/png",
+  "bytes": 15617,
+  "sha256": "c8045915dc7cc5ba544d663ed97b44aac7c07a1f05f5280b7cb8f039ba1e6da4",
+  "source_line": 2838
+ },
+ {
+  "file": "assets/09-chip.png",
+  "mime": "image/png",
+  "bytes": 15341,
+  "sha256": "506267e9fd77711acff82e707dfdf34c920c590f3d4bd3994b1ddf8955c6bb0a",
+  "source_line": 2839
+ },
+ {
+  "file": "assets/10-brand.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5118,
+  "sha256": "7475ea5f4ee3ba25e38ebb4f5df1547ad337d30477fc49d1db5da0875c0a7b09",
+  "source_line": 3704
+ },
+ {
+  "file": "assets/11-brand.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5121,
+  "sha256": "35f497dc84fbb949f0527b09dda0b4a100c309411429460701e51495a578dadf",
+  "source_line": 3704
+ },
+ {
+  "file": "assets/12-brand.png",
+  "mime": "image/png",
+  "bytes": 9165,
+  "sha256": "01d849095831237b5f47d94caf8d43c9c714963d9d89f7a0a49da956864aeaad",
+  "source_line": 3704
+ },
+ {
+  "file": "assets/13-img.gif",
+  "mime": "image/gif",
+  "bytes": 14,
+  "sha256": "2f41918f848b5fb01cd6731a4f8e50a6d5bb3b78fcc34d0a419052672fb72af3",
+  "source_line": 6183
+ },
+ {
+  "file": "assets/14-proposal-logo.png",
+  "mime": "image/png",
+  "bytes": 5792,
+  "sha256": "d0d11dbaf32385219acea16f781d24036ae2375044e61ec3293a0b7baf713ab5",
+  "source_line": 6805
+ },
+ {
+  "file": "assets/15-proposal-room-logo.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5118,
+  "sha256": "7475ea5f4ee3ba25e38ebb4f5df1547ad337d30477fc49d1db5da0875c0a7b09",
+  "source_line": 7236
+ },
+ {
+  "file": "assets/16-proposal-room-logo.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5118,
+  "sha256": "7475ea5f4ee3ba25e38ebb4f5df1547ad337d30477fc49d1db5da0875c0a7b09",
+  "source_line": 7241
+ },
+ {
+  "file": "assets/17-proposal-room-logo.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5118,
+  "sha256": "7475ea5f4ee3ba25e38ebb4f5df1547ad337d30477fc49d1db5da0875c0a7b09",
+  "source_line": 7268
+ },
+ {
+  "file": "assets/18-proposal-room-logo.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5118,
+  "sha256": "7475ea5f4ee3ba25e38ebb4f5df1547ad337d30477fc49d1db5da0875c0a7b09",
+  "source_line": 7278
+ },
+ {
+  "file": "assets/19-auth-logo.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5118,
+  "sha256": "7475ea5f4ee3ba25e38ebb4f5df1547ad337d30477fc49d1db5da0875c0a7b09",
+  "source_line": 9341
+ },
+ {
+  "file": "assets/20-auth-logo.svg",
+  "mime": "image/svg+xml",
+  "bytes": 5121,
+  "sha256": "35f497dc84fbb949f0527b09dda0b4a100c309411429460701e51495a578dadf",
+  "source_line": 9341
+ },
+ {
+  "file": "assets/21-auth-logo.png",
+  "mime": "image/png",
+  "bytes": 9165,
+  "sha256": "01d849095831237b5f47d94caf8d43c9c714963d9d89f7a0a49da956864aeaad",
+  "source_line": 9341
+ },
+ {
+  "file": "assets/22-auth-slide.jpg",
+  "mime": "image/jpeg",
+  "bytes": 100694,
+  "sha256": "cc72bfbf7e2d6a178272e64e690f11a35081064e147705284ec681ba4fcbed0f",
+  "source_line": 9342
+ },
+ {
+  "file": "assets/23-auth-slide.jpg",
+  "mime": "image/jpeg",
+  "bytes": 170712,
+  "sha256": "1a18586266e1a72232e84365d149fea72c5b65b5a2a3a9360a0d71fea0f85109",
+  "source_line": 9342
+ },
+ {
+  "file": "assets/24-auth-slide.jpg",
+  "mime": "image/jpeg",
+  "bytes": 111948,
+  "sha256": "0b16bda73792d37fac9f8f18ae3ed9e698a62a02e254fb57c5375cea4e9a044e",
+  "source_line": 9342
+ },
+ {
+  "file": "assets/25-auth-slide.jpg",
+  "mime": "image/jpeg",
+  "bytes": 202770,
+  "sha256": "367c8ac8d786072dfabb440ffd20526cd2543899677f96832aa2f82476fd9d9e",
+  "source_line": 9342
+ },
+ {
+  "file": "assets/26-auth-slide.jpg",
+  "mime": "image/jpeg",
+  "bytes": 125332,
+  "sha256": "fc3e2a85b0c103d7a8bfa4535eeab8be9e9a37283ad242787693b51ddaa1cdd4",
+  "source_line": 9342
+ },
+ {
+  "file": "assets/27-auth-slide.jpg",
+  "mime": "image/jpeg",
+  "bytes": 200122,
+  "sha256": "fd320fa6964d57fec62ba92b98252ec9d621346bc0e1c04480bdb1ac61578879",
+  "source_line": 9342
+ },
+ {
+  "file": "assets/28-auth-slide.jpg",
+  "mime": "image/jpeg",
+  "bytes": 119547,
+  "sha256": "07cf300a0825ebd4c4bd1d2fdf3bc50dd6ddbaac80a41920d68922b121820a69",
+  "source_line": 9342
+ }
+]
