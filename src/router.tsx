@@ -9,7 +9,9 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
-    scrollRestoration: true,
+    // The legacy screens own scrolling and the #hash; the router must not scroll on either.
+    scrollRestoration: false,
+    defaultHashScrollIntoView: false,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
   });

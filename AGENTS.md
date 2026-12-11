@@ -36,3 +36,6 @@ use the editor.
 - Link the legacy stylesheets with plain `<link>` tags; never `@import` or import them in JS. Why: Vite must not process them.
 - Do not load `src/styles.css` (Tailwind, shadcn) globally; only non-legacy React screens link it. Why: its base reset would shift the legacy screens.
 - React must not render or own `#shell` or `#layer`; insert `shell.html` as direct children of `<body>`. Why: the legacy scripts write these nodes' contents directly.
+- Run the two legacy scripts through `src/legacy/loader.ts` only; keep its "document still loading" shim. Why: the prototype's first render runs at DOMContentLoaded, after `hub-summary.js` has wrapped `render()`; without the shim the boot order and the order of the floating panels in `<body>` differ.
+- Keep router `scrollRestoration` and `defaultHashScrollIntoView` off. Why: the legacy scripts set the `#hash` and scroll position themselves.
+- Reference material sits at the repo root: `screens/` (46 screenshots), `assets/` (decoded assets and `manifest.json`), `seed/`, and the single-file prototype. Why: compare against these, never against memory.

@@ -1,23 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
-});
+import { LegacyShell } from "../legacy/LegacyShell";
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}
+// Mirrors public/legacy/head-meta.html, then links the legacy stylesheets in order.
+// Plain links only: Vite must never process these files.
+export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Estimating Hub" },
+      { name: "description", content: "Estimating Hub" },
+      { name: "claude:viewport-fit-sides", content: "cover" },
+      { property: "og:title", content: "Estimating Hub" },
+      { property: "og:description", content: "Estimating Hub" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+    links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap",
+      },
+      { rel: "stylesheet", href: "/legacy/hub-1.css" },
+      { rel: "stylesheet", href: "/legacy/hub-2.css" },
+      { rel: "stylesheet", href: "/legacy/hub-3.css" },
+      { rel: "stylesheet", href: "/legacy/hub-4.css" },
+    ],
+  }),
+  component: LegacyShell,
+});
