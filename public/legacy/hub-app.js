@@ -993,7 +993,7 @@ function navCount(id, R, EX){
   if (id==='creative') return `<span class="c opt">${kfmt(R.creative.fee)}</span>`;
   return '';
 }
-function sideBottom(){ return `<div class="side-bottom"><span class="trayic"><button class="side-bell ${S.npanel?'on':''}" onclick="S.npx=this.closest('.side').getBoundingClientRect().right;S.npanel=!S.npanel;S.umenu=false;render()" aria-label="Notifications" title="Notifications">${ico('bell')}${NOTES&&NOTES.some(n=>!n.read)?`<span class="nb">${NOTES.filter(n=>!n.read).length}</span>`:''}</button><button class="side-bell fbb ${S.layer==='home'&&S.page==='feedback'?'on':''}" onclick="openFeedback()" aria-label="Feedback" title="Feedback">${ico('chat')}</button></span>${UI.col ? `<button class="theme-one" onclick="setTheme(({dual:'light',light:'dark',dark:'system',system:'dual'})[UI.theme])" aria-label="Theme: ${UI.theme}. Click to change" title="Theme: ${({dual:'Dual',light:'Light',dark:'Dark',system:'System'})[UI.theme]}">${ico(UI.theme==='light'?'sun':UI.theme==='dark'?'moon':UI.theme)}</button>` : ''}<div class="theme-pill" role="group" aria-label="Theme">${[['light','Light'],['dark','Dark'],['system','System'],['dual','Dual']].map(([v,l])=>`<button class="${UI.theme===v?'active':''}" onclick="setTheme('${v}')" aria-label="${l} theme" aria-pressed="${UI.theme===v}" title="${l} theme">${ico(v==='light'?'sun':v==='dark'?'moon':v)}</button>`).join('')}</div></div>` + userCard(); }
+function sideBottom(){ return `<div class="side-bottom"><span class="trayic"><button class="side-bell ${S.npanel?'on':''}" onclick="S.npx=this.closest('.side').getBoundingClientRect().right;S.npanel=!S.npanel;S.umenu=false;render()" aria-label="Notifications" title="Notifications">${ico('bell')}${NOTES&&NOTES.some(n=>!n.read)?`<span class="nb">${NOTES.filter(n=>!n.read).length}</span>`:''}</button><button class="side-bell fbb ${S.layer==='home'&&S.page==='feedback'?'on':''}" onclick="openFeedback()" aria-label="Feedback" title="Feedback">${ico('chat')}</button><button class="side-bell tourb" onclick="tourPick()" aria-label="Take a tour" title="Take a tour">${ico('play')}</button></span>${UI.col ? `<button class="theme-one" onclick="setTheme(({dual:'light',light:'dark',dark:'system',system:'dual'})[UI.theme])" aria-label="Theme: ${UI.theme}. Click to change" title="Theme: ${({dual:'Dual',light:'Light',dark:'Dark',system:'System'})[UI.theme]}">${ico(UI.theme==='light'?'sun':UI.theme==='dark'?'moon':UI.theme)}</button>` : ''}<div class="theme-pill" role="group" aria-label="Theme">${[['light','Light'],['dark','Dark'],['system','System'],['dual','Dual']].map(([v,l])=>`<button class="${UI.theme===v?'active':''}" onclick="setTheme('${v}')" aria-label="${l} theme" aria-pressed="${UI.theme===v}" title="${l} theme">${ico(v==='light'?'sun':v==='dark'?'moon':v)}</button>`).join('')}</div></div>` + userCard(); }
 // Header strip on every page: where you are on the left; the clock, sample data, and save status on the right.
 function tbar(){ let crumbs = [];
   if (S.layer==='wb' && W) { const pj = projOf(W); crumbs = [[`${esc(pj.client)}, ${esc(pj.show)}`, `openProj('${pj.id}')`], [`${cpre(W)}v${W.vno} &#183; ${vLabel(W)}`, null], [esc((TABS.find(t=>t[0]===S.tab)||[0,''])[1]), null]]; }
@@ -1104,7 +1104,7 @@ function renderWb(){ secList(W);
   const keepOpen = ['p2e','proposal'].includes(T[0]);
   // Client Info manages its own lock so the render and deck stay editable on an issued version.
   document.getElementById('main').innerHTML = (T[0]==='client-info' || T[0]==='value-eng' || T[0]==='timeline' ? V : `<fieldset class="lockset" ${issued&&!keepOpen?'disabled':''}>${V}</fieldset>`) + step;
-  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + drawerWb(R, EX) + conceptModal() + pickModal() + notesModal() + proposalModal() + notePanel() + markPop() + npPop() + swPop() + tPop() + rcModal() + cityPop() + dpPop() + gimpPop() + allowModal() + advDrawer() + clientPage() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
+  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + drawerWb(R, EX) + conceptModal() + pickModal() + notesModal() + proposalModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + markPop() + npPop() + swPop() + tPop() + rcModal() + cityPop() + dpPop() + gimpPop() + allowModal() + advDrawer() + clientPage() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
 }
 const nextLabelOf = v => v.phase==='Big Idea' ? 'C&C 1' : v.phase==='C&C' ? 'R&A 1' : 'R&A ' + ((v.round||0)+1);
 const nextRoundLabel = () => nextLabelOf(W.version);
@@ -1662,8 +1662,10 @@ function dpPop(){ const P = S.dp; if (!P) return ''; const W0 = 300, H0 = 360;
     <div class="row-a" style="margin-top:8px"><button class="linkbtn sm" onclick="dpPick('${TODAY}')">Today</button><button class="btn sm" onclick="S.dp=null;render()">Close</button></div></div>`; }
 document.addEventListener('keydown', e=>{ if (e.key==='Escape' && S.dp) { S.dp = null; e.handledEsc = true; render(); } });
 
-function growTa(t){ t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, t.classList.contains('tcta') ? 4000 : 320) + 'px'; }
-function growAll(){ document.querySelectorAll('.nthread ~ .nadd textarea, .nent textarea, textarea.tcta, .cpgc textarea').forEach(growTa); }
+function growTa(t){ t.style.height = 'auto'; t.style.height = (t.classList.contains('tcta') ? t.scrollHeight + 2 : Math.min(t.scrollHeight + 2, 320)) + 'px'; }
+// Auto-height text areas re-measure whenever their width changes (window resize, sidebar collapse, layout breakpoints), so there is never dead space under the text
+const TA_RO = typeof ResizeObserver==='function' ? new ResizeObserver(es=>{ es.forEach(e=>{ const t = e.target, w = Math.round(e.contentRect.width); if (t._gw !== w) { t._gw = w; growTa(t); } }); }) : null;
+function growAll(){ document.querySelectorAll('.nthread ~ .nadd textarea, .nent textarea, textarea.tcta, .cpgc textarea').forEach(t=>{ growTa(t); if (TA_RO && !t._gro) { t._gro = 1; TA_RO.observe(t); } }); }
 
 // ---- Creative Services, priced per job ----
 function setCs(f, raw){ W.cs = W.cs || {}; const v = typeof raw==='string' ? raw.trim() : raw;
@@ -4421,11 +4423,37 @@ function tcEdSave(useHere){ const E = S.tcEd; if (!E) return; const st = tcStore
   S.tcEd = null; commit(); toast(`${name} saved to the template library. Every estimator can pull it in now.`); }
 function tcDelVar(id){ const v = tcVarOf(id); if (!v) return; confirmAsk({title:`Remove ${esc(v.name)}?`, ok:'Remove', danger:true, body:'<p>Jobs already using it keep their copy of the text. It just leaves the list.</p>'}, ()=>{ tcStore().vars = tcVars().filter(x=>x.id!==id); commit(); }); }
 function tcFreeze(w){ const j = jobTerms(w); if (j.follows) { w.terms = j.text; w.termsV = j.n; } }
+// ---- Settings and rate card: the full template library. The company template (with its versions) plus every variation ----
+function tcEditor(){ const st = tcStore(), cats = tcCats(), V = tcVars(), adm = isAdminish(), E = S.tcEd, cur = tcCur(), sel = E ? (E.id || '__new') : 'std';
+  const items = [{id:'std', name:st.stdName||'Company template', note:st.stdNote||'The default for every job', cat:st.stdCat||'Standard', sub:cur.label, tag:'Default'},
+    ...V.map(v=>({id:v.id, name:v.name, note:v.note||`Saved by ${v.by}, ${dfmt(v.at)}`, cat:v.cat||'Standard', tag:''}))];
+  const menu = it => `<div class="tcrm" role="menu" onclick="event.stopPropagation()">
+      ${it.id!=='std'||adm?`<button role="menuitem" onclick="tcEditVar('${it.id}')">${ico('pencil')} Edit name, details, and text</button>`:''}
+      <button role="menuitem" onclick="tcNew('${it.id}')">${ico('copy')} Duplicate as a new template</button>
+      ${it.id!=='std'&&adm?`<button role="menuitem" class="dg" onclick="S.tcRowMenu=null;tcDelVar('${it.id}')">${ico('trash')} Remove from the library</button>`:''}</div>`;
+  const row = it => `<div class="tcr${sel===it.id?' on':''}"><button class="tcrb" onclick="${it.id==='std'?'S.tcEd=null;S.tcRowMenu=null;render()':`tcEditVar('${it.id}')`}"><span class="tcrn"><b>${esc(it.name)}</b>${it.tag?`<em>${it.tag}</em>`:''}</span><small>${esc(it.note)}${it.sub?` &#183; ${esc(it.sub)}`:''}</small></button>
+      <span class="tcrw"><button class="icon-btn sm tcrd" aria-label="Actions for ${esc(it.name)}" aria-haspopup="menu" aria-expanded="${S.tcRowMenu===it.id}" onclick="event.stopPropagation();S.tcRowMenu=S.tcRowMenu==='${it.id}'?null:'${it.id}';S.tcMenu=false;render()">${DOTS}</button>${S.tcRowMenu===it.id?menu(it):''}</span></div>`;
+  const groups = cats.filter(c=>items.some(i=>i.cat===c)).map(c=>{ const L = items.filter(i=>i.cat===c), open = (S.tcCat||{})[c]!==false;
+    return `<div class="tcg"><button class="tcgh" aria-expanded="${open}" onclick="S.tcCat={...(S.tcCat||{}), ['${A(c)}']:${!open}};render()">${ico('chev')}<b>${esc(c)}</b><span>${L.length}</span></button>${open?L.map(row).join(''):''}</div>`; }).join('');
+  const side = `<aside class="card tcside"><div class="tcsh"><div><b>Templates</b><span class="mut sm">Shared with every estimator</span></div>
+      <span class="tcnew"><button class="btn sm ink" aria-haspopup="menu" aria-expanded="${!!S.tcMenu}" onclick="event.stopPropagation();S.tcMenu=!S.tcMenu;S.tcRowMenu=null;render()">${ico('plus')} New</button>
+      ${S.tcMenu?`<div class="tcmenu" role="menu" onclick="event.stopPropagation()"><button role="menuitem" onclick="tcNew('std')">${ico('copy')}<span><b>Copy the company template</b><small>Start from the standard terms</small></span></button><button role="menuitem" onclick="tcNew('blank')">${ico('note')}<span><b>Start blank</b><small>Write it from scratch</small></span></button></div>`:''}</span></div>
+    ${groups}${V.length ? '' : '<p class="mut sm tcve">No variations yet. Use New to copy the company template or start blank. Estimators can also save one from any job.</p>'}</aside>`;
+  let main;
+  if (E) { const isStd = E.id==='std', catSel = `<select class="in" data-k="tced.cat" onchange="if(this.value==='__new'){S.tcEd.catNew=true;S.tcEd.cat='';}else{S.tcEd.catNew=false;S.tcEd.cat=this.value;}render()">${cats.map(c=>`<option ${E.cat===c&&!E.catNew?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new" ${E.catNew?'selected':''}>New category...</option></select>${E.catNew?`<input class="in" data-k="tced.catnew" value="${esc(E.cat||'')}" placeholder="Category name" oninput="S.tcEd.cat=this.value">`:''}`;
+    main = `<div class="card tced"><div class="tcedh"><div><span class="lbl">${E.id?(isStd?'Editing the company template':'Editing template'):'New template'}</span><b>${esc(E.name||'Untitled template')}</b></div><span class="mut sm">${isStd?`Saving new text makes v${cur.n+1}. Jobs that follow the company template pick it up.`:'Saving updates the library for every estimator. Jobs already using it keep their copy.'}</span></div>
+      <div class="tcedf"><label><span class="lbl">Name</span><input class="in" data-k="tced.name" value="${esc(E.name)}" placeholder="Like Agency client, Net 30, or Government" oninput="S.tcEd.name=this.value"></label>
+        <label><span class="lbl">Category</span><span class="tccat">${catSel}</span></label>
+        <label class="tcnote"><span class="lbl">Description</span><input class="in" data-k="tced.note" value="${esc(E.note)}" placeholder="When to use it, in one line" oninput="S.tcEd.note=this.value"></label></div>
+      <textarea class="in tcta" data-k="tced.text" spellcheck="true" placeholder="The terms, one paragraph per line." oninput="S.tcEd.text=this.value;growTa(this)">${esc(E.text)}</textarea>
+      <div class="tcedb"><button class="btn" onclick="S.tcEd=null;render()">Cancel</button><button class="btn ink" onclick="tcEdSave(false)">${ico('check')} Save template</button></div></div>`; }
+  else main = tcCompanyEditor();
+  return `<div class="tcgrid tclibset">${side}<div class="tcmain">${main}</div></div>`; }
 // ---- Template editor, in the rate card ----
 function tcSave(){ const st = tcStore(), text = (S.tcDraft ?? tcCur().text).trim(), note = (S.tcNote||'').trim();
   if (!text) { toast('The template cannot be empty.'); return; } if (text===tcCur().text) { toast('No change from the current version.'); return; } if (!note) { toast('Add a short note on what changed.'); return; }
   const n = tcCur().n + 1; st.versions.push({n, label:`v${n}`, at:TODAY, by:ME.name, note, text}); S.tcDraft = null; S.tcNote = ''; scheduleSave(); render(); toast(`Terms & Conditions ${st.versions[st.versions.length-1].label} saved. Draft workbooks that follow the template use it now.`); }
-function tcEditor(){ const st = tcStore(), cur = tcCur(), draft = S.tcDraft ?? cur.text, changed = draft.trim()!==cur.text, view = S.tcView ? tcVer(S.tcView) : null;
+function tcCompanyEditor(){ const st = tcStore(), cur = tcCur(), draft = S.tcDraft ?? cur.text, changed = draft.trim()!==cur.text, view = S.tcView ? tcVer(S.tcView) : null;
   return `<div class="card rc-card"><div class="rc-head"><h3>Terms &amp; Conditions</h3><span class="tag synced">Current: ${esc(cur.label)}</span></div>
     <p class="mut sm" style="margin:0 0 12px">The company template. Every new proposal uses the current version. A job can edit its own copy on the Terms &amp; Conditions step. Saving here makes a new version and keeps the old ones.</p>
     <textarea class="in tcta" data-k="tc.draft" spellcheck="true" oninput="S.tcDraft=this.value;growTa(this)">${esc(draft)}</textarea>
@@ -5200,6 +5228,84 @@ function qAssignModal(){ const L = qRows().filter(q=>q.est==='Unassigned' && q.s
   return `<div class="mscrim" onclick="if(event.target===this){S.qassign=false;render()}"><div class="modal wide qasm2" role="dialog" aria-modal="true" aria-label="Assign estimators"><div class="mhead"><h2>${L.length} show${L.length===1?'':'s'} need${L.length===1?'s':''} an estimator</h2><button class="xbtn" onclick="S.qassign=false;render()" aria-label="Close">${ico('x')}</button></div>
     <div class="mbody"><p class="mut sm" style="margin:0 0 14px">Click a name to assign. The bar is each person's planned pricing hours over the next two weeks.</p>${body}</div></div></div>`; }
 
+
+
+// =====================================================================
+// Guided tours. A bar along the bottom walks a person through the hub, one step at a time.
+// The app's viewport ends at the top of the bar. Exit removes every trace and returns to where they were.
+// =====================================================================
+const tourCard = t => () => [...document.querySelectorAll('#main .card')].find(c=>{ const h = c.querySelector('h2,h3'); return h && h.textContent.trim().startsWith(t); });
+const tourWb = () => { const L = Object.values(WBK).filter(w=>!w.archived); const d = L.find(w=>w.version.status==='Draft') || L[0]; return d && d.id; };
+const tourGoWb = tab => () => { const id = tourWb(); if (!id) return false; if (!W || W.id!==id) openWb(id); go(tab); };
+const tourHome = (pg, pre) => () => { if (pre) pre(); home(pg); };
+const TOURS = {
+  est: {name:'Price a show, start to finish', who:'For every estimator', steps:[
+    {go:tourHome('dash'), sel:'#main .qstats', t:'Your day at a glance', b:"Start here every morning. Your shows, what's due this week, and anything overdue. Click a tile to jump straight to those shows."},
+    {go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main .qboard', t:'The estimating queue', b:"Everyone's load in one place: active shows, hours booked this week, and who's out. Melissa and Naomi sit at the top, then the team."},
+    {go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main details.qgrp', t:'Your shows', b:'Every show by status. Search by client, show, or job number, or group by estimator or rep. Click a show to open it.'},
+    {go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main [aria-label="Out of office"]', t:'Out of office', b:'Taking a day off? Log it here so capacity counts it. Once the hub is live, BambooHR fills this in for you.'},
+    {go:tourGoWb('client-info'), sel:'.side .navscroll', t:'The workbook steps', b:'Work top to bottom, in the same order as the Excel tool. Mark a step Done when you finish it, so you always know where you are.'},
+    {go:tourGoWb('client-info'), sel:'#main .jobcard', t:'Job details', b:'The show, venue, booth size, dates, and client contact. They feed the proposal, so get them right first.'},
+    {go:tourGoWb('client-info'), sel:'#main .bscard', t:'Booth sections', b:'Lay out the booth areas before you price. Every line can then sit in a section, and the proposal can split the price by area.'},
+    {go:tourGoWb('client-info'), sel:'#hdr .jppl', t:'The job team', b:"Who's on this job. Click a face to change the estimator, brand rep, designer, or account manager."},
+    {go:tourGoWb('timeline'), sel:'#main .page-head', t:'Timeline', b:'The key milestones for this job. Approve the timeline and its dates print on the proposal cover.'},
+    {go:tourGoWb('main'), sel:'#sumbar', t:'The live numbers', b:'Cost, price, margin, and price with tax update as you work. They stay pinned to the top as you scroll.'},
+    {go:tourGoWb('steelhead-items'), sel:'#main .tw', t:'Pricing lines', b:'Every pricing step works the same way. Add lines, set quantities, put each line in a booth section, and leave a note when something needs a second look.'},
+    {go:tourGoWb('steelhead-items'), sel:'#hdr .wbtools', t:'Your tools', b:'Flags, line notes, versions, and rates. Clear every flag before a version goes out.'},
+    {go:tourGoWb('deal'), sel:'#main .drange', t:'Deal', b:"Where the price can land for this show's month. Pick Target, Lowest, or the advisor's suggestion. Going below the lowest needs Melissa's OK."},
+    {go:tourGoWb('value-eng'), sel:'#main .page-head', t:'Value engineering', b:'When the client needs the number to come down, start from the ready-made ideas. Each one shows what it saves before you use it.'},
+    {go:tourGoWb('proposal'), find:tourCard('Proposal room'), sel:'#main .page-head', t:'The proposal room', b:'What the client sees: the proposal, GC estimate, design deck, and timeline on one link. Set how long pricing is valid, then publish.'},
+    {go:tourGoWb('proposal'), sel:'#hdr .wbmore', t:'Versions and locking', b:'Lock a version as sent, start the next round, or reopen a draft. It all lives in this menu.'},
+    {go:tourGoWb('proposal'), sel:'#hdr .sumcta', t:'Summary, any time', b:"The full price breakdown from any step. That's the whole loop. Press Exit and start pricing."}]},
+  adm: {name:'Run the team', who:'For admins', admin:true, steps:[
+    {go:tourHome('dash'), sel:'#main .drev', alt:'#main .qstats', t:'Needs your review', b:'Shows with no estimator, and anything waiting on you, land here first.'},
+    {go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main .qboard', t:'Team capacity', b:'Hours booked against what each person has this week, after time off. Busy and Overloaded tell you who needs relief.'},
+    {go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main .qun', alt:'#main details.qgrp', t:'Assigning shows', b:"Shows without an estimator collect here. Click one to assign it. The picker shows each person's load and marks the lightest."},
+    {go:tourHome('queue', ()=>{ S.qview='gantt'; }), sel:'#main .qgant', t:'Gantt', b:"Each estimator's shows across the weeks. The faint bar runs from request to due date, the solid part is the planned work, and hatched bands are time off."},
+    {go:tourHome('queue', ()=>{ S.qview='calendar'; }), sel:'#main .qcal', t:'Calendar', b:"Planned pricing hours for each day. A day turns red when it's booked past what the team has. Faces at the top of a day are people who are out."},
+    {go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main [aria-label="Share department capacity"]', t:'The capacity link', b:'A read-only link for business development. It shows load and dates, never prices and never the reason someone is out.'},
+    {go:tourHome('output'), sel:'#main .page-head', t:'Team output', b:"Versions issued, time per version, and who's tracking over. For measuring, not micromanaging."},
+    {go:tourHome('time'), sel:'#main .page-head', t:'Time', b:'Every hour logged, by person, project, and step.'},
+    {go:tourHome('manage'), sel:'#main .page-head', t:'Manage team', b:"Who's on the team, their role, and their access. The order everyone appears in comes from their role."},
+    {go:tourHome('settings', ()=>{ S.stab='terms'; S.tcEd=null; }), sel:'#main .tclibset .tcside', t:'Terms & Conditions', b:'The company template and every saved variation, grouped by category. Estimators pull these into a job. You keep the library clean.'},
+    {go:tourHome('actuals'), sel:'#main .page-head', t:'Estimates vs actuals', b:'This fills in once Microsoft Fabric sends actuals back. Until then it runs on sample data.'}]},
+};
+let TOUR = null;
+const tourList = () => Object.entries(TOURS).filter(([,t])=>!t.admin || can('team.output'));
+function tourPick(){ S.umenu = false; S.npanel = false; const L = tourList(); if (L.length===1) { tourStart(L[0][0]); return; } S.tourPick = true; render(); }
+function tourPickModal(){ return `<div class="mscrim" onclick="if(event.target===this){S.tourPick=false;render()}"><div class="modal tourpick" role="dialog" aria-modal="true" aria-label="Take a tour"><div class="mhead"><h2>Take a tour</h2><button class="xbtn" onclick="S.tourPick=false;render()" aria-label="Close">${ico('x')}</button></div>
+  <div class="mbody">${tourList().map(([k,t])=>`<button class="tpk" onclick="tourStart('${k}')"><span class="tpkp">${ico('play')}</span><span><b>${t.name}</b><small>${t.who} &#183; ${t.steps.length} stops, about ${Math.max(2, Math.round(t.steps.length*0.3))} minutes</small></span></button>`).join('')}</div></div></div>`; }
+function tourStart(k){ S.tourPick = false; flushSave();
+  TOUR = {k, i:0, prev:{layer:S.layer, page:S.page, wbId:W && W.id, tab:S.tab, qview:S.qview, stab:S.stab, scroll:window.scrollY}};
+  const bar = document.createElement('div'); bar.id = 'ehtourbar'; bar.setAttribute('role','region'); bar.setAttribute('aria-label','Guided tour');
+  const hl = document.createElement('div'); hl.id = 'ehtourhl'; hl.setAttribute('aria-hidden','true');
+  document.body.append(bar, hl); document.documentElement.classList.add('ehtouring'); document.addEventListener('keydown', tourKey, true); tourShow(); }
+function tourKey(e){ if (!TOUR) return; if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key==='Escape') { e.preventDefault(); tourEnd(); } else if (e.key==='ArrowRight') { e.preventDefault(); tourNext(1); } else if (e.key==='ArrowLeft') { e.preventDefault(); tourNext(-1); } }
+function tourNext(d){ if (!TOUR) return; const n = TOURS[TOUR.k].steps.length, i = TOUR.i + d; if (i >= n) { tourEnd(); return; } if (i < 0) return; TOUR.i = i; tourShow(); }
+function tourEl(st){ return (st.find && st.find()) || document.querySelector(st.sel) || (st.alt && document.querySelector(st.alt)) || null; }
+function tourShow(){ const T = TOURS[TOUR.k], st = T.steps[TOUR.i], n = T.steps.length, bar = document.getElementById('ehtourbar'); if (!bar) return;
+  try { st.go && st.go(); } catch (e) {}
+  bar.innerHTML = `<i class="ehtp" style="width:${((TOUR.i+1)/n*100).toFixed(1)}%"></i><div class="ehtl"><span class="ehtn">${esc(T.name)}</span><span class="ehtc">Step ${TOUR.i+1} of ${n}</span></div>
+    <div class="ehtm"><b>${esc(st.t)}</b><p>${esc(st.b)}</p></div>
+    <div class="ehtr"><button class="ehtb" onclick="tourNext(-1)" ${TOUR.i?'':'disabled'} aria-label="Back">${ico('prev')}<span>Back</span></button><button class="ehtb pri" onclick="tourNext(1)">${TOUR.i===n-1?'Finish':'Next'}${TOUR.i===n-1?'':ico('next')}</button><button class="ehtx" onclick="tourEnd()" aria-label="Exit the tour" data-tip="Exit the tour">${ico('x')}</button></div>`;
+  document.documentElement.style.setProperty('--ehtbh', bar.offsetHeight + 'px');
+  TOUR.el = null; clearTimeout(TOUR.tm); TOUR.tm = setTimeout(()=>{ if (!TOUR) return; const el = tourEl(st); TOUR.el = el; tourScroll(el); tourLoop(); }, 140); }
+function tourScroll(el){ if (!el) { window.scrollTo({top:0}); return; } const bh = (document.getElementById('ehtourbar')||{}).offsetHeight || 0, avail = window.innerHeight - bh, r = el.getBoundingClientRect(), top = r.top + window.scrollY;
+  if (el.closest('.side') || getComputedStyle(el).position==='fixed' || el.closest('#hdr,#top')) { if (el.closest('#hdr')) window.scrollTo({top:0, behavior:'smooth'}); return; }
+  if (top + Math.min(r.height, avail) + 16 <= avail) { window.scrollTo({top:0, behavior:'smooth'}); return; }
+  const y = r.height + 32 > avail ? top - 24 : top - (avail - r.height) / 2; window.scrollTo({top:Math.max(0, y), behavior:'smooth'}); }
+function tourLoop(){ cancelAnimationFrame(TOUR && TOUR.raf); const step = () => { if (!TOUR) return; const hl = document.getElementById('ehtourhl'); if (!hl) return;
+    let el = TOUR.el; if (!el || !el.isConnected) { el = TOUR.el = tourEl(TOURS[TOUR.k].steps[TOUR.i]); }
+    if (el) { const r = el.getBoundingClientRect(), p = 8, bar = document.getElementById('ehtourbar'), lim = (bar ? bar.getBoundingClientRect().top : window.innerHeight) - 6, t = Math.max(r.top - p, 6), btm = Math.min(r.bottom + p, lim);
+      if (r.width && r.height && btm - t > 12) { hl.style.cssText = `display:block;left:${r.left-p}px;top:${t}px;width:${r.width+p*2}px;height:${btm-t}px`; } else hl.style.display = 'none'; } else hl.style.display = 'none';
+    TOUR.raf = requestAnimationFrame(step); }; step(); }
+function tourEnd(){ if (!TOUR) return; const pv = TOUR.prev; cancelAnimationFrame(TOUR.raf); clearTimeout(TOUR.tm); TOUR = null;
+  ['ehtourbar','ehtourhl'].forEach(id=>{ const n = document.getElementById(id); if (n) n.remove(); });
+  document.documentElement.classList.remove('ehtouring'); document.documentElement.style.removeProperty('--ehtbh'); document.removeEventListener('keydown', tourKey, true);
+  S.qview = pv.qview; S.stab = pv.stab;
+  if (pv.layer==='wb' && pv.wbId && WBK[pv.wbId]) { if (!W || W.id!==pv.wbId) openWb(pv.wbId); go(pv.tab); } else home(pv.page || 'dash');
+  requestAnimationFrame(()=>window.scrollTo({top:pv.scroll||0})); }
 
 // ---- Out of office: who is out and when, so capacity counts it ----
 // Entries come from two places: added here by hand, or synced from BambooHR approved time off (Lovable: time_off table,
@@ -6679,7 +6785,7 @@ function renderHome(){
   document.getElementById('top').innerHTML = '';
   const hh = (eyebrow, title, lead, act='') => `<div class="page-head"><div><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div><div class="act">${act}</div></div>`;
   document.getElementById('main').innerHTML = (HOME_VIEWS[S.page]||HOME_VIEWS.projects)(hh);
-  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.layer==='home' ? rcModal() : '') + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + newProjectModal() + conceptModal() + pickModal() + dpPop() + schedPop() + qPop() + qStPop() + flModal() + glossModal() + notePanel() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
+  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.layer==='home' ? rcModal() : '') + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + newProjectModal() + conceptModal() + pickModal() + dpPop() + schedPop() + qPop() + qStPop() + flModal() + glossModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
 }
 
 // ---------- render, routing, boot ----------
