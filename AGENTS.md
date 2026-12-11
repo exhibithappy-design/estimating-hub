@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Legacy prototype (Phase 1 port)
+
+- `public/legacy/` is read-only and arrives through Git: never edit, reformat, lint, minify, bundle, rename or recreate its files. Why: the port is pixel-identical only because it is the same bytes; verify against `public/legacy/checksums.json`.
+- Load `hub-app.js` then `hub-summary.js` as classic `<script src>` tags from `/legacy/`, in order, once per document; never import them. Why: inline `onclick` handlers and top-level `const`/`let` need one shared global scope, and a second run throws.
+- Link the legacy stylesheets with plain `<link>` tags; never `@import` or import them in JS. Why: Vite must not process them.
+- Do not load `src/styles.css` (Tailwind, shadcn) globally; only non-legacy React screens link it. Why: its base reset would shift the legacy screens.
+- React must not render or own `#shell` or `#layer`; insert `shell.html` as direct children of `<body>`. Why: the legacy scripts write these nodes' contents directly.
