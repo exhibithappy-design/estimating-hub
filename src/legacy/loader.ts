@@ -4,6 +4,7 @@
 // as classic scripts so they share one global scope.
 
 import { installAuthHooks, prepareSession } from "./auth";
+import { installStorage } from "./storage";
 
 const BASE = "/legacy/";
 const STYLES = ["hub-1.css", "hub-2.css", "hub-3.css", "hub-4.css"] as const;
@@ -80,6 +81,7 @@ async function runScriptsLikeParser(): Promise<void> {
   }
   // The first render and the sign-in check run in those held callbacks.
   installAuthHooks();
+  installStorage();
   const event = new Event("DOMContentLoaded");
   for (const listener of held) {
     listener.call(document, event);
@@ -95,7 +97,7 @@ async function start(): Promise<void> {
     ...STYLES.map(styleReady),
     // Warm the cache so the scripts execute back to back.
     ...SCRIPTS.map((file) => fetch(BASE + file).then((r) => r.blob())),
-    // hub-app.js reads the signed-in person from browser storage as it loads.
+    // hub-app.js reads the signed-in person and its data from browser storage as it loads.
     prepareSession(),
   ]);
   if (!document.getElementById("shell")) {

@@ -12,6 +12,7 @@ import {
   type HubUser,
   type SessionState,
 } from "./auth-rules";
+import { prepareStorage, storageIdle } from "./storage";
 
 const AUTH_KEY = "eh-hub-session"; // the prototype's AUTH_KEY
 const ME_KEY = "eh-pw-me";
@@ -27,6 +28,7 @@ interface Bridge {
 
 interface LegacyWindow {
   __ehBridge?: Bridge;
+  flushSave: () => void;
   authSubmit: () => void;
   authBypass: () => void;
   authForgot: () => void;
@@ -38,6 +40,7 @@ interface LegacyWindow {
 }
 
 let state: SessionState | null = null;
+let sessionUserId: string | null = null;
 let busy = false;
 
 function store(action: () => void): void {
@@ -59,6 +62,7 @@ function read(key: string): string | null {
 async function loadState(): Promise<SessionState | null> {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
+  sessionUserId = userId ?? null;
   if (!userId) return null;
   const [profiles, roles] = await Promise.all([
     supabase.from("profiles").select("user_id,name,email"),
@@ -104,6 +108,8 @@ export async function prepareSession(): Promise<void> {
   } else if (read(BYPASS_KEY) !== "1") {
     store(() => localStorage.removeItem(AUTH_KEY));
   }
+  // The entry the prototype loads its data from: the database copy, or the browser's own.
+  await prepareStorage(state, state ? sessionUserId : null);
 }
 
 // USERS and ME are top-level const/let in hub-app.js: visible to other classic scripts,
@@ -112,8 +118,7 @@ function bridge(): Bridge {
   const w = window as unknown as LegacyWindow;
   if (!w.__ehBridge) {
     const script = document.createElement("script");
-    script.textContent =
-      "window.__ehBridge = { USERS: USERS, me: function () { return ME; } };";
+    script.textContent = "window.__ehBridge = { USERS: USERS, me: function () { return ME; } };";
     document.head.appendChild(script);
     script.remove();
   }
@@ -172,17 +177,17 @@ export function installAuthHooks(): void {
         w.toast("This account doesn’t have access yet. Contact your administrator.");
         return;
       }
-      state = next;
+      // The person's data has to be in place before the prototype's script reads it, so the
+      // page starts again signed in. Whatever was open under Bypass login is kept aside.
+      w.flushSave();
       store(() => {
         localStorage.removeItem(BYPASS_KEY);
         localStorage.removeItem(VIEW_AS_KEY);
+        localStorage.setItem(AUTH_KEY, next.self.key);
+        localStorage.setItem("eh-hub-last-email", next.self.email);
       });
-      setUsers(next.accounts);
-      // authIn() only copies the user into ME when the person changed; the role can have.
-      const me = b.me();
-      if (me["key"] === next.self.key) Object.assign(me, next.self);
       saveMe(next.self);
-      w.authIn({ ...next.self });
+      window.location.reload();
     })()
       .catch((error: unknown) => {
         console.error(error);
@@ -215,10 +220,17 @@ export function installAuthHooks(): void {
     original.authBypass();
   };
 
-  w.signOut = () => {
-    const signedIn = state !== null;
+  // After a real session the page starts again, so none of that person's data stays in memory.
+  const leaveSession = (): void => {
     leave();
-    if (signedIn) void supabase.auth.signOut({ scope: "local" });
+    void storageIdle()
+      .then(() => supabase.auth.signOut({ scope: "local" }))
+      .finally(() => window.location.reload());
+  };
+
+  w.signOut = () => {
+    if (state) leaveSession();
+    else leave();
   };
 
   // Admin-only "view as". It changes what the screens show, never what the database allows.
@@ -247,6 +259,6 @@ export function installAuthHooks(): void {
 
   // Signed out elsewhere (another tab, or the session ended): back to the sign-in screen.
   supabase.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT" && state) leave();
+    if (event === "SIGNED_OUT" && state) leaveSession();
   });
 }

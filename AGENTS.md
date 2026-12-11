@@ -58,3 +58,7 @@ use the editor.
 - `workbooks.status` is `draft`, `issued` or `signed`; a trigger rejects any doc change or delete on an issued or signed row unless the status changes in the same update. Why: locked versions are read only, yet sign and reopen must still work.
 - Time off reasons live in `time_off_reasons`, apart from `time_off`. Why: fewer people may read the reason than the dates.
 - Large seed or data SQL is generated into a `.sql` file and applied with the migration tool's `source_path`, never retyped. Why: retyping 300 KB of JSON drifts.
+
+## Storage (Lovable Cloud adapter)
+
+- The storage adapter's rules are in `src/legacy/AGENTS.md`; read them before changing `src/legacy/storage.ts` or `storage-rules.ts`. Why: they keep saved work identical to the prototype's and safe between people.

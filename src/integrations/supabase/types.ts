@@ -97,6 +97,7 @@ export type Database = {
           id: string
           name: string
           role: string | null
+          seq: number
           team: string | null
           updated_at: string
         }
@@ -106,6 +107,7 @@ export type Database = {
           id: string
           name: string
           role?: string | null
+          seq?: number
           team?: string | null
           updated_at?: string
         }
@@ -114,7 +116,36 @@ export type Database = {
           id?: string
           name?: string
           role?: string | null
+          seq?: number
           team?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      feedback: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          doc: NonNullable<Json>
+          id: string
+          seq: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          doc: NonNullable<Json>
+          id: string
+          seq?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          doc?: NonNullable<Json>
+          id?: string
+          seq?: number
           updated_at?: string
         }
         Relationships: []
@@ -122,24 +153,30 @@ export type Database = {
       notifications: {
         Row: {
           created_at: string
+          dataset: string
           doc: NonNullable<Json>
           id: string
           kind: string | null
+          seq: number
           target: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          dataset?: string
           doc: NonNullable<Json>
           id: string
           kind?: string | null
+          seq?: number
           target?: string | null
         }
         Update: {
           created_at?: string
+          dataset?: string
           doc?: NonNullable<Json>
           id?: string
           kind?: string | null
+          seq?: number
           target?: string | null
         }
         Relationships: []
@@ -182,6 +219,7 @@ export type Database = {
           estimator: string | null
           id: string
           job_no: string | null
+          seq: number
           show: string | null
           show_open: string | null
           status: string | null
@@ -198,6 +236,7 @@ export type Database = {
           estimator?: string | null
           id: string
           job_no?: string | null
+          seq?: number
           show?: string | null
           show_open?: string | null
           status?: string | null
@@ -213,6 +252,7 @@ export type Database = {
           estimator?: string | null
           id?: string
           job_no?: string | null
+          seq?: number
           show?: string | null
           show_open?: string | null
           status?: string | null
@@ -233,6 +273,7 @@ export type Database = {
         Row: {
           doc: NonNullable<Json>
           id: string
+          meta: Json | null
           note: string | null
           published_at: string | null
           published_by: string | null
@@ -245,6 +286,7 @@ export type Database = {
         Insert: {
           doc: NonNullable<Json>
           id?: string
+          meta?: Json | null
           note?: string | null
           published_at?: string | null
           published_by?: string | null
@@ -256,6 +298,7 @@ export type Database = {
         Update: {
           doc?: NonNullable<Json>
           id?: string
+          meta?: Json | null
           note?: string | null
           published_at?: string | null
           published_by?: string | null
@@ -327,6 +370,7 @@ export type Database = {
           created_by_name: string | null
           date_from: string
           date_to: string
+          doc: Json | null
           half_day: boolean
           id: string
           person: string
@@ -340,6 +384,7 @@ export type Database = {
           created_by_name?: string | null
           date_from: string
           date_to: string
+          doc?: Json | null
           half_day?: boolean
           id: string
           person: string
@@ -352,6 +397,7 @@ export type Database = {
           created_by_name?: string | null
           date_from?: string
           date_to?: string
+          doc?: Json | null
           half_day?: boolean
           id?: string
           person?: string
@@ -385,18 +431,24 @@ export type Database = {
       }
       user_marks: {
         Row: {
+          dataset: string
           doc: NonNullable<Json>
+          read_notes: NonNullable<Json>
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          dataset?: string
           doc: NonNullable<Json>
+          read_notes?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
         Update: {
+          dataset?: string
           doc?: NonNullable<Json>
+          read_notes?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -431,6 +483,7 @@ export type Database = {
           project_id: string
           rate_card_version: string | null
           round: number | null
+          seq: number
           status: string
           updated_at: string
           updated_by: string | null
@@ -446,6 +499,7 @@ export type Database = {
           project_id: string
           rate_card_version?: string | null
           round?: number | null
+          seq?: number
           status?: string
           updated_at?: string
           updated_by?: string | null
@@ -460,6 +514,7 @@ export type Database = {
           project_id?: string
           rate_card_version?: string | null
           round?: number | null
+          seq?: number
           status?: string
           updated_at?: string
           updated_by?: string | null
