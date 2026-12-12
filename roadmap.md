@@ -79,6 +79,7 @@
 - [x] All eleven emails on one minimal template (no pink line, small logo, white card on light grey, one primary button, grey footer). Rendered in a light view and a simulated dark view.
 - [x] Five app emails built: show assigned, needs approval, room published, client confirmed, room expires in 3 days (daily at 7:07 am Pacific). Switches for each in Settings > Notifications, saved to the person's account.
 - [x] Alex's answer: app emails reach only alexl@exhibithappy.com until he says so (`EMAIL_ONLY_TO`).
-- [ ] One test of each app email sent to Alex after publish.
+- [x] Published; one test of each app email sent to alexl@exhibithappy.com (delivery log: five sent, all to Alex).
 - [ ] Not checked with real data: live has no shows, and a check may not write live data. The triggers are covered by tests with made-up rows.
 - [ ] Open the emails to the team (waits on Alex's word).
+- [ ] Found: proposal.exhibithappy.com now redirects to estimating.exhibithappy.com (it is set as the primary domain), where a room address is not found. Room links will not open until Alex unsets the primary in Project Settings, Domains, or asks for rooms to open on the estimating domain too.
