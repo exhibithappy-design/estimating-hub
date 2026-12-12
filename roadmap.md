@@ -26,5 +26,7 @@
 
 - [x] Verified `notify.exhibithappy.com` is active; generated all six managed templates and branded them for Estimating Hub.
 - [x] Verified all six previews, rejected unauthorized preview and unsigned webhook requests, checked phone/desktop password-email layouts, passed all 92 tests and confirmed all legacy checksums.
+- [x] All six emails carry the prototype's own logo lockup (hosted copy, same bytes) and Poppins.
+- [ ] Sender shown as @exhibithappy.com instead of @notify.exhibithappy.com: waits on Alex switching that option on in the email domain setup.
 - [ ] Publish and confirm custom auth email activation (no messages sent during setup).
 - [ ] Earlier sign-in request remains separate: change-password form, preview-only bypass with notice, forgot-password link, staff test-password invalidation, Alex-only set-password email and persistence check.
