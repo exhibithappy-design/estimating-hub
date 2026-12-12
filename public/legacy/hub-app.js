@@ -4502,9 +4502,12 @@ const cpSig = s => JSON.stringify({...s, tl:null});
 function pubState(){ const pj = projOf(W), pb = pubOf(pj, W.concept); if (!pb) return {pub:false};
   const other = pb.wbId !== W.id; return {pub:true, P:pb, other, same: !other && cpSig(pb.snap)===cpSig(clientSnap(compute()))}; }
 // The proposal room lives on its own domain. Lovable can set window.EH_ROOM_HOST if it ever moves.
-const cpLink = () => { const pj = projOf(W); return `${window.EH_ROOM_HOST||'proposal.exhibithappy.com'}/${slug(pj.client)}-${String(pj.jobno||'').replace(/\D/g,'')}`; };
+const cpLink = () => { const pj = projOf(W); return `${window.EH_ROOM_HOST||'proposal.exhibithappy.com'}/${slug(pj.client)}-${String(pj.jobno||'').replace(/\D/g,'')}${pj.roomKey?'-'+pj.roomKey:''}`; };
+// Room links carry a random key so nobody can open a room by guessing the client name and job number.
+function roomKey(){ const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = new Uint32Array(10); try { crypto.getRandomValues(r); } catch(e) { for (let i=0;i<10;i++) r[i] = Math.floor(Math.random()*1e9); } return Array.from(r, x => a[x % a.length]).join(''); }
 function publishClient(){ const R = compute(), snap = clientSnap(R), pj = projOf(W);
   if (snap.expires < TODAY) { toast('The expiry date has passed. Set a new one in the header first.'); return; }
+  if (!pj.roomKey) pj.roomKey = roomKey();
   const pb = pubOf(pj, W.concept), n = pb ? pb.n + 1 : 1; setPub(pj, W.concept, {wbId:W.id, vno:W.vno, at:new Date().toISOString(), by:ME.name, n, snap});
   commit(); toast(n===1 ? `${W.concept&&conceptsOf(pj)?`Concept ${W.concept} published. `:'Proposal room published. '}Share the link when you are ready.` : `${cpre(W)}proposal room updated to v${W.vno}. The link stays the same.`); }
 // After publishing: tell the designer, account manager, and brand rep on this show. Drafts an email as the estimator. Nothing sends from here.
