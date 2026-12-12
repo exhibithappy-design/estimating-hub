@@ -27,6 +27,14 @@
 - [x] Verified `notify.exhibithappy.com` is active; generated all six managed templates and branded them for Estimating Hub.
 - [x] Verified all six previews, rejected unauthorized preview and unsigned webhook requests, checked phone/desktop password-email layouts, passed all 92 tests and confirmed all legacy checksums.
 - [x] All six emails carry the prototype's own logo lockup (hosted copy, same bytes) and Poppins.
-- [ ] Sender shown as @exhibithappy.com instead of @notify.exhibithappy.com: waits on Alex switching that option on in the email domain setup.
+- [x] Sender stays noreply@notify.exhibithappy.com (Alex found no switch for it; accepted).
 - [ ] Publish and confirm custom auth email activation (no messages sent during setup).
-- [ ] Earlier sign-in request remains separate: change-password form, preview-only bypass with notice, forgot-password link, staff test-password invalidation, Alex-only set-password email and persistence check.
+
+# Sign-in release
+
+- [x] Legacy files match `checksums.json`; `window.EH_changePassword()` opens a change-password form (checked as Alex: wrong current password refused, change works, old password stops working).
+- [x] Bypass login only on preview addresses, with the bar "Not signed in. Nothing you change here saves."; gone from the live domains and the published address (checked on both).
+- [x] Test passwords replaced with random ones on all six accounts; current password now required to change a password.
+- [x] "Forgot password?" (the prototype's own link beside the Password label) sends a link to https://estimating.exhibithappy.com/reset-password.
+- [ ] Publish, then send the set-password email to alexl@exhibithappy.com only. Nobody else is emailed until Alex says so.
+- [ ] Alex sets a password from the email and signs in on estimating.exhibithappy.com; then the contact-email check (change, reload, audit log, put back).

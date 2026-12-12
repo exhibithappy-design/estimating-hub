@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { accountMenu, buildState, isCompanyEmail, mergeMe, topRole } from "@/legacy/auth-rules";
+import {
+  accountMenu,
+  buildState,
+  bypassAllowed,
+  isCompanyEmail,
+  mergeMe,
+  passwordProblem,
+  topRole,
+} from "@/legacy/auth-rules";
 
 const profiles = [
   { user_id: "u-alex", name: "Alex Lancuba", email: "alexl@exhibithappy.com" },
@@ -89,5 +97,50 @@ describe("sign-in rules", () => {
       avatar: "",
       avatars: { alex: "alex-photo" },
     });
+  });
+});
+
+describe("Bypass login", () => {
+  it("is never offered on the company's domains or the published address", () => {
+    expect(bypassAllowed("estimating.exhibithappy.com")).toBe(false);
+    expect(bypassAllowed("proposal.exhibithappy.com")).toBe(false);
+    expect(bypassAllowed("ESTIMATING.exhibithappy.com")).toBe(false);
+    expect(bypassAllowed("estimatinghub.lovable.app")).toBe(false);
+    expect(bypassAllowed("project--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f.lovable.app")).toBe(false);
+  });
+
+  it("stays on the Lovable preview addresses", () => {
+    expect(bypassAllowed("id-preview--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f.lovable.app")).toBe(
+      true,
+    );
+    expect(bypassAllowed("id-preview-6--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f.lovable.app")).toBe(
+      true,
+    );
+    expect(bypassAllowed("preview--estimatinghub.lovable.app")).toBe(true);
+    expect(bypassAllowed("project--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f-dev.lovable.app")).toBe(
+      true,
+    );
+    expect(bypassAllowed("localhost")).toBe(true);
+  });
+
+  it("is not fooled by a look-alike address", () => {
+    expect(bypassAllowed("id-preview--x.lovable.app.evil.com")).toBe(false);
+    expect(bypassAllowed("id-preview--x.exhibithappy.com")).toBe(false);
+    expect(bypassAllowed("evil-lovable.app")).toBe(false);
+    expect(bypassAllowed("a.b.c.lovable.app")).toBe(false);
+  });
+});
+
+describe("changing a password", () => {
+  it("needs the current password, 8 characters, a matching repeat and a new value", () => {
+    expect(passwordProblem("", "longenough1", "longenough1")).toBe("Enter your current password.");
+    expect(passwordProblem("old-one-1", "short", "short")).toBe("Use at least 8 characters.");
+    expect(passwordProblem("old-one-1", "longenough1", "longenough2")).toBe(
+      "The two new passwords don’t match.",
+    );
+    expect(passwordProblem("old-one-1", "old-one-1", "old-one-1")).toBe(
+      "Choose a password different from your current one.",
+    );
+    expect(passwordProblem("old-one-1", "longenough1", "longenough1")).toBeNull();
   });
 });

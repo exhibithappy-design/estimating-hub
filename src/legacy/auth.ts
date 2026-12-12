@@ -9,13 +9,16 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   accountMenu,
   buildState,
+  bypassAllowed,
   isCompanyEmail,
   mergeMe,
   userKey,
   type HubUser,
   type SessionState,
 } from "./auth-rules";
+import { openChangePassword } from "./password";
 import { MODE_KEY, prepareStorage, storageIdle } from "./storage";
+import { ESTIMATING_HOST } from "./storage-rules";
 
 const AUTH_KEY = "eh-hub-session"; // the prototype's AUTH_KEY
 const ME_KEY = "eh-pw-me";
@@ -27,6 +30,10 @@ const PHOTO_SYNC_KEY = "eh-hub-photo-synced";
 const PHOTO_FAILED = "Your photo could not be saved. It stays in this browser only.";
 
 const MISMATCH = "That email and password don’t match.";
+// Emailed links always open on the Hub's own domain, wherever the request was made.
+const RESET_URL = `https://${ESTIMATING_HOST}/reset-password`;
+const NOT_SIGNED_IN = "Not signed in. Nothing you change here saves.";
+const BANNER_ID = "ehbypass";
 
 interface Bridge {
   USERS: HubUser[];
@@ -40,6 +47,8 @@ interface LegacyWindow {
   authBypass: () => void;
   authForgot: () => void;
   authIn: (u: HubUser) => void;
+  renderAuth: () => void;
+  EH_changePassword?: () => void;
   signOut: () => void;
   setMe: (key: string, value: unknown) => void;
   switchUser: (key: string) => void;
@@ -184,9 +193,45 @@ function saveMe(user: HubUser): void {
   store(() => localStorage.setItem(ME_KEY, next));
 }
 
-/** Is someone signed in, with a real account or through Bypass login? */
+/** Bypass login exists on preview addresses only; anywhere else it is as if it was never used. */
+function bypassOn(): boolean {
+  return bypassAllowed(window.location.hostname) && read(BYPASS_KEY) === "1";
+}
+
+/** Is someone signed in, with a real account or (on a preview) through Bypass login? */
 export function hasSession(): boolean {
-  return state !== null || read(BYPASS_KEY) === "1";
+  return state !== null || bypassOn();
+}
+
+// While Bypass login is open, a bar along the bottom says nothing saves. It follows the
+// prototype's own tour bar: the page and the sidebar make room, nothing is covered.
+const BANNER_CSS = `
+#${BANNER_ID}{position:fixed;left:0;right:0;bottom:0;z-index:60;height:36px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;background:var(--eh-warn-surface,#fff4d6);color:var(--eh-warn-ink,#6b4a00);border-top:1px solid var(--eh-warn-border,#e6c15c);font:600 13px/1 var(--body);text-align:center}
+html.ehbypass body{padding-bottom:36px}
+html.ehbypass .side{max-height:calc(100dvh - 24px - 36px)}
+html.ehbypass .toast{bottom:max(56px,calc(env(safe-area-inset-bottom,0px) + 36px))}
+html.ehbypass.authon #${BANNER_ID}{display:none}
+`;
+
+function showBypassBanner(on: boolean): void {
+  document.documentElement.classList.toggle("ehbypass", on);
+  const shown = document.getElementById(BANNER_ID);
+  if (!on) {
+    shown?.remove();
+    return;
+  }
+  if (shown) return;
+  if (!document.getElementById(`${BANNER_ID}-css`)) {
+    const style = document.createElement("style");
+    style.id = `${BANNER_ID}-css`;
+    style.textContent = BANNER_CSS;
+    document.head.appendChild(style);
+  }
+  const bar = document.createElement("div");
+  bar.id = BANNER_ID;
+  bar.setAttribute("role", "status");
+  bar.textContent = NOT_SIGNED_IN;
+  document.body.appendChild(bar);
 }
 
 /** Before the legacy scripts run: make the browser copies they read match the Cloud session. */
@@ -204,8 +249,12 @@ export async function prepareSession(): Promise<void> {
       localStorage.removeItem(BYPASS_KEY);
     });
     saveMe(viewedUser(state));
-  } else if (read(BYPASS_KEY) !== "1") {
-    store(() => localStorage.removeItem(AUTH_KEY));
+  } else if (!bypassOn()) {
+    // No account and no Bypass (or Bypass left over on an address that no longer has it).
+    store(() => {
+      localStorage.removeItem(AUTH_KEY);
+      localStorage.removeItem(BYPASS_KEY);
+    });
   }
   // The entry the prototype loads its data from: the database copy, or the browser's own.
   await prepareStorage(state, state ? sessionUserId : null, state ? photosByName : new Map());
@@ -237,6 +286,7 @@ export function installAuthHooks(): void {
   const prototypeUsers = b.USERS.map((u) => ({ ...u }));
   const original = {
     authBypass: w.authBypass,
+    renderAuth: w.renderAuth,
     signOut: w.signOut,
     setMe: w.setMe,
     switchUser: w.switchUser,
@@ -264,6 +314,7 @@ export function installAuthHooks(): void {
 
   const leave = (): void => {
     state = null;
+    showBypassBanner(false);
     store(() => {
       localStorage.removeItem(BYPASS_KEY);
       localStorage.removeItem(VIEW_AS_KEY);
@@ -327,19 +378,49 @@ export function installAuthHooks(): void {
       w.toast("Enter your Exhibit Happy email first.");
       return;
     }
-    void supabase.auth
-      .resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
-      .then(({ error }) => {
-        if (error) console.error(error.message);
-        // The same answer whether or not the account exists.
-        w.toast("Check your email for a link to set your password.");
-      });
+    void supabase.auth.resetPasswordForEmail(email, { redirectTo: RESET_URL }).then(({ error }) => {
+      if (error) console.error(error.message);
+      // The same answer whether or not the account exists.
+      w.toast("Check your email for a link to set your password.");
+    });
   };
 
+  const mayBypass = bypassAllowed(window.location.hostname);
+
   w.authBypass = () => {
+    if (!mayBypass) return;
     store(() => localStorage.setItem(BYPASS_KEY, "1"));
     original.authBypass();
+    showBypassBanner(true);
   };
+
+  // The prototype's sign-in screen, drawn by its own code. Off the preview addresses its
+  // Bypass login button, the "OR" above it and the note below it are taken out.
+  w.renderAuth = () => {
+    original.renderAuth();
+    const gate = document.getElementById("authgate");
+    if (!gate) return;
+    const button = gate.querySelector('button[onclick="authBypass()"]');
+    const note = gate.querySelector<HTMLElement>(".bynote");
+    if (mayBypass) {
+      if (note) note.textContent = `${note.textContent ?? ""} ${NOT_SIGNED_IN}`;
+      return;
+    }
+    gate.querySelector(".or")?.remove();
+    button?.remove();
+    note?.remove();
+  };
+
+  // Settings > Sign-in > Change password.
+  w.EH_changePassword = () => {
+    if (!state) {
+      w.toast("Password changes work once you sign in with your own account.");
+      return;
+    }
+    openChangePassword(state.self.email, w.toast);
+  };
+
+  if (!state && bypassOn()) showBypassBanner(true);
 
   // After a real session the page starts again, so none of that person's data stays in memory.
   const leaveSession = (): void => {

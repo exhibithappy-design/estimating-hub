@@ -115,3 +115,41 @@ export function accountMenu(html: string, mode: MenuMode): string {
   if (mode === "admin") return html.replace(SWITCH_HEAD, '<span class="umh">View as</span>');
   return html.replace(SWITCH_HEAD, "").replace(SWITCH_BUTTON, "");
 }
+
+// Lovable's preview addresses: the editor preview, numbered and commit previews, and their
+// branded and legacy forms. The published address and the company's own domains are not.
+const PREVIEW_SUFFIXES = [".lovable.app", ".gpt-eng.com", ".gptengineer.run"];
+const STATIC_PREVIEW = /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/;
+const DEV_PREVIEW = /^project--[0-9a-f-]{36}-dev$/;
+const LIVE_PREVIEW = /^live--[0-9a-f-]{36}(?:-thr[_-][a-z0-9]+)?$/;
+const LIVE_SUFFIXES = [".lovableproject.com", ".lovableproject-dev.com"];
+const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
+
+/**
+ * May Bypass login be offered on this address? Only on a preview (or the build machine's own
+ * address), never on the published site or the company's domains. It decides what is shown,
+ * not what anyone may save: Bypass has no account, so the database refuses its saves anyway.
+ */
+export function bypassAllowed(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  if (LOCAL_HOSTS.includes(host)) return true;
+  if (LIVE_SUFFIXES.some((x) => host.endsWith(x))) return true;
+  const suffix = PREVIEW_SUFFIXES.find((x) => host.endsWith(x));
+  if (!suffix) return false;
+  const labels = host.slice(0, -suffix.length).split(".");
+  const first = labels[0] ?? "";
+  if (labels.length === 1) return STATIC_PREVIEW.test(first) || DEV_PREVIEW.test(first);
+  if (labels.length === 2) return STATIC_PREVIEW.test(first) || LIVE_PREVIEW.test(first);
+  return false;
+}
+
+export const MIN_PASSWORD = 8;
+
+/** What is wrong with a new password as typed, in the person's words; null when it may be sent. */
+export function passwordProblem(current: string, next: string, confirm: string): string | null {
+  if (!current) return "Enter your current password.";
+  if (next.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+  if (next !== confirm) return "The two new passwords don’t match.";
+  if (next === current) return "Choose a password different from your current one.";
+  return null;
+}
