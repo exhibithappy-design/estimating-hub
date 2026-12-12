@@ -42,9 +42,13 @@
 
 # Dec 12 evening: clean-up, Step 8b check, Monday items
 
-- [x] Sessions: only Alex's own session is left; the ten test connections from the earlier MCP checks are removed.
-- [x] Test client "Step 7 Check Co." removed from live by its id, with an audit log line.
-- [ ] Step 8b: MCP test client as Alex (done), Melissa and Liz (each needs Alex to approve the test sign-in); then the Claude admin handoff.
-- [ ] Set-password and invite links scanner-proof, with a 6-digit code in the same email (built; being checked). No email sent.
-- [ ] Inventory master and glossary in live data: confirm.
-- [ ] Feedback button and inbox: confirm without saving a test note to live (Alex's answer); Alex sends one himself.
+- [x] Sessions: only Alex's own session is left; all test connections from the MCP checks are removed.
+- [x] Test client "Step 7 Check Co." removed from live by its id, with an audit log line (158).
+- [x] Step 8b checked with an MCP test client as Alex, Melissa and Liz, live and sample: 13 read-only tools, no errors; queue and capacity carry no money; Liz gets only her own time and time-off reason. Handoff for the Claude admin given to Alex.
+- [ ] Step 8b, for Alex to know (the sign-in service decides these, not the app): loopback callbacks match the exact port only; "plain" PKCE is also accepted; an old refresh token is refused with HTTP 400 but not the words invalid_grant. Connect once from Claude for real (waits on Alex's Claude admin).
+- [x] Set-password and invite links scanner-proof, with a 6-digit code in the same email. Checked with a stand-in sign-in service; no email sent.
+- [ ] Not checked with a real emailed link (a script may not make one, and no email may be sent): Alex uses "Forgot password?" on his own account once after publish.
+- [x] Inventory master: all 1,579 items of the prototype are in the one rate card both live and sample use. Glossary: the prototype's own is empty, so nothing to load; an import saves with the draft rate card (waits on Alex's glossary workbook).
+- [x] Feedback: Send feedback tries to save one row as the sender, and the inbox lists it for an admin; the save itself was stopped by Alex's choice.
+- [ ] Alex sends one feedback note himself to see it arrive.
+- [ ] Set-password emails for the other five accounts wait on Alex's word.
