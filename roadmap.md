@@ -9,7 +9,7 @@
 - [x] Checks on sample data only: per-row saves and deletes, older-browser case, shows and versions, failed load; Alex, Melissa, Liz visits with every table identical before and after.
 - [ ] Alex reloads the page, loads his setup file, and says so; then confirm from the audit log that it arrived (waits on Alex).
 - [ ] Alex decides whether to remove the two leftover test contacts and the "Step 7 Check Co." test client from live (waits on Alex).
-- [ ] Publish, so the published site gets the fix (until then it cannot save contacts, team or settings, or delete anything).
+- [x] Published Dec 12, so the published site has the fix.
 - [ ] Not checked: a load that times out (only a load that fails), and any save on live data (by rule).
 
 # Step 8 (done)
@@ -28,7 +28,7 @@
 - [x] Verified all six previews, rejected unauthorized preview and unsigned webhook requests, checked phone/desktop password-email layouts, passed all 92 tests and confirmed all legacy checksums.
 - [x] All six emails carry the prototype's own logo lockup (hosted copy, same bytes) and Poppins.
 - [x] Sender stays noreply@notify.exhibithappy.com (Alex found no switch for it; accepted).
-- [ ] Publish and confirm custom auth email activation (no messages sent during setup).
+- [x] Published; custom auth emails are enabled.
 
 # Sign-in release
 
@@ -36,5 +36,6 @@
 - [x] Bypass login only on preview addresses, with the bar "Not signed in. Nothing you change here saves."; gone from the live domains and the published address (checked on both).
 - [x] Test passwords replaced with random ones on all six accounts; current password now required to change a password.
 - [x] "Forgot password?" (the prototype's own link beside the Password label) sends a link to https://estimating.exhibithappy.com/reset-password.
-- [ ] Publish, then send the set-password email to alexl@exhibithappy.com only. Nobody else is emailed until Alex says so.
-- [ ] Alex sets a password from the email and signs in on estimating.exhibithappy.com; then the contact-email check (change, reload, audit log, put back).
+- [x] Published (live sites checked: no Bypass login); one set-password email sent, to alexl@exhibithappy.com only (delivery log shows that one message). Nobody else is emailed until Alex says so.
+- [ ] Alex sets a password from the email and signs in on estimating.exhibithappy.com, changes one contact's email and reloads; then confirm from the audit log and put it back (waits on Alex; the email link itself was not opened here).
+- [ ] Set-password emails for the other five accounts (waits on Alex saying so).
