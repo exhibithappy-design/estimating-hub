@@ -50,9 +50,6 @@ use the editor.
 - Decisions about roles, company email and the account menu live in `src/legacy/auth-rules.ts` as pure functions with tests in `src/test/auth-rules.test.ts`. Why: an account without a role must get no access, and that must stay tested.
 - "View as" and Bypass login change only what the screens show; access is decided by the database policies. Why: anything in the browser can be edited by the person using it.
 - Sign-ups are off; accounts are created by an admin and get a `profiles` row plus a `user_roles` row. Why: company staff only, and a session without a role is signed out again.
-- Bypass login is offered only where `bypassAllowed(hostname)` in `auth-rules.ts` says so (Lovable preview addresses and localhost); elsewhere `auth.ts` removes its button, "OR" and note after the prototype draws the sign-in screen, ignores a stored Bypass, and makes `authBypass()` do nothing. While Bypass is open a bottom bar (`#ehbypass`) says nothing saves. Why: Bypass has no account, so its changes are refused silently by the database.
-- `window.EH_changePassword` (called by the prototype's Settings > Sign-in button) opens `src/legacy/password.ts`: a form on `<body>` built from the prototype's pop-up classes, sending `current_password` with the new one. Why: `#layer` is redrawn on every render, and Cloud requires the current password for a signed-in change.
-- Password emails are requested with `redirectTo` on the Hub's own domain (`ESTIMATING_HOST`), never `window.location.origin`. Why: a link asked for from a preview must still open the real site.
 - `/reset-password` is a public React route styled by the legacy stylesheets and the sign-in screen's classes, never Tailwind. Why: it must look like the sign-in screen.
 
 ## Database (Lovable Cloud)

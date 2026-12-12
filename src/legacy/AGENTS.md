@@ -38,3 +38,9 @@
 - Public pages use `publicClient()`, never the app's Supabase client. Why: it keeps no session, so a signed-in person's session is never refreshed into the throwaway store.
 - A client's confirmed options live in `rooms.confirmed` (`room_confirm`), are shown on the version at load, and staff changes to them go back to the room. Why: issued versions are read only, and the client has no account.
 - `proposalHostRedirect` (in `src/start.ts` request middleware) sends everything on `proposal.exhibithappy.com` that is not a room or a page file to the same path on `estimating.exhibithappy.com`. Why: that domain serves proposal rooms only.
+
+## Sign-in
+
+- Bypass login is offered only where `bypassAllowed(hostname)` in `auth-rules.ts` says so (Lovable preview addresses and localhost); elsewhere `auth.ts` removes its button, "OR" and note after the prototype draws the sign-in screen, ignores a stored Bypass, and makes `authBypass()` do nothing. While Bypass is open a bottom bar (`#ehbypass`) says nothing saves. Why: Bypass has no account, so its changes are refused silently by the database.
+- `window.EH_changePassword` (called by the prototype's Settings > Sign-in button) opens `src/legacy/password.ts`: a form on `<body>` built from the prototype's pop-up classes, sending `current_password` with the new one. Why: `#layer` is redrawn on every render, and Cloud requires the current password for a signed-in change.
+- Password emails are requested with `redirectTo` on the Hub's own domain (`ESTIMATING_HOST`), never `window.location.origin`. Why: a link asked for from a preview must still open the real site.
