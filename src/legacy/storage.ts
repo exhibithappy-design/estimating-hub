@@ -13,23 +13,31 @@ import {
   buildBlob,
   buildNotes,
   buildRCS,
+  buildTc,
   buildTimeOff,
   datasetOf,
   diff,
   drawnOrEdit,
   inventoryDate,
+  isTcKey,
   maySave,
+  notePersonEdits,
   onRemoteSave,
   otherDataset,
   ownViewTime,
   projectRow,
+  removedByPerson,
+  seedId,
   roomStamp,
   sampleShift,
   saveOutcome,
   shiftDates,
+  sortOrderFix,
   startMode,
+  tcRows,
   timeKeys,
   timeOffRow,
+  withUnsaved,
   withViewTime,
   workbookRow,
   workbookStatus,
@@ -37,6 +45,7 @@ import {
   type Mode,
   type RateCardRow,
   type SetData,
+  type Tracked,
 } from "./storage-rules";
 import { todayIn } from "./today";
 
@@ -57,14 +66,36 @@ const DENIED =
 const LOCKED = "Issued and signed versions are read only. That change was not saved.";
 const FAILED = "Some changes could not be saved. Check your connection, then reload.";
 const PRACTICE = "Sample data is on, for practice. Changes you make here are not saved.";
-const NOT_LOADED =
-  "Your work could not be loaded from Lovable Cloud. Reload to try again. Nothing in this session is saved.";
+const NEWER_SHARED =
+  "Someone else changed that since you opened this page. Reload to see theirs. Your change to it was not saved.";
+const ADMIN_REMOVES = "Only an admin can remove that. It is still saved.";
+const MANY_GONE =
+  "Several saved items disappeared from this page at once. Nothing was removed from Lovable Cloud. Reload to see them.";
+// How long the first load may take before the page stops and says so.
+const LOAD_TIMEOUT = 30_000;
+// Marks a request as a person removing something in the app; the database refuses any other delete.
+const PERSON_DELETE = "estimating-hub-person-delete";
 
 // The generated client is typed per table; the adapter moves whole JSON documents.
 const db = supabase as unknown as SupabaseClient;
 
 type Doc = Record<string, unknown>;
 type Table = "projects" | "workbooks";
+
+/** The prototype's directory: contacts, feedback, and its other settings (timeline, rewards). */
+interface Dir {
+  contacts: Doc[];
+  feedback: Doc[];
+  [key: string]: unknown;
+}
+
+/** What the prototype shares between its screens besides shows: one of these per data set. */
+interface Shared {
+  TEAM: Doc[];
+  DIR: Dir | null;
+  TCFG: Doc;
+  tc: Doc | undefined;
+}
 
 interface DataSet {
   PROJ: Doc[];
@@ -74,9 +105,9 @@ interface DataSet {
 }
 
 interface Store extends DataSet {
-  RCS: { versions: Doc[]; draft: unknown; log: unknown[] };
+  RCS: { versions: Doc[]; draft: unknown; log: unknown[]; tc?: Doc };
   TEAM: Doc[];
-  DIR: { contacts: Doc[]; feedback: Doc[] } | null;
+  DIR: Dir | null;
   DMODE: Mode;
   ALT: DataSet | null;
   TCFG: Doc;
@@ -102,7 +133,9 @@ interface RoomRow {
 interface Bridge {
   get: () => Store;
   setW: (w: Doc | null) => void;
-  setDir: (dir: Store["DIR"], feedback: Doc[] | null) => void;
+  init: () => void;
+  setShared: (shared: Shared) => void;
+  team0: () => Doc[];
   fresh: () => void;
   repair: () => boolean;
   capToken: () => string;
@@ -144,10 +177,6 @@ const base = {
   workbooks: perSet(() => new Map<string, string>()),
   notes: perSet(() => new Set<string>()),
   marks: perSet<string | undefined>(() => undefined),
-  team: new Map<string, string>(),
-  contacts: new Map<string, string>(),
-  feedback: new Map<string, string>(),
-  timeOff: new Map<string, string>(),
   viewTime: new Map<string, string>(),
   versions: new Set<string>(),
   // Published proposal rooms: what was last published per project, and each room's
@@ -156,7 +185,6 @@ const base = {
   confirmed: new Map<string, string>(),
   capacity: "",
   draft: "",
-  tcfg: undefined as string | undefined,
 };
 const known = {
   projects: perSet(() => new Map<string, string>()),
@@ -188,7 +216,7 @@ const backTo = <T>(d: Dataset, doc: T): T => (d === "sample" ? shiftDates(doc, -
 // Everyone's saved profile photo, by name. A team record shows it in place of its own photo,
 // which is what gets saved (see teamDoc).
 let profilePhotos = new Map<string, string>();
-const ownAvatar = new Map<string, unknown>();
+const ownAvatar = new WeakMap<Doc, unknown>();
 // Sample records an admin has really edited since the last save. Everything else that differs
 // in the sample set was filled in by the screens and is never sent.
 const touched = new Set<string>();
@@ -202,8 +230,26 @@ interface RoomRef {
 let roomRefs: RoomRef[] = [];
 let draftId: string | null = null;
 let liveOoo: Doc[] = [];
-// The live set's directory while the sample set is on screen. Feedback is shared by both.
-let liveDir: Store["DIR"] = null;
+// Team, contacts and settings as the database holds them, per data set, and the objects the
+// prototype works on for each set once it has been on screen.
+interface LoadedShared {
+  team: { id: string; doc: Doc }[];
+  contacts: Doc[];
+  tcfg: Doc | undefined;
+  extra: Doc | undefined;
+  tc: Doc | undefined;
+}
+const noShared = (): LoadedShared => ({
+  team: [],
+  contacts: [],
+  tcfg: undefined,
+  extra: undefined,
+  tc: undefined,
+});
+const loaded: PerSet<LoadedShared> = { sample: noShared(), live: noShared() };
+const stash: PerSet<Shared | null> = { sample: null, live: null };
+// Feedback as loaded; it is one list, shown with whichever data set is on screen.
+let loadedFeedback: Doc[] = [];
 let hadSampleProjects = false;
 let writtenIds = "";
 
@@ -326,11 +372,11 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
       .from("rate_cards")
       .select("id,version,status,published_at,published_by,note,doc,meta")
       .order("updated_at"),
-    db.from("team").select("name,doc").order("sort_order"),
-    db.from("contacts").select("id,doc").order("seq"),
+    db.from("team").select("dataset,id,doc,sort_order,updated_at").order("sort_order"),
+    db.from("contacts").select("dataset,id,doc,updated_at").order("seq"),
     db
       .from("feedback")
-      .select("id,doc")
+      .select("id,doc,updated_at")
       .order("created_at", { ascending: false })
       .order("seq", { ascending: false }),
     db
@@ -341,7 +387,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
       .order("seq")
       .limit(400),
     db.from("user_marks").select("dataset,doc,read_notes").eq("user_id", userId),
-    db.from("settings").select("key,doc").in("key", ["TCFG", INVENTORY_KEY]),
+    db.from("settings").select("dataset,key,doc,updated_at").order("seq"),
     db.from("time_off").select("id,doc").order("created_at").order("id"),
     db.from("time_off_reasons").select("time_off_id,reason"),
     db.from("view_time").select("workbook_id,user_id,entries").eq("dataset", "live"),
@@ -370,11 +416,14 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   base.capacity = JSON.stringify(rows<{ doc: Doc }>(capacity)[0]?.doc ?? null);
   const markRows = rows<{ dataset: Dataset; doc: unknown; read_notes: unknown }>(marks);
   const rateRows = rows<RateCardRow & { id: string }>(rates);
-  const teamRows = rows<{ name: string; doc: Doc }>(team);
-  const contactRows = rows<{ id: string; doc: Doc }>(contacts);
-  const feedbackRows = rows<{ id: string; doc: Doc }>(feedback);
-  const settingRows = rows<{ key: string; doc: Doc }>(settings);
-  sharedInventory = inventoryDate(settingRows.find((r) => r.key === INVENTORY_KEY)?.doc["date"]);
+  type SharedRow = { dataset: Dataset; doc: Doc; updated_at: string };
+  const teamRows = rows<SharedRow & { id: string; sort_order: number }>(team);
+  const contactRows = rows<SharedRow & { id: string }>(contacts);
+  const feedbackRows = rows<{ id: string; doc: Doc; updated_at: string }>(feedback);
+  const settingRows = rows<SharedRow & { key: string }>(settings);
+  sharedInventory = inventoryDate(
+    settingRows.find((r) => r.dataset === "live" && r.key === INVENTORY_KEY)?.doc["date"],
+  );
   if (sharedInventory) localStorage.setItem(INVENTORY_KEY, sharedInventory);
   else localStorage.removeItem(INVENTORY_KEY);
   const offRows = rows<{ id: string; doc: Doc | null }>(off);
@@ -457,8 +506,34 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     offRows.filter((r) => r.doc).map((r) => ({ id: r.id, doc: r.doc })),
     reasonOf,
   );
-  const tcfg = settingRows.find((r) => r.key === "TCFG")?.doc;
-  const TCFG = mode === "clean" ? { ...(tcfg ?? { weekHrs: 30 }), ooo: liveOoo } : tcfg;
+  // Team, contacts and settings: each data set has its own rows. What the server holds is
+  // remembered per row, so a later save can tell a row it knows from one it never had.
+  tracks.clear();
+  for (const d of DATASETS) {
+    const mine = settingRows.filter((r) => r.dataset === d && r.key !== INVENTORY_KEY);
+    const members = teamRows.filter((r) => r.dataset === d);
+    const people = contactRows.filter((r) => r.dataset === d);
+    loaded[d] = {
+      team: members.map((r) => ({ id: r.id, doc: r.doc })),
+      contacts: people.map((r) => r.doc),
+      tcfg: mine.find((r) => r.key === "TCFG")?.doc,
+      extra: mine.find((r) => r.key === "DIR")?.doc,
+      tc: buildTc(mine),
+    };
+    teamOrder[d].clear();
+    for (const r of members) {
+      track(d, "team").cloud.set(r.id, r.updated_at);
+      teamOrder[d].set(r.id, r.sort_order);
+    }
+    for (const r of people) track(d, "contacts").cloud.set(r.id, r.updated_at);
+    for (const r of mine) track(d, "settings").cloud.set(r.key, r.updated_at);
+  }
+  for (const r of feedbackRows) track("live", "feedback").cloud.set(r.id, r.updated_at);
+  for (const e of liveOoo) track("live", "timeOff").cloud.set(String(e["id"]), "saved");
+  loadedFeedback = feedbackRows.map((r) => r.doc);
+  const here = loaded[datasetOf(mode)];
+  const TCFG = mode === "clean" ? { ...(here.tcfg ?? { weekHrs: 30 }), ooo: liveOoo } : here.tcfg;
+  if (here.tc) RCS["tc"] = here.tc;
 
   for (const r of projectRows) {
     known.projects[r.dataset].set(r.id, r.updated_at);
@@ -472,18 +547,8 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   }
   for (const r of noteRows) base.notes[r.dataset].add(r.id);
   for (const r of markRows) base.marks[r.dataset] = "";
-  teamRows.forEach((r) => base.team.set(r.name, ""));
-  contactRows.forEach((r) => base.contacts.set(r.id, ""));
-  feedbackRows.forEach((r) => base.feedback.set(r.id, ""));
-  liveOoo.forEach((e) => base.timeOff.set(String(e["id"]), JSON.stringify(e)));
-  if (tcfg) base.tcfg = "";
   hadSampleProjects = projectRows.some((r) => r.dataset === "sample");
   writtenIds = current.PROJ.map((p) => String(asDoc(p)["id"])).join(",");
-
-  liveDir =
-    contactRows.length || feedbackRows.length
-      ? { contacts: contactRows.map((r) => r.doc), feedback: feedbackRows.map((r) => r.doc) }
-      : null;
 
   ctx = {
     userId,
@@ -498,9 +563,13 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
       mode,
       current: { PROJ: current.PROJ, WBK: current.WBK, NOTES: current.NOTES, MARKS: current.MARKS },
       alt,
-      TEAM: teamRows.length ? teamRows.map((r) => r.doc) : null,
-      // The directory belongs to the live set; the sample set builds its own from its shows.
-      DIR: mode === "clean" ? liveDir : null,
+      TEAM: here.team.length ? here.team.map((r) => r.doc) : null,
+      // Each set has its own directory. With none saved, the prototype builds one from the
+      // set's shows; that one is not saved until a person changes the directory.
+      DIR:
+        here.contacts.length || here.extra
+          ? { contacts: here.contacts, feedback: loadedFeedback, ...here.extra }
+          : null,
       TCFG,
       at: [...projectRows, ...workbookRows]
         .filter((r) => r.dataset === datasetOf(mode))
@@ -527,7 +596,12 @@ export async function prepareStorage(
     return;
   }
   try {
-    const blob = await fetchState(state, userId);
+    const blob = await Promise.race([
+      fetchState(state, userId),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Loading from Lovable Cloud timed out")), LOAD_TIMEOUT),
+      ),
+    ]);
     setAsideLocal(userId);
     localStorage.setItem(STORE_KEY, blob);
   } catch (error) {
@@ -581,7 +655,14 @@ function bridge(): Bridge {
       " get: function () { return { RCS: RCS, PROJ: PROJ, WBK: WBK, TEAM: TEAM, NOTES: NOTES, DIR: DIR, MARKS: MARKS," +
       " DMODE: DMODE, ALT: ALT, TCFG: TCFG, W: W, S: S, SAVE: SAVE, DECKS: DECKS, PC: PC, AVATARS: AVATARS, armed: RESET_ARMED }; }," +
       " setW: function (w) { W = w; }," +
-      " setDir: function (dir, feedback) { DIR = dir; if (!dir && feedback && feedback.length) { dirInit(); DIR.feedback = feedback; } }," +
+      // Everything the prototype makes for itself the first time it is asked: the directory
+      // from the shows, timeline and rewards settings, the T&C seed, the capacity link's token.
+      " init: function () { dirInit(); tlCfg(); rwCfg(); tcStore(); capCfg(); }," +
+      " setShared: function (s) { TEAM = s.TEAM; DIR = s.DIR; TCFG = s.TCFG; if (s.tc) RCS.tc = s.tc; else delete RCS.tc; }," +
+      // The prototype's own starting team, as load() leaves it.
+      " team0: function () { var t = JSON.parse(JSON.stringify(TEAM0)); t.forEach(function (x) {" +
+      " if (x.name === 'Melissa Hengst') { x.access = 'Admin'; x.adm2 = true; }" +
+      " if (x.name === 'Naomi Maggio') { if (x.role === 'Estimator') x.role = 'Senior Estimator'; x.sr2 = true; } }); return t; }," +
       " fresh: function () { var d = freshData(); PROJ = d.PROJ; WBK = d.WBK; NOTES = seedNotes(); MARKS = null; route(); }," +
       // A first save of the sample set that was cut short left versions missing; the prototype
       // generates the same set again and the missing ones are put back, in its order.
@@ -728,7 +809,13 @@ async function updateRecord(
 
 async function removeRecords(table: Table, d: Dataset, ids: string[]): Promise<void> {
   for (const id of ids) {
-    const res = await db.from(table).delete().eq("dataset", d).eq("id", id).select("id");
+    const res = await db
+      .from(table)
+      .delete()
+      .eq("dataset", d)
+      .eq("id", id)
+      .setHeader("x-client-info", PERSON_DELETE)
+      .select("id");
     if (res.error) explain(table, d, id, res.error);
     else if ((res.data as unknown[]).length === 0 && known[table][d].has(id)) {
       // Not removed: either already gone, or not ours to remove. Either way stop asking.
@@ -737,6 +824,7 @@ async function removeRecords(table: Table, d: Dataset, ids: string[]): Promise<v
     }
     base[table][d].delete(id);
     known[table][d].delete(id);
+    gone[table][d].delete(id);
   }
 }
 
@@ -762,7 +850,9 @@ async function syncRecords(d: Dataset, set: DataSet): Promise<void> {
     return {
       added: changes.added.filter(open).flatMap(item),
       changed: changes.changed.filter(open).flatMap(edited),
-      removed: changes.removed.filter(open),
+      // A record this page holds no more is removed from the database only when a person
+      // removed it here (see look); a page that merely lacks it never removes it.
+      removed: changes.removed.filter(open).filter((id) => gone[table][d].has(id)),
     };
   };
   const p = collect("projects", set.PROJ);
@@ -855,46 +945,368 @@ async function syncNotesAndMarks(d: Dataset, set: DataSet): Promise<void> {
   if (ok) base.marks[d] = json;
 }
 
-async function syncList(
-  baseline: Map<string, string>,
-  current: Map<string, { json: string; row: Doc }>,
-  table: string,
-  keyColumn: string,
-  may: { add: boolean; change: boolean; remove: boolean },
-): Promise<void> {
-  const changes = diff(baseline, new Map([...current].map(([k, v]) => [k, v.json])));
-  const send = [...(may.add ? changes.added : []), ...(may.change ? changes.changed : [])];
-  if (send.length) {
-    const ok = await check(
-      db.from(table).upsert(
-        send.flatMap((k) => current.get(k)?.row ?? []),
-        { onConflict: keyColumn },
-      ),
-    );
-    if (ok) send.forEach((k) => baseline.set(k, current.get(k)?.json ?? ""));
+// ---------- lists a person edits in place: team, contacts, settings, feedback, time off ----------
+// The prototype keeps each of these as one list in memory and has no delete call: a person
+// removes an item from the list and it saves. So each list is looked at after every draw and
+// at start-up (what is there then, start-up defaults included, is taken as seen and never
+// sent), and again whenever the prototype asks to save or is about to draw: what differs then
+// is the person's doing. Only those rows are sent, and only a row that was seen and is gone
+// is removed. A row this page never held cannot be removed by it.
+type ListName = "team" | "contacts" | "settings" | "feedback" | "timeOff";
+const LISTS: ListName[] = ["team", "contacts", "settings", "feedback", "timeOff"];
+const TABLES: Table[] = ["projects", "workbooks"];
+
+interface Track {
+  /** Each row as it was at the last look. */
+  seen: Map<string, string>;
+  /** The rows the server holds, with the updated_at it last gave for each. */
+  cloud: Map<string, string>;
+  /** What a person changed and is still to be sent; null means the person removed it. */
+  outbox: Map<string, Doc | null>;
+  /** Rows someone else changed since this page loaded; this page stops sending them. */
+  stale: Set<string>;
+  /** Rows built at start-up that go along with a person's first change to the list. */
+  along: Set<string>;
+  ready: boolean;
+}
+const tracks = new Map<string, Track>();
+// Feedback and time off are one list each, whichever data set is on screen.
+const oneList = (list: ListName): boolean => list === "feedback" || list === "timeOff";
+
+function track(d: Dataset, list: ListName): Track {
+  const key = `${oneList(list) ? "live" : d}/${list}`;
+  let t = tracks.get(key);
+  if (!t) {
+    t = {
+      seen: new Map(),
+      cloud: new Map(),
+      outbox: new Map(),
+      stale: new Set(),
+      along: new Set(),
+      ready: false,
+    };
+    tracks.set(key, t);
   }
-  if (may.remove && changes.removed.length) {
-    const ok = await check(db.from(table).delete().in(keyColumn, changes.removed));
-    if (ok) changes.removed.forEach((k) => baseline.delete(k));
+  return t;
+}
+
+// A team record has no id of its own in the prototype. Its row's id stays with the object, so
+// renaming someone changes their row instead of adding one.
+const teamIds = new WeakMap<Doc, string>();
+function teamId(t: Doc): string {
+  let id = teamIds.get(t);
+  if (!id) {
+    id = crypto.randomUUID();
+    teamIds.set(t, id);
+  }
+  return id;
+}
+// The order number each team row has on the server, and the order a person last left them in.
+const teamOrder = perSet(() => new Map<string, number>());
+const orderSeen = perSet(() => "");
+const orderOut = perSet<string[] | null>(() => null);
+// Projects and versions in memory at the last look (a version with its project), and the ones
+// a person has removed since.
+const seenIds = {
+  projects: perSet(() => new Map<string, string>()),
+  workbooks: perSet(() => new Map<string, string>()),
+};
+const seenSets = new Set<Dataset>();
+const gone = {
+  projects: perSet(() => new Set<string>()),
+  workbooks: perSet(() => new Set<string>()),
+};
+// While the data set on screen is being switched nothing is looked at; while the prototype
+// resets its own data, what changes is not a person's edit.
+let switching = false;
+let hush = 0;
+
+/** A team record as it is saved: with its own photo, not the profile photo shown in its place. */
+function teamDoc(t: Doc): Doc {
+  const photo = profilePhotos.get(String(t["name"]));
+  return photo && t["avatar"] === photo ? { ...t, avatar: ownAvatar.get(t) } : t;
+}
+
+/** Everyone's saved profile photo is shown on their team record, in place of the record's own. */
+function showPhotos(team: Doc[]): void {
+  for (const t of team) {
+    const photo = profilePhotos.get(String(t["name"]));
+    if (!photo || t["avatar"] === photo) continue;
+    ownAvatar.set(t, t["avatar"]);
+    t["avatar"] = photo;
   }
 }
 
-async function syncTimeOff(st: Store): Promise<void> {
-  if (!ctx) return;
+type Rows1 = Map<string, Tracked<Doc>>;
+
+/** The lists as they are in memory now. A list that is not there is null, never "empty". */
+function listsNow(st: Store, d: Dataset): Record<ListName, Rows1 | null> {
+  const row = (json: unknown, value: Doc): Tracked<Doc> => ({
+    json: JSON.stringify(json),
+    row: value,
+  });
+  const team: Rows1 = new Map(
+    st.TEAM.map((t) => {
+      const doc = teamDoc(t);
+      const id = teamId(t);
+      return [
+        id,
+        row(doc, {
+          dataset: d,
+          id,
+          name: String(t["name"]),
+          active: t["active"] !== false,
+          access: typeof t["access"] === "string" ? t["access"] : null,
+          doc,
+        }),
+      ];
+    }),
+  );
+  const dir = st.DIR;
+  const contacts: Rows1 | null =
+    dir && Array.isArray(dir.contacts)
+      ? new Map(
+          dir.contacts.map((c) => [
+            String(c["id"]),
+            row(c, {
+              dataset: d,
+              id: c["id"],
+              name: String(c["name"] ?? ""),
+              role: typeof c["role"] === "string" ? c["role"] : null,
+              doc: c,
+            }),
+          ]),
+        )
+      : null;
+  const feedback: Rows1 | null =
+    dir && Array.isArray(dir.feedback)
+      ? new Map(
+          dir.feedback.map((f) => [
+            String(f["id"]),
+            row(f, {
+              id: f["id"],
+              doc: f,
+              ...(typeof f["at"] === "string" ? { created_at: f["at"] } : {}),
+            }),
+          ]),
+        )
+      : null;
+  const settings: Rows1 = new Map();
+  const put = (key: string, doc: Doc): void => {
+    settings.set(key, row(doc, { dataset: d, key, doc }));
+  };
+  const { ooo, ...tcfg } = st.TCFG;
+  put("TCFG", tcfg);
+  if (dir) {
+    const { contacts: _contacts, feedback: _feedback, ...extra } = dir;
+    if (Object.keys(extra).length) put("DIR", extra);
+  }
+  for (const [key, doc] of tcRows(st.RCS.tc)) put(key, doc);
   // Time off is live data. The sample set shows the prototype's own seeded entries instead.
-  if (st.DMODE !== "clean") return;
-  const list = Array.isArray(st.TCFG["ooo"]) ? (st.TCFG["ooo"] as Doc[]) : [];
-  liveOoo = list;
+  const timeOff: Rows1 | null =
+    d === "live" && Array.isArray(ooo)
+      ? new Map((ooo as Doc[]).map((e) => [String(e["id"]), row(e, { ...e })]))
+      : null;
+  return { team, contacts, settings, feedback, timeOff };
+}
+
+/**
+ * Looks at every list in memory. With `person`, what differs from the last look is what the
+ * person changed or removed, and is queued to be sent; without it (after a draw, at start-up,
+ * after switching data sets) what is there is simply taken as seen.
+ */
+function look(person: boolean): void {
+  if (!ctx || switching) return;
+  const byPerson = person && hush === 0;
+  const st = bridge().get();
+  const d = datasetOf(st.DMODE);
+  const now = listsNow(st, d);
+  const teamReady = track(d, "team").ready;
+  for (const list of LISTS) {
+    const map = now[list];
+    if (!map) continue;
+    const t = track(d, list);
+    // Sample data is practice for everyone but admins; feedback is real wherever it is sent from.
+    const saves = oneList(list) || maySave(d, ctx.admin);
+    if (byPerson && saves && t.ready) {
+      const inCloud = (key: string): boolean => t.cloud.has(key);
+      // A person removes one thing at a time. Several gone at once is not a person's doing.
+      const missing = [...t.seen.keys()].filter((key) => !map.has(key));
+      if (missing.length > 1) {
+        missing.forEach((key) => t.seen.delete(key));
+        notice(MANY_GONE);
+      }
+      const changed = notePersonEdits(t.seen, map, t.outbox, inCloud);
+      for (const key of t.stale) t.outbox.delete(key);
+      for (const key of changed) t.along.delete(key);
+      const group = list === "settings" ? new Map([...map].filter(([key]) => isTcKey(key))) : map;
+      const first =
+        list === "team" || list === "contacts"
+          ? changed.length > 0
+          : list === "settings" && changed.some(isTcKey);
+      if (first) for (const key of withUnsaved(group, t.outbox, inCloud)) t.along.add(key);
+    }
+    t.seen = new Map([...map].map(([key, x]) => [key, x.json]));
+    t.ready = true;
+  }
+  const order = st.TEAM.map(teamId);
+  if (byPerson && teamReady && maySave(d, ctx.admin) && order.join() !== orderSeen[d])
+    orderOut[d] = order;
+  orderSeen[d] = order.join();
+
+  for (const { dataset, set } of setsOf(st)) {
+    const ids = {
+      projects: new Map(set.PROJ.map((p) => [String(p["id"]), String(p["id"])])),
+      workbooks: new Map(Object.values(set.WBK).map((v) => [String(v["id"]), String(v["pid"])])),
+    };
+    for (const table of TABLES) {
+      if (byPerson && seenSets.has(dataset)) {
+        // One project at a time, or the versions of one project.
+        const { removed, refused } = removedByPerson(seenIds[table][dataset], ids[table]);
+        if (refused) notice(MANY_GONE);
+        removed.forEach((id) => gone[table][dataset].add(id));
+      }
+      seenIds[table][dataset] = ids[table];
+    }
+    seenSets.add(dataset);
+  }
+}
+
+interface May {
+  add: boolean;
+  change: boolean;
+  remove: boolean;
+}
+
+/**
+ * Sends what a person changed in one list, a row at a time. A row the server already has is
+ * changed only if the server still holds the copy this page loaded (older never overwrites
+ * newer); a row it does not have is added; a row the person removed is removed.
+ */
+async function sendList(
+  t: Track,
+  table: string,
+  match: (key: string) => Doc,
+  may: May,
+  onAdd?: (key: string) => Doc,
+): Promise<void> {
+  const entries = [...t.outbox];
+  // Removals first: a name one frees may be taken by a row added in the same save.
+  const ordered = [
+    ...entries.filter(([, row]) => row === null),
+    ...entries.filter(([, row]) => row),
+  ];
+  for (const [key, row] of ordered) {
+    // Edited again while this save was under way: the newer entry is sent by the next one.
+    if (t.outbox.get(key) !== row) continue;
+    const done = (): void => {
+      if (t.outbox.get(key) === row) t.outbox.delete(key);
+    };
+    const refuse = (): void => {
+      t.stale.add(key);
+      done();
+      notice(NEWER_SHARED);
+    };
+    const known = t.cloud.get(key);
+    if (row === null) {
+      if (known === undefined) done();
+      else if (!may.remove) {
+        done();
+        notice(ADMIN_REMOVES);
+      } else {
+        const res = await db
+          .from(table)
+          .delete()
+          .match(match(key))
+          .setHeader("x-client-info", PERSON_DELETE)
+          .select("updated_at");
+        if (res.error) report(res.error);
+        else {
+          t.cloud.delete(key);
+          done();
+        }
+      }
+      continue;
+    }
+    if (known !== undefined) {
+      if (!may.change) {
+        done();
+        continue;
+      }
+      const res = await db
+        .from(table)
+        .update(row)
+        .match(match(key))
+        .eq("updated_at", known)
+        .select("updated_at");
+      const at = (res.data as { updated_at: string }[] | null)?.[0]?.updated_at;
+      if (res.error) {
+        if (res.error.code === "23505") refuse();
+        else report(res.error);
+      } else if (at === undefined) refuse();
+      else {
+        t.cloud.set(key, at);
+        done();
+      }
+      continue;
+    }
+    if (!may.add) {
+      done();
+      continue;
+    }
+    const res = await db
+      .from(table)
+      .insert({ ...row, ...onAdd?.(key) })
+      .select("updated_at");
+    const at = (res.data as { updated_at: string }[] | null)?.[0]?.updated_at;
+    if (res.error) {
+      // Already saved by someone else. A start-up row that only went along is the same row
+      // there; a row this person changed is theirs to see after a reload.
+      if (res.error.code !== "23505") report(res.error);
+      else if (t.along.has(key)) {
+        t.stale.add(key);
+        done();
+      } else refuse();
+    } else {
+      t.cloud.set(key, at ?? "");
+      done();
+    }
+  }
+}
+
+async function syncTimeOff(): Promise<void> {
+  if (!ctx) return;
   const me = ctx;
-  const mine = (entry: Doc | undefined): boolean =>
-    me.teamAdmin || entry?.["name"] === me.self.name;
-  const now = new Map(list.map((e) => [String(e["id"]), e]));
-  const changes = diff(base.timeOff, new Map([...now].map(([id, e]) => [id, JSON.stringify(e)])));
-  for (const id of [...changes.added, ...changes.changed]) {
-    const entry = now.get(id);
-    const row = entry && mine(entry) ? timeOffRow(entry) : null;
-    if (!entry || !row) continue;
-    const isNew = changes.added.includes(id);
+  const t = track("live", "timeOff");
+  const mine = (entry: Doc): boolean => me.teamAdmin || entry["name"] === me.self.name;
+  for (const [id, entry] of [...t.outbox]) {
+    if (t.outbox.get(id) !== entry) continue;
+    const done = (): void => {
+      if (t.outbox.get(id) === entry) t.outbox.delete(id);
+    };
+    if (entry === null) {
+      if (t.cloud.has(id)) {
+        const res = await db
+          .from("time_off")
+          .delete()
+          .eq("id", id)
+          .setHeader("x-client-info", PERSON_DELETE)
+          .select("id");
+        if (res.error) {
+          report(res.error);
+          continue;
+        }
+        t.cloud.delete(id);
+      }
+      done();
+      continue;
+    }
+    const row = mine(entry) ? timeOffRow(entry) : null;
+    if (!row) {
+      done();
+      continue;
+    }
+    const isNew = !t.cloud.has(id);
     const at = typeof entry["at"] === "string" ? entry["at"] : null;
     const saved = await check(
       db
@@ -915,12 +1327,10 @@ async function syncTimeOff(st: Store): Promise<void> {
             .upsert({ time_off_id: id, reason }, { onConflict: "time_off_id" })
         : db.from("time_off_reasons").delete().eq("time_off_id", id),
     );
-    if (ok) base.timeOff.set(id, JSON.stringify(entry));
-  }
-  for (const id of changes.removed) {
-    const before = JSON.parse(base.timeOff.get(id) ?? "{}") as Doc;
-    if (mine(before) && !(await check(db.from("time_off").delete().eq("id", id)))) continue;
-    base.timeOff.delete(id);
+    if (ok) {
+      t.cloud.set(id, "saved");
+      done();
+    }
   }
 }
 
@@ -967,86 +1377,60 @@ async function syncRateCards(st: Store): Promise<void> {
   if (await check(db.from("rate_cards").update(row).eq("id", draftId))) base.draft = json;
 }
 
-/** A team record as it is saved: with its own photo, not the profile photo shown in its place. */
-function teamDoc(t: Doc): Doc {
-  const name = String(t["name"]);
-  const photo = profilePhotos.get(name);
-  return photo && t["avatar"] === photo ? { ...t, avatar: ownAvatar.get(name) } : t;
-}
-
 async function syncShared(st: Store): Promise<void> {
   if (!ctx) return;
   const { admin, teamAdmin } = ctx;
-  if (teamAdmin) {
-    const team = new Map(
-      st.TEAM.map((t, i) => [
-        String(t["name"]),
-        {
-          json: JSON.stringify([i, teamDoc(t)]),
-          row: {
-            name: t["name"],
-            active: t["active"] !== false,
-            access: typeof t["access"] === "string" ? t["access"] : null,
-            sort_order: i,
-            doc: teamDoc(t),
-          },
-        },
-      ]),
-    );
-    await syncList(base.team, team, "team", "name", { add: true, change: true, remove: true });
-    const { ooo: _ooo, ...tcfg } = st.TCFG;
-    const json = JSON.stringify(tcfg);
-    const untouched = base.tcfg === undefined && json === JSON.stringify({ weekHrs: 30 });
-    if (!untouched && json !== base.tcfg) {
-      const ok = await check(
-        db.from("settings").upsert({ key: "TCFG", doc: tcfg }, { onConflict: "key" }),
-      );
-      if (ok) base.tcfg = json;
+  const lead: May = { add: teamAdmin, change: teamAdmin, remove: teamAdmin };
+  for (const d of DATASETS) {
+    const team = track(d, "team");
+    const contacts = track(d, "contacts");
+    const settings = track(d, "settings");
+    if (!maySave(d, admin)) {
+      // Practice: nothing a non-admin does in the sample set is sent.
+      for (const t of [team, contacts, settings]) t.outbox.clear();
+      orderOut[d] = null;
+      continue;
     }
-  }
-  // Contacts are saved from the live set only: sample names stay out of the real directory.
-  if (st.DIR && st.DMODE === "clean") {
-    const contacts = new Map(
-      st.DIR.contacts.map((c) => [
-        String(c["id"]),
-        {
-          json: JSON.stringify(c),
-          row: {
-            id: c["id"],
-            name: String(c["name"] ?? ""),
-            role: typeof c["role"] === "string" ? c["role"] : null,
-            doc: c,
-          },
-        },
-      ]),
-    );
-    await syncList(base.contacts, contacts, "contacts", "id", {
-      add: true,
-      change: true,
-      remove: admin,
+    const byId = (id: string): Doc => ({ dataset: d, id });
+    // Rows are added in the order the team is shown in, so their order numbers match it.
+    const shown = orderOut[d] ?? orderSeen[d].split(",");
+    const place = (id: string): number => (shown.includes(id) ? shown.indexOf(id) : shown.length);
+    const queued = [...team.outbox].sort(([x], [y]) => place(x) - place(y));
+    team.outbox.clear();
+    for (const [id, row] of queued) team.outbox.set(id, row);
+    // Someone new goes after everyone already saved; nobody else's row changes.
+    await sendList(team, "team", byId, lead, (id) => {
+      const n = Math.max(-1, ...teamOrder[d].values()) + 1;
+      teamOrder[d].set(id, n);
+      return { sort_order: n };
     });
+    const order = orderOut[d];
+    orderOut[d] = null;
+    if (order && teamAdmin) {
+      for (const [id, n] of sortOrderFix(order, teamOrder[d])) {
+        if (!team.cloud.has(id)) continue;
+        const res = await db
+          .from("team")
+          .update({ sort_order: n })
+          .match(byId(id))
+          .select("updated_at");
+        const at = (res.data as { updated_at: string }[] | null)?.[0]?.updated_at;
+        if (res.error) report(res.error);
+        else if (at) {
+          teamOrder[d].set(id, n);
+          team.cloud.set(id, at);
+        }
+      }
+    }
+    await sendList(contacts, "contacts", byId, { add: true, change: true, remove: admin });
+    await sendList(settings, "settings", (key) => ({ dataset: d, key }), lead);
   }
-  if (st.DIR) {
-    const feedback = new Map(
-      st.DIR.feedback.map((f) => [
-        String(f["id"]),
-        {
-          json: JSON.stringify(f),
-          row: {
-            id: f["id"],
-            doc: f,
-            ...(typeof f["at"] === "string" ? { created_at: f["at"] } : {}),
-          },
-        },
-      ]),
-    );
-    await syncList(base.feedback, feedback, "feedback", "id", {
-      add: true,
-      change: teamAdmin,
-      remove: teamAdmin,
-    });
-  }
-  await syncTimeOff(st);
+  await sendList(track("live", "feedback"), "feedback", (id) => ({ id }), {
+    add: true,
+    change: teamAdmin,
+    remove: teamAdmin,
+  });
+  await syncTimeOff();
   if (admin) await syncRateCards(st);
 }
 
@@ -1244,6 +1628,7 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
   const forget = (t: Table, id: string): void => {
     base[t][d].delete(id);
     known[t][d].delete(id);
+    seenIds[t][d].delete(id);
     if (t === "workbooks") lockedDocs[d].delete(id);
     else owners[d].delete(id);
     touched.delete(blockKey(t, d, id));
@@ -1275,6 +1660,7 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
     }
     legacy().normW(row.doc);
     set.WBK[row.id] = row.doc;
+    seenIds.workbooks[d].set(row.id, String(row.doc["pid"]));
     if (onScreen && st.W && st.W["id"] === row.id) b.setW(row.doc);
     base.workbooks[d].set(row.id, JSON.stringify(row.doc));
     known.workbooks[d].set(row.id, row.updated_at);
@@ -1366,6 +1752,7 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
       trackOwner(d, row.doc);
       if (local) set.PROJ[set.PROJ.indexOf(local)] = row.doc;
       else set.PROJ.push(row.doc);
+      seenIds.projects[d].set(row.id, row.id);
       base.projects[d].set(row.id, JSON.stringify(row.doc));
       known.projects[d].set(row.id, row.updated_at);
       changed = true;
@@ -1552,11 +1939,84 @@ function foreignEdits(): void {
   if (refused) setTimeout(() => notice(DENIED), 400);
 }
 
+/**
+ * Contacts the prototype has just built from the shows (none of them saved) get ids that are
+ * the same in every browser. Called at start-up and when a data set first comes on screen.
+ */
+function nameSeeds(dir: Dir | null, d: Dataset): void {
+  const saved = track(d, "contacts").cloud;
+  for (const c of dir?.contacts ?? [])
+    if (!saved.has(String(c["id"])))
+      c["id"] = seedId(String(c["name"] ?? ""), String(c["role"] ?? ""));
+}
+
+/** A data set's team, directory, settings and T&C setup, the first time it comes on screen. */
+function makeShared(d: Dataset, feedback: Doc[]): Shared {
+  const from = loaded[d];
+  const TEAM = from.team.length
+    ? from.team.map((r) => {
+        const t = structuredClone(r.doc);
+        teamIds.set(t, r.id);
+        return t;
+      })
+    : bridge().team0();
+  const DIR: Dir | null =
+    from.contacts.length || from.extra
+      ? { contacts: structuredClone(from.contacts), feedback, ...structuredClone(from.extra ?? {}) }
+      : null;
+  const tcfg = structuredClone(from.tcfg ?? { weekHrs: 30 });
+  return {
+    TEAM,
+    DIR,
+    TCFG: d === "live" ? { ...tcfg, ooo: liveOoo } : tcfg,
+    tc: from.tc ? structuredClone(from.tc) : undefined,
+  };
+}
+
+/**
+ * The load from Lovable Cloud failed or timed out, or what the prototype took in is not what
+ * was loaded. Nothing is saved from this page, in the database or in the browser, and the
+ * page says so until a reload succeeds.
+ */
+function blockApp(): void {
+  const w = legacy();
+  ctx = null;
+  w.saveNow = () => undefined;
+  w.scheduleSave = () => undefined;
+  const cover = document.createElement("div");
+  cover.id = "eh-load-failed";
+  cover.setAttribute("role", "alertdialog");
+  cover.setAttribute("aria-modal", "true");
+  cover.setAttribute("aria-labelledby", "eh-load-failed-title");
+  cover.style.cssText =
+    "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(11,11,12,.88)";
+  const card = document.createElement("div");
+  card.style.cssText =
+    "max-width:460px;background:#fff;color:#0b0b0c;border-radius:12px;padding:28px 28px 24px;line-height:1.5";
+  const title = document.createElement("h2");
+  title.id = "eh-load-failed-title";
+  title.textContent = "Your work could not be loaded";
+  title.style.cssText = "margin:0 0 8px;font-size:20px";
+  const text = document.createElement("p");
+  text.textContent =
+    "The Estimating Hub could not load from Lovable Cloud, so nothing can be saved right now. Check your connection, then reload.";
+  text.style.cssText = "margin:0 0 20px";
+  const again = document.createElement("button");
+  again.type = "button";
+  again.className = "btn ink";
+  again.textContent = "Reload";
+  again.addEventListener("click", () => location.reload());
+  card.append(title, text, again);
+  cover.append(card);
+  document.body.append(cover);
+  again.focus();
+}
+
 /** After the legacy scripts run, before their first render. */
 export function installStorage(): void {
   const w = legacy();
   if (!ctx) {
-    if (failed) setTimeout(() => w.toast(NOT_LOADED), 600);
+    if (failed) blockApp();
     return;
   }
   const b = bridge();
@@ -1564,8 +2024,7 @@ export function installStorage(): void {
   // What load() took in must be what was written; otherwise nothing is sent.
   if (st.DMODE !== ctx.mode || st.PROJ.map((p) => String(p["id"])).join(",") !== writtenIds) {
     console.error("Legacy state does not match the database copy; saving is off.");
-    ctx = null;
-    setTimeout(() => w.toast(NOT_LOADED), 600);
+    blockApp();
     return;
   }
   // Until an admin has saved the sample set, it is the prototype's own generated data; the
@@ -1576,17 +2035,28 @@ export function installStorage(): void {
     st = b.get();
   }
 
+  // Start-up defaults (the directory built from the shows, timeline and rewards settings, the
+  // T&C seed, the capacity link's token) are made now, before anything is looked at, so that
+  // they are never taken for something a person entered.
+  b.init();
+  st = b.get();
+  const here = datasetOf(ctx.mode);
+  if (st.DIR && st.DIR.feedback.length === 0 && loadedFeedback.length)
+    st.DIR.feedback = loadedFeedback;
+  nameSeeds(st.DIR, here);
+  // The team in memory is the team that was loaded, in the same order: each keeps its row.
+  const members = loaded[here].team;
+  if (members.length === st.TEAM.length)
+    st.TEAM.forEach((t, i) => {
+      const id = members[i]?.id;
+      if (id) teamIds.set(t, id);
+    });
   // Everyone's saved photo shows wherever the prototype draws a face: it looks at the team
   // record first, then at its own built-in photos. A person without a saved photo keeps
   // whatever their team or contact record has.
-  for (const t of st.TEAM) {
-    const name = String(t["name"]);
-    const photo = profilePhotos.get(name);
-    if (!photo) continue;
-    ownAvatar.set(name, t["avatar"]);
-    t["avatar"] = photo;
-  }
+  showPhotos(st.TEAM);
   for (const [name, photo] of profilePhotos) st.AVATARS[name] = photo;
+  stash[here] = { TEAM: st.TEAM, DIR: st.DIR, TCFG: st.TCFG, tc: st.RCS.tc };
 
   // Baselines are taken from memory, after load() has normalised each record, so that only
   // real edits are sent later (a normalised copy of an issued version must not be re-sent).
@@ -1606,22 +2076,7 @@ export function installStorage(): void {
       });
     }
   }
-  st.TEAM.forEach((t, i) => {
-    if (base.team.has(String(t["name"])))
-      base.team.set(String(t["name"]), JSON.stringify([i, teamDoc(t)]));
-  });
-  if (ctx.mode === "clean") liveDir = st.DIR;
-  else b.setDir(null, liveDir?.feedback ?? null);
-  liveDir?.contacts.forEach((c) => base.contacts.set(String(c["id"]), JSON.stringify(c)));
-  liveDir?.feedback.forEach((f) => base.feedback.set(String(f["id"]), JSON.stringify(f)));
-  if (base.tcfg !== undefined) {
-    const { ooo: _ooo, ...tcfg } = st.TCFG;
-    base.tcfg = JSON.stringify(tcfg);
-  }
   base.draft = JSON.stringify({ draft: st.RCS.draft, log: st.RCS.log });
-  // The capacity link needs a token that everyone shares; the prototype makes one the first
-  // time it is asked. Made after the copy above was taken, so the first save sends it.
-  if (ctx.teamAdmin) b.capToken();
 
   const scheduleSave = w.scheduleSave;
   // Someone else's records, for an estimator. What the screens fill in while drawing one is
@@ -1633,6 +2088,8 @@ export function installStorage(): void {
   const render = w.render;
   w.render = () => {
     const outer = drawing === 0;
+    // What changed in a list since the last draw was done by the person, not by this draw.
+    if (outer) look(true);
     if (outer) marksBefore();
     if (outer && admin) beforeDraw();
     drawing++;
@@ -1642,6 +2099,8 @@ export function installStorage(): void {
       drawing--;
     }
     if (!outer) return;
+    // What the draw itself filled in is taken as seen.
+    look(false);
     marksAfter();
     if (admin) afterDraw();
     else absorbForeign();
@@ -1655,6 +2114,7 @@ export function installStorage(): void {
     // record up to date, or logs time), never the person's; what it filled in is taken as the
     // copy to compare against once the draw is done.
     if (ctx && drawing === 0) {
+      look(true);
       if (ctx.admin) adminSampleEdits();
       else foreignEdits();
     }
@@ -1680,27 +2140,42 @@ export function installStorage(): void {
     const now = b.get();
     const armed = now.armed;
     if (armed) frozen.add(datasetOf(now.DMODE));
-    resetAll();
+    // What a reset empties in this browser is not a person removing saved work.
+    if (armed) hush++;
+    try {
+      resetAll();
+    } finally {
+      if (armed) hush--;
+    }
     if (armed) w.toast("Reset in this browser only. Reload to bring back what is saved.");
   };
 
-  // Time off and the directory belong to the live set only; they must not travel between
-  // the two sets.
+  // Team, contacts, settings and the T&C setup belong to one data set each: switching sets
+  // swaps them too, so nothing entered in one set can be saved into the other.
   const setDataMode = w.setDataMode;
   w.setDataMode = (mode) => {
     const before = b.get();
     if (before.DMODE === mode) return;
-    if (before.DMODE === "clean" && Array.isArray(before.TCFG["ooo"]))
-      liveOoo = before.TCFG["ooo"] as Doc[];
-    if (before.DMODE === "clean") liveDir = before.DIR;
-    else if (!liveDir && before.DIR?.feedback.length)
-      liveDir = { contacts: [], feedback: before.DIR.feedback };
-    setDataMode(mode);
-    if (mode === "clean") b.setDir(liveDir, null);
-    else b.setDir(null, liveDir?.feedback ?? null);
-    const tcfg = b.get().TCFG;
-    if (mode === "clean") tcfg["ooo"] = liveOoo;
-    else Reflect.deleteProperty(tcfg, "ooo");
+    look(true);
+    const from = datasetOf(before.DMODE);
+    const to = datasetOf(mode);
+    const feedback = before.DIR?.feedback ?? [];
+    stash[from] = { TEAM: before.TEAM, DIR: before.DIR, TCFG: before.TCFG, tc: before.RCS.tc };
+    switching = true;
+    try {
+      setDataMode(mode);
+      const first = !stash[to];
+      b.setShared(stash[to] ?? makeShared(to, feedback));
+      b.init();
+      const now = b.get();
+      if (first) nameSeeds(now.DIR, to);
+      if (now.DIR && now.DIR.feedback !== feedback) now.DIR.feedback = feedback;
+      showPhotos(now.TEAM);
+      stash[to] = { TEAM: now.TEAM, DIR: now.DIR, TCFG: now.TCFG, tc: now.RCS.tc };
+    } finally {
+      switching = false;
+    }
+    look(false);
     // Said after the prototype's own message for the switch, in its place.
     if (mode === "sample" && ctx && !maySave("sample", ctx.admin)) w.toast(PRACTICE);
   };
@@ -1714,7 +2189,12 @@ export function installStorage(): void {
     void enqueue(async () => {
       if (
         await check(
-          db.from("settings").upsert({ key: INVENTORY_KEY, doc: { date } }, { onConflict: "key" }),
+          db
+            .from("settings")
+            .upsert(
+              { dataset: "live", key: INVENTORY_KEY, doc: { date } },
+              { onConflict: "dataset,key" },
+            ),
         )
       ) {
         sharedInventory = date;
@@ -1725,7 +2205,11 @@ export function installStorage(): void {
   const refreshInventory = () => {
     if (document.visibilityState !== "visible") return;
     void enqueue(async () => {
-      const result = await db.from("settings").select("doc").eq("key", INVENTORY_KEY);
+      const result = await db
+        .from("settings")
+        .select("doc")
+        .eq("dataset", "live")
+        .eq("key", INVENTORY_KEY);
       const date = inventoryDate(rows<{ doc: Doc }>(result)[0]?.doc["date"]);
       if (date === sharedInventory) return;
       sharedInventory = date;
@@ -1750,6 +2234,9 @@ export function installStorage(): void {
   window.addEventListener("beforeunload", (event) => {
     if (working > 0) event.preventDefault();
   });
+  // Everything in memory now came from the database or was built at start-up: it is taken
+  // as seen, and none of it is a person's edit.
+  look(false);
   // Sends the generated sample set on an admin's first visit to it; otherwise nothing to send.
   st.SAVE.status = "saving";
   queueSync();

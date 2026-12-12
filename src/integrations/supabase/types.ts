@@ -16,11 +16,13 @@ export type Database = {
     Tables: {
       audit_log: {
         Row: {
+          action: string | null
           actor: string | null
           actor_name: string | null
           after: Json | null
           at: string
           before: Json | null
+          dataset: string | null
           id: number
           record_id: string | null
           table_name: string
@@ -28,22 +30,26 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          action?: string | null
           actor?: string | null
           actor_name?: string | null
           after?: Json | null
           at?: string
           before?: Json | null
+          dataset?: string | null
           id?: never
           record_id?: string | null
           table_name: string
           tool?: string | null
         }
         Update: {
+          action?: string | null
           actor?: string | null
           actor_name?: string | null
           after?: Json | null
           at?: string
           before?: Json | null
+          dataset?: string | null
           id?: never
           record_id?: string | null
           table_name?: string
@@ -118,6 +124,7 @@ export type Database = {
       }
       contacts: {
         Row: {
+          dataset: string
           doc: NonNullable<Json>
           id: string
           name: string
@@ -128,6 +135,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          dataset?: string
           doc: NonNullable<Json>
           id: string
           name: string
@@ -137,6 +145,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          dataset?: string
           doc?: NonNullable<Json>
           id?: string
           name?: string
@@ -384,21 +393,27 @@ export type Database = {
       }
       settings: {
         Row: {
+          dataset: string
           doc: NonNullable<Json>
           key: string
+          seq: number
           updated_at: string
           updated_by: string | null
         }
         ComputedFields: never
         Insert: {
+          dataset?: string
           doc: NonNullable<Json>
           key: string
+          seq?: number
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          dataset?: string
           doc?: NonNullable<Json>
           key?: string
+          seq?: number
           updated_at?: string
           updated_by?: string | null
         }
@@ -408,6 +423,7 @@ export type Database = {
         Row: {
           access: string | null
           active: boolean
+          dataset: string
           doc: NonNullable<Json>
           id: string
           name: string
@@ -418,6 +434,7 @@ export type Database = {
         Insert: {
           access?: string | null
           active?: boolean
+          dataset?: string
           doc: NonNullable<Json>
           id?: string
           name: string
@@ -427,6 +444,7 @@ export type Database = {
         Update: {
           access?: string | null
           active?: boolean
+          dataset?: string
           doc?: NonNullable<Json>
           id?: string
           name?: string
@@ -660,6 +678,7 @@ export type Database = {
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_team_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       may_publish_room: { Args: { _project_id: string }; Returns: boolean }
+      person_delete: { Args: Record<PropertyKey, never>; Returns: boolean }
       public_capacity: { Args: { _token: string }; Returns: Json }
       public_room: { Args: { _slug: string }; Returns: Json }
       room_confirm: {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import * as rules from "@/legacy/storage-rules";
+
 import {
   buildBlob,
   buildNotes,
@@ -285,5 +287,154 @@ describe("time spent viewing a colleague's version", () => {
     expect(withViewTime(doc, [liz1])).toBe(doc);
     expect(withViewTime(doc, [liz1, liz2, liz2])).toEqual({ id: "w1", time: [naomi, liz1, liz2] });
     expect(withViewTime({ id: "w2" }, [liz2])).toEqual({ id: "w2", time: [liz2] });
+  });
+});
+
+// Alex's rules after the Dec 12, 2026 report: saves are per row, a row is deleted only when
+// a person deletes it, and what the app builds for itself at start-up is never saved alone.
+describe("lists a person edits in place", () => {
+  const at = (rows: Record<string, unknown>) =>
+    new Map(Object.entries(rows).map(([k, v]) => [k, { json: JSON.stringify(v), row: v }]));
+  const seenOf = (rows: Record<string, unknown>) =>
+    new Map(Object.entries(rows).map(([k, v]) => [k, JSON.stringify(v)]));
+  const saved =
+    (...keys: string[]) =>
+    (key: string) =>
+      keys.includes(key);
+
+  it("never removes a row because this browser's copy lacks it", () => {
+    // The server holds 21 contacts; this browser only ever held two of its own.
+    const outbox = new Map<string, unknown>();
+    const changed = rules.notePersonEdits(
+      seenOf({ a: 1, b: 2 }),
+      at({ a: 1, b: 2 }),
+      outbox,
+      saved("c1", "c2", "c3"),
+    );
+    expect(changed).toEqual([]);
+    expect(outbox.size).toBe(0);
+  });
+
+  it("sends nothing for what was there at the last look, start-up defaults included", () => {
+    const outbox = new Map<string, unknown>();
+    rules.notePersonEdits(
+      seenOf({ Tess: 1, "Sample Rep": 2 }),
+      at({ Tess: 1, "Sample Rep": 2 }),
+      outbox,
+      saved(),
+    );
+    expect(outbox.size).toBe(0);
+  });
+
+  it("removes exactly the one row a person removed", () => {
+    const outbox = new Map<string, unknown>();
+    const changed = rules.notePersonEdits(
+      seenOf({ a: 1, b: 2, c: 3 }),
+      at({ a: 1, c: 3 }),
+      outbox,
+      saved("a", "b", "c"),
+    );
+    expect(changed).toEqual(["b"]);
+    expect([...outbox]).toEqual([["b", null]]);
+  });
+
+  it("sends only the row a person changed or added", () => {
+    const outbox = new Map<string, unknown>();
+    rules.notePersonEdits(
+      seenOf({ a: 1, b: 2 }),
+      at({ a: 1, b: 20, c: 3 }),
+      outbox,
+      saved("a", "b"),
+    );
+    expect([...outbox]).toEqual([
+      ["b", 20],
+      ["c", 3],
+    ]);
+  });
+
+  it("asks for no delete when something is added and removed before it was saved", () => {
+    const outbox = new Map<string, unknown>([["n", 9]]);
+    rules.notePersonEdits(seenOf({ a: 1, n: 9 }), at({ a: 1 }), outbox, saved("a"));
+    expect(outbox.size).toBe(0);
+  });
+
+  it("sends the rows built at start-up with a person's first change, only while nothing is saved", () => {
+    const now = at({ a: 1, b: 2, c: 3 });
+    const first = new Map<string, unknown>([["c", 3]]);
+    rules.withUnsaved(now, first, saved());
+    expect([...first.keys()].sort()).toEqual(["a", "b", "c"]);
+    const later = new Map<string, unknown>([["c", 3]]);
+    rules.withUnsaved(now, later, saved("a"));
+    expect([...later.keys()]).toEqual(["c"]);
+  });
+
+  it("takes one project, or one project's versions, as removed by a person, never several at once", () => {
+    const projects = new Map([
+      ["p1", "p1"],
+      ["p2", "p2"],
+      ["p3", "p3"],
+    ]);
+    expect(
+      rules.removedByPerson(
+        projects,
+        new Map([
+          ["p1", "p1"],
+          ["p3", "p3"],
+        ]),
+      ),
+    ).toEqual({ removed: ["p2"], refused: false });
+    expect(rules.removedByPerson(projects, new Map())).toEqual({ removed: [], refused: true });
+    const versions = new Map([
+      ["w1", "p1"],
+      ["w2", "p1"],
+      ["w3", "p2"],
+    ]);
+    expect(rules.removedByPerson(versions, new Map([["w3", "p2"]])).removed).toEqual(["w1", "w2"]);
+    expect(rules.removedByPerson(versions, new Map()).refused).toBe(true);
+  });
+
+  it("keeps each T&C template as its own row, so removing one removes one row", () => {
+    const tc = {
+      versions: [
+        { n: 1, text: "v1" },
+        { n: 2, text: "v2" },
+      ],
+      stdName: "Standard",
+      vars: [
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+      ],
+    };
+    const before = rules.tcRows(tc);
+    expect([...before.keys()]).toEqual([
+      "tc",
+      "tc:version:1",
+      "tc:version:2",
+      "tc:var:a",
+      "tc:var:b",
+    ]);
+    const after = rules.tcRows({ ...tc, vars: [tc.vars[1]] });
+    const outbox = new Map<string, unknown>();
+    const seen = new Map([...before].map(([k, v]) => [k, JSON.stringify(v)]));
+    const now = new Map([...after].map(([k, v]) => [k, { json: JSON.stringify(v), row: v }]));
+    rules.notePersonEdits(seen, now, outbox, () => true);
+    expect([...outbox]).toEqual([["tc:var:a", null]]);
+    const rows = [...before].map(([key, doc]) => ({ key, doc }));
+    expect(rules.buildTc(rows)).toEqual(tc);
+    expect(rules.buildTc([])).toBeUndefined();
+  });
+
+  it("leaves everyone else's team row alone when someone is removed, and renumbers only on a move", () => {
+    const savedOrder = new Map([
+      ["a", 0],
+      ["b", 1],
+      ["c", 2],
+    ]);
+    expect(rules.sortOrderFix(["a", "c"], savedOrder).size).toBe(0);
+    expect(rules.sortOrderFix(["a", "c", "new"], savedOrder).size).toBe(0);
+    expect([...rules.sortOrderFix(["b", "a", "c"], savedOrder)]).toEqual([
+      ["b", 0],
+      ["a", 1],
+    ]);
   });
 });

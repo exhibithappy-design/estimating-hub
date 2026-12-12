@@ -43,6 +43,13 @@
       "when": 1797037017512,
       "tag": "0005_keyed_public_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797040545491,
+      "tag": "0006_data_safety_datasets_audit",
+      "breakpoints": true
     }
   ]
 }

@@ -437,3 +437,136 @@ export function roomStamp(project: Doc): string | null {
   );
   return JSON.stringify([slug, pubs.sort((a, b) => a[0].localeCompare(b[0]))]);
 }
+
+// ---------- lists a person edits in place: team, contacts, settings, feedback, time off ----------
+
+export interface Tracked<T> {
+  json: string;
+  row: T;
+}
+
+/**
+ * What a person changed in a list since it was last looked at: rows that are new or differ
+ * are queued to be saved, and a row that was there and is now gone is queued to be removed
+ * (null). Rows this browser never held are not in `seen`, so they can never be queued for
+ * removal. Returns the keys that changed.
+ */
+export function notePersonEdits<T>(
+  seen: ReadonlyMap<string, string>,
+  now: ReadonlyMap<string, Tracked<T>>,
+  outbox: Map<string, T | null>,
+  inCloud: (key: string) => boolean,
+): string[] {
+  const changed: string[] = [];
+  for (const [key, x] of now) {
+    if (seen.get(key) === x.json) continue;
+    outbox.set(key, x.row);
+    changed.push(key);
+  }
+  for (const key of seen.keys()) {
+    if (now.has(key)) continue;
+    changed.push(key);
+    // Something added and removed again before it was ever saved needs no delete.
+    if (inCloud(key)) outbox.set(key, null);
+    else outbox.delete(key);
+  }
+  return changed;
+}
+
+/**
+ * The first time a person changes a list that has nothing saved yet, the rows the app built
+ * at start-up go with the change (the prototype keeps them from then on). Once anything of
+ * the list is saved, only the rows the person changed are sent.
+ */
+export function withUnsaved<T>(
+  now: ReadonlyMap<string, Tracked<T>>,
+  outbox: Map<string, T | null>,
+  inCloud: (key: string) => boolean,
+): string[] {
+  if ([...now.keys()].some(inCloud)) return [];
+  const along: string[] = [];
+  for (const [key, x] of now) {
+    if (outbox.has(key)) continue;
+    outbox.set(key, x.row);
+    along.push(key);
+  }
+  return along;
+}
+
+/**
+ * The id of a contact the app built from the shows at start-up. The prototype gives those a
+ * random id in each browser; the same person must be the same row from every browser, or two
+ * people opening the app would each save their own copy.
+ */
+export function seedId(name: string, role: string): string {
+  let h = 2166136261;
+  for (const ch of `${role}|${name}`) {
+    h ^= ch.codePointAt(0) ?? 0;
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `cs${h.toString(36)}`;
+}
+
+/**
+ * Rows that were in memory at the last look and are gone now. A person removes one thing at
+ * a time; several vanishing at once (more than `most` groups) is not taken as a person's doing.
+ */
+export function removedByPerson(
+  seen: ReadonlyMap<string, string>,
+  now: ReadonlyMap<string, string>,
+  most = 1,
+): { removed: string[]; refused: boolean } {
+  const gone = [...seen.keys()].filter((key) => !now.has(key));
+  const groups = new Set(gone.map((key) => seen.get(key)));
+  if (groups.size > most) return { removed: [], refused: true };
+  return { removed: gone, refused: false };
+}
+
+const TC_MAIN = "tc";
+const TC_VERSION = "tc:version:";
+const TC_VAR = "tc:var:";
+export const isTcKey = (key: string): boolean => key === TC_MAIN || key.startsWith(TC_MAIN + ":");
+
+/** The T&C setup as settings rows: one for the template itself, one per company version, one per saved template. */
+export function tcRows(tc: unknown): Map<string, Doc> {
+  const out = new Map<string, Doc>();
+  if (!tc || typeof tc !== "object") return out;
+  const { versions, vars, ...main } = tc as Doc;
+  out.set(TC_MAIN, main);
+  for (const v of Array.isArray(versions) ? (versions as Doc[]) : [])
+    out.set(TC_VERSION + String(v["n"]), v);
+  for (const v of Array.isArray(vars) ? (vars as Doc[]) : [])
+    out.set(TC_VAR + String(v["id"] ?? v["name"]), v);
+  return out;
+}
+
+/** The T&C setup from its settings rows (in the order they were added), or undefined when none is saved. */
+export function buildTc(rows: readonly { key: string; doc: Doc }[]): Doc | undefined {
+  const versions = rows
+    .filter((r) => r.key.startsWith(TC_VERSION))
+    .map((r) => r.doc)
+    .sort((a, b) => Number(a["n"]) - Number(b["n"]));
+  if (versions.length === 0) return undefined;
+  const vars = rows.filter((r) => r.key.startsWith(TC_VAR)).map((r) => r.doc);
+  const main = rows.find((r) => r.key === TC_MAIN)?.doc ?? {};
+  return { versions, ...main, ...(vars.length ? { vars } : {}) };
+}
+
+/**
+ * Team rows keep their saved order numbers; removing someone changes nobody else's row. Only
+ * when the saved numbers no longer run in the order shown (someone was moved or put in the
+ * middle) are the rows that are out of place renumbered.
+ */
+export function sortOrderFix(
+  order: readonly string[],
+  saved: ReadonlyMap<string, number>,
+): Map<string, number> {
+  const known = order.filter((id) => saved.has(id));
+  const rising = known.every((id, i) => i === 0 || saved.get(known[i - 1] ?? "")! < saved.get(id)!);
+  const out = new Map<string, number>();
+  if (rising) return out;
+  order.forEach((id, i) => {
+    if (saved.has(id) && saved.get(id) !== i) out.set(id, i);
+  });
+  return out;
+}
