@@ -39,3 +39,12 @@
 - [x] Published (live sites checked: no Bypass login); one set-password email sent, to alexl@exhibithappy.com only (delivery log shows that one message). Nobody else is emailed until Alex says so.
 - [ ] Alex sets a password from the email and signs in on estimating.exhibithappy.com, changes one contact's email and reloads; then confirm from the audit log and put it back (waits on Alex; the email link itself was not opened here).
 - [ ] Set-password emails for the other five accounts (waits on Alex saying so).
+
+# Dec 12 evening: clean-up, Step 8b check, Monday items
+
+- [x] Sessions: only Alex's own session is left; the ten test connections from the earlier MCP checks are removed.
+- [x] Test client "Step 7 Check Co." removed from live by its id, with an audit log line.
+- [ ] Step 8b: MCP test client as Alex (done), Melissa and Liz (each needs Alex to approve the test sign-in); then the Claude admin handoff.
+- [ ] Set-password and invite links scanner-proof, with a 6-digit code in the same email (built; being checked). No email sent.
+- [ ] Inventory master and glossary in live data: confirm.
+- [ ] Feedback button and inbox: confirm without saving a test note to live (Alex's answer); Alex sends one himself.

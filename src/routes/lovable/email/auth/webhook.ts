@@ -7,6 +7,7 @@ import { MagicLinkEmail } from "@/lib/email-templates/magic-link";
 import { RecoveryEmail } from "@/lib/email-templates/recovery";
 import { EmailChangeEmail } from "@/lib/email-templates/email-change";
 import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
+import { passwordLink } from "@/legacy/password-link";
 
 // Configuration
 const SITE_NAME = "Exhibit Happy | Estimating Hub";
@@ -39,10 +40,12 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
             invite: {
               subject: "Estimating Hub · Your invitation",
               render: (data) =>
+                // Never data.url: that link signs in whoever opens it first, a mail scanner included.
                 React.createElement(InviteEmail, {
                   siteName: SITE_NAME,
                   siteUrl: SITE_URL,
-                  confirmationUrl: data.url,
+                  confirmationUrl: passwordLink(data.url, "invite"),
+                  code: data.token,
                 }),
             },
             magiclink: {
@@ -58,7 +61,8 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               render: (data) =>
                 React.createElement(RecoveryEmail, {
                   siteName: SITE_NAME,
-                  confirmationUrl: data.url,
+                  confirmationUrl: passwordLink(data.url, "recovery"),
+                  code: data.token,
                 }),
             },
             email_change: {

@@ -1,12 +1,13 @@
 import { Text } from "@react-email/components";
-import { EmailAction, EmailLayout, emailStyles } from "./brand";
+import { EmailAction, EmailCode, EmailLayout, emailStyles } from "./brand";
 
 interface RecoveryEmailProps {
   siteName: string;
   confirmationUrl: string;
+  code?: string | null;
 }
 
-export function RecoveryEmail({ siteName, confirmationUrl }: RecoveryEmailProps) {
+export function RecoveryEmail({ siteName, confirmationUrl, code }: RecoveryEmailProps) {
   return (
     <EmailLayout
       preview={`Choose a new password for ${siteName}`}
@@ -14,10 +15,11 @@ export function RecoveryEmail({ siteName, confirmationUrl }: RecoveryEmailProps)
       footer="If you didn't request this email, you can safely ignore it. Your password won't change unless you choose a new one."
     >
       <Text style={emailStyles.text}>
-        We received a request to set or reset your password for {siteName}. Use the secure link
-        below to choose your password.
+        We received a request to set or reset your password for {siteName}. Open the page below,
+        choose your password and press “Set my password”.
       </Text>
-      <EmailAction href={confirmationUrl}>Set password</EmailAction>
+      <EmailAction href={confirmationUrl}>Set my password</EmailAction>
+      <EmailCode code={code} />
     </EmailLayout>
   );
 }

@@ -16,6 +16,7 @@ import {
 } from "@react-email/components";
 
 import lockup from "../../assets/exhibit-happy-lockup.png.asset.json";
+import { SET_PASSWORD_URL } from "../../legacy/password-link";
 
 // The lockup is the prototype's own PNG (assets/14-proposal-logo.png, byte for
 // byte). Email clients need an absolute address and do not draw SVG.
@@ -165,5 +166,26 @@ export function EmailAction({ href, children }: { href: string; children: ReactN
     >
       {children}
     </Button>
+  );
+}
+
+/** The second way in, for when a mail scanner or an old tab has used the link up. */
+export function EmailCode({ code }: { code?: string | null | undefined }) {
+  if (!code) return null;
+  return (
+    <>
+      <Text style={{ ...emailStyles.text, margin: "28px 0 0" }}>
+        If the button doesn’t work, open{" "}
+        <Link href={SET_PASSWORD_URL} style={emailStyles.link}>
+          {SET_PASSWORD_URL.replace("https://", "")}
+        </Link>{" "}
+        and enter this code:
+      </Text>
+      <Text style={{ ...emailStyles.code, margin: "12px 0 16px" }}>{code}</Text>
+      <Text style={{ ...emailStyles.text, fontSize: "13px", lineHeight: "20px", margin: "0" }}>
+        The button and the code are for you only. Each works once and stops working after a short
+        time.
+      </Text>
+    </>
   );
 }

@@ -7,11 +7,15 @@ import { MagicLinkEmail } from "@/lib/email-templates/magic-link";
 import { RecoveryEmail } from "@/lib/email-templates/recovery";
 import { EmailChangeEmail } from "@/lib/email-templates/email-change";
 import { ReauthenticationEmail } from "@/lib/email-templates/reauthentication";
+import { passwordLink } from "@/legacy/password-link";
 
 // Preview-only values. These renders never send an email.
 const SITE_NAME = "Exhibit Happy | Estimating Hub";
 const SITE_URL = "https://estimating.exhibithappy.com";
 const SAMPLE_EMAIL = "user@example.test";
+// Shaped like the sign-in service's link; the proof in it is made up and opens nothing.
+const SAMPLE_VERIFY =
+  "https://example.test/auth/v1/verify?token=sample-proof-0123456789abcdef&type=recovery";
 const EMAIL_TEMPLATES: Record<string, React.ReactElement> = {
   signup: React.createElement(SignupEmail, {
     siteName: SITE_NAME,
@@ -22,7 +26,8 @@ const EMAIL_TEMPLATES: Record<string, React.ReactElement> = {
   invite: React.createElement(InviteEmail, {
     siteName: SITE_NAME,
     siteUrl: SITE_URL,
-    confirmationUrl: `${SITE_URL}/reset-password`,
+    confirmationUrl: passwordLink(SAMPLE_VERIFY, "invite"),
+    code: "123456",
   }),
   magiclink: React.createElement(MagicLinkEmail, {
     siteName: SITE_NAME,
@@ -30,7 +35,8 @@ const EMAIL_TEMPLATES: Record<string, React.ReactElement> = {
   }),
   recovery: React.createElement(RecoveryEmail, {
     siteName: SITE_NAME,
-    confirmationUrl: `${SITE_URL}/reset-password`,
+    confirmationUrl: passwordLink(SAMPLE_VERIFY, "recovery"),
+    code: "123456",
   }),
   email_change: React.createElement(EmailChangeEmail, {
     siteName: SITE_NAME,
