@@ -12,10 +12,12 @@ import {
   bypassAllowed,
   isCompanyEmail,
   mergeMe,
+  ownPasswordPending,
   userKey,
   type HubUser,
   type SessionState,
 } from "./auth-rules";
+import { askOwnPassword } from "./first-password";
 import { openChangePassword } from "./password";
 import { MODE_KEY, prepareStorage, storageIdle } from "./storage";
 import { ESTIMATING_HOST } from "./storage-rules";
@@ -336,7 +338,7 @@ export function installAuthHooks(): void {
     }
     busy = true;
     void (async () => {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         w.toast(MISMATCH);
         return;
@@ -347,6 +349,8 @@ export function installAuthHooks(): void {
         w.toast("This account doesn’t have access yet. Contact your administrator.");
         return;
       }
+      // First sign-in with a password that was set for them: offered once, before the app opens.
+      if (ownPasswordPending(data.user.user_metadata)) await askOwnPassword(password);
       // The person's data has to be in place before the prototype's script reads it, so the
       // page starts again signed in. Whatever was open under Bypass login is kept aside.
       w.flushSave();
@@ -453,11 +457,7 @@ export function installAuthHooks(): void {
     w.toast(`Viewing as ${target.name}, ${target.role}`);
   };
 
-  w.userCard = () =>
-    accountMenu(
-      original.userCard(),
-      state ? (state.self.role === "Admin" ? "admin" : "member") : "prototype",
-    );
+  w.userCard = () => accountMenu(original.userCard(), state ? "account" : "prototype");
 
   // Signed out elsewhere (another tab, or the session ended): back to the sign-in screen.
   supabase.auth.onAuthStateChange((event) => {

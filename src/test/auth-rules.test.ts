@@ -6,6 +6,8 @@ import {
   bypassAllowed,
   isCompanyEmail,
   mergeMe,
+  ownPasswordPending,
+  ownPasswordProblem,
   passwordProblem,
   topRole,
 } from "@/legacy/auth-rules";
@@ -71,12 +73,13 @@ describe("sign-in rules", () => {
     expect(buildState("u-liz", profiles, roles)?.accounts.map((u) => u.name)).toEqual(["Liz Tran"]);
 
     expect(accountMenu(menu, "prototype")).toBe(menu);
-    const adminMenu = accountMenu(menu, "admin");
-    expect(adminMenu).toContain('<span class="umh">View as</span>');
-    expect(adminMenu).toContain("switchUser('liz')");
-    const memberMenu = accountMenu(menu, "member");
+    // An admin's menu has no list either: "View as" is the picker on the Dashboard.
+    const memberMenu = accountMenu(menu, "account");
     expect(memberMenu).not.toContain("switchUser");
     expect(memberMenu).not.toContain("sign in as");
+    expect(memberMenu).not.toContain("View as");
+    expect(memberMenu).not.toContain("umh");
+    expect(memberMenu).toContain('<span class="tag pk">');
     expect(memberMenu).toContain("signOut()");
   });
 
@@ -142,5 +145,24 @@ describe("changing a password", () => {
       "Choose a password different from your current one.",
     );
     expect(passwordProblem("old-one-1", "longenough1", "longenough1")).toBeNull();
+  });
+});
+
+describe("set your own password, first sign-in", () => {
+  it("is asked only while the account carries the mark", () => {
+    expect(ownPasswordPending({ set_own_password: true })).toBe(true);
+    expect(ownPasswordPending({ set_own_password: false })).toBe(false);
+    expect(ownPasswordPending({ set_own_password: "true" })).toBe(false);
+    expect(ownPasswordPending({})).toBe(false);
+    expect(ownPasswordPending(null)).toBe(false);
+    expect(ownPasswordPending(undefined)).toBe(false);
+  });
+
+  it("wants a new password of 8 characters that differs from the one signed in with", () => {
+    expect(ownPasswordProblem("Given1234", "short")).toBe("Use at least 8 characters.");
+    expect(ownPasswordProblem("Given1234", "Given1234")).toBe(
+      "Choose a password different from the one you signed in with.",
+    );
+    expect(ownPasswordProblem("Given1234", "Another5678")).toBeNull();
   });
 });

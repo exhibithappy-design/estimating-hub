@@ -10,6 +10,7 @@ import {
   readPasswordLink,
   type PasswordLinkType,
 } from "@/legacy/password-link";
+import { OWN_PASSWORD_MARK } from "@/legacy/auth-rules";
 
 // Where the emailed "set your password" link lands. Public. Opening the page proves nothing
 // and uses nothing up (mail scanners open every link): the link's proof, or the 6-digit code
@@ -121,7 +122,11 @@ function ResetPassword() {
       }
       setVerified(true);
     }
-    const { error } = await supabase.auth.updateUser({ password });
+    // A password of their own: "Set your own password" is not asked at the next sign-in.
+    const { error } = await supabase.auth.updateUser({
+      password,
+      data: { [OWN_PASSWORD_MARK]: false },
+    });
     setSaving(false);
     if (error) {
       setMessage(

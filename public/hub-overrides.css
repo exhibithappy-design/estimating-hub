@@ -1,0 +1,14 @@
+/* Estimating Hub: changes on top of the prototype's stylesheets (public/legacy/, never edited).
+   Linked after hub-4.css by the / route, so a rule here wins over the same rule there. */
+
+/* Inventory master (Library > Inventory and the Master rate card): every column heading
+   starts at the left. The cells keep the prototype's alignment. */
+.invlay table.rc thead th { text-align: left; }
+
+/* Header bar: the breadcrumbs and the Sample data switch share one vertical centre.
+   The prototype's older breadcrumb rule leaves a 10px bottom margin that lifts them 5px,
+   and the bar's padding is 8px above and 10px below. */
+.tbar .crumbs { margin: 0; }
+@media (min-width: 901px) {
+  .tbar { padding-top: 9px; padding-bottom: 9px; }
+}

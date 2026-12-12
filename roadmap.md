@@ -52,3 +52,13 @@
 - [x] Feedback: Send feedback tries to save one row as the sender, and the inbox lists it for an admin; the save itself was stopped by Alex's choice.
 - [ ] Alex sends one feedback note himself to see it arrive.
 - [ ] Set-password emails for the other five accounts wait on Alex's word.
+
+# Dec 12 night: five screen and account changes
+
+- [x] Separate stylesheet after the legacy CSS (`public/hub-overrides.css`); legacy files match `checksums.json`.
+- [x] Inventory master headings left-aligned (Inventory and Master rate card); cells unchanged. Checked light and dark.
+- [x] Header bar: breadcrumbs and Sample data switch on one centre (the breadcrumbs sat 5px high from an old 10px margin; padding now 9px above and below). Measured on Dashboard, Queue, Inventory, Settings, Rate cards, light and dark.
+- [x] Account menu: no "View as" label or list; Admin tag, Settings, Sign out stay; Dashboard picker stays.
+- [x] Starting password set on Melissa, Naomi, Liz, Sofia, Julieanne; no email sent (delivery log empty).
+- [x] "Set your own password" on first sign-in; checked as Liz: shown, skipped, not shown at the second sign-in. Then put back for Liz and Melissa so they see it themselves; test sessions ended.
+- [ ] Not checked: pressing Save on that screen with a real account (it would have changed Liz's password); the rule and the refusal of a short password are checked.

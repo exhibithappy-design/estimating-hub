@@ -101,18 +101,18 @@ export function mergeMe(saved: unknown, user: HubUser): SavedMe {
   return Object.assign(me, fields, { avatars, avatar: avatars[user.key] || "" });
 }
 
-export type MenuMode = "prototype" | "admin" | "member";
+export type MenuMode = "prototype" | "account";
 
 const SWITCH_HEAD = '<span class="umh">Prototype: sign in as</span>';
 const SWITCH_BUTTON = /<button role="menuitemradio"[^>]*class="usw[^>]*>.*?<\/button>/gs;
 
 /**
  * The account menu the prototype draws lists every user under "Prototype: sign in as".
- * With real accounts that list is an admin's "View as"; nobody else gets a list.
+ * With real accounts nobody gets that list, admins included: the menu keeps the role tag,
+ * Settings and Sign out. An admin's "View as" is the picker on the Dashboard.
  */
 export function accountMenu(html: string, mode: MenuMode): string {
   if (mode === "prototype") return html;
-  if (mode === "admin") return html.replace(SWITCH_HEAD, '<span class="umh">View as</span>');
   return html.replace(SWITCH_HEAD, "").replace(SWITCH_BUTTON, "");
 }
 
@@ -151,5 +151,24 @@ export function passwordProblem(current: string, next: string, confirm: string):
   if (next.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
   if (next !== confirm) return "The two new passwords don’t match.";
   if (next === current) return "Choose a password different from your current one.";
+  return null;
+}
+
+/** The mark on an account whose password was set for the person: true until they choose. */
+export const OWN_PASSWORD_MARK = "set_own_password";
+
+/**
+ * Should "Set your own password" be shown after this sign-in? Only while the account still
+ * carries the mark. It decides what is shown, never what the account may do.
+ */
+export function ownPasswordPending(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
+  return (metadata as Record<string, unknown>)[OWN_PASSWORD_MARK] === true;
+}
+
+/** What is wrong with the password typed on "Set your own password"; null when it may be sent. */
+export function ownPasswordProblem(current: string, next: string): string | null {
+  if (next.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`;
+  if (next === current) return "Choose a password different from the one you signed in with.";
   return null;
 }

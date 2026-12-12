@@ -3,7 +3,7 @@
 // outside #layer, because the prototype redraws #layer on every render.
 import { supabase } from "@/integrations/supabase/client";
 
-import { MIN_PASSWORD, passwordProblem } from "./auth-rules";
+import { MIN_PASSWORD, OWN_PASSWORD_MARK, passwordProblem } from "./auth-rules";
 
 const ID = "ehpw";
 const CLOSE =
@@ -118,7 +118,12 @@ export function openChangePassword(email: string, toast: (message: string) => vo
     save.textContent = "Saving";
     say("");
     void supabase.auth
-      .updateUser({ password: next.value, current_password: current.value })
+      .updateUser({
+        password: next.value,
+        current_password: current.value,
+        // A password of their own: "Set your own password" is not asked after this.
+        data: { [OWN_PASSWORD_MARK]: false },
+      })
       .then(({ error }) => {
         if (error) {
           say(failure(error));

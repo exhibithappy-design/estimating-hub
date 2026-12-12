@@ -25,6 +25,8 @@ export const Route = createFileRoute("/")({
       { rel: "stylesheet", href: "/legacy/hub-2.css" },
       { rel: "stylesheet", href: "/legacy/hub-3.css" },
       { rel: "stylesheet", href: "/legacy/hub-4.css" },
+      // Our own changes on top of the prototype's look; the legacy files stay as committed.
+      { rel: "stylesheet", href: "/hub-overrides.css" },
     ],
   }),
   component: LegacyShell,
