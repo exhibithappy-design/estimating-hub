@@ -2,6 +2,7 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { proposalHostRedirect } from "./legacy/storage-rules";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -16,6 +17,15 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
       headers: { "content-type": "text/html; charset=utf-8" },
     });
   }
+});
+
+// proposal.exhibithappy.com serves proposal rooms only; every other page there goes to the
+// same path on the Estimating Hub's own domain. The host comes from the request URL.
+const proposalHostMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const url = new URL(request.url);
+  const to = proposalHostRedirect(url.host, url.pathname, url.search);
+  if (to) return new Response(null, { status: 302, headers: { location: to } });
+  return next();
 });
 
 // Start installs this automatically when src/start.ts is absent; defining the
@@ -33,5 +43,5 @@ const csrfMiddleware = createCsrfMiddleware({
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, proposalHostMiddleware],
 }));

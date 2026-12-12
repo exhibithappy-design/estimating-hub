@@ -10,11 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as CapacityTokenRouteImport } from './routes/capacity.$token'
+import { Route as RoomTokenRouteImport } from './routes/room.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SlugRoute = SlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -22,31 +30,60 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CapacityTokenRoute = CapacityTokenRouteImport.update({
+  id: '/capacity/$token',
+  path: '/capacity/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoomTokenRoute = RoomTokenRouteImport.update({
+  id: '/room/$token',
+  path: '/room/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/capacity/$token': typeof CapacityTokenRoute
+  '/room/$token': typeof RoomTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/capacity/$token': typeof CapacityTokenRoute
+  '/room/$token': typeof RoomTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/capacity/$token': typeof CapacityTokenRoute
+  '/room/$token': typeof RoomTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/reset-password'
+  fullPaths:
+    '/' | '/$slug' | '/reset-password' | '/capacity/$token' | '/room/$token'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/reset-password'
-  id: '__root__' | '/' | '/reset-password'
+  to: '/' | '/$slug' | '/reset-password' | '/capacity/$token' | '/room/$token'
+  id:
+    | '__root__'
+    | '/'
+    | '/$slug'
+    | '/reset-password'
+    | '/capacity/$token'
+    | '/room/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SlugRoute: typeof SlugRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  CapacityTokenRoute: typeof CapacityTokenRoute
+  RoomTokenRoute: typeof RoomTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +95,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$slug': {
+      id: '/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof SlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -65,12 +109,29 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/capacity/$token': {
+      id: '/capacity/$token'
+      path: '/capacity/$token'
+      fullPath: '/capacity/$token'
+      preLoaderRoute: typeof CapacityTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/room/$token': {
+      id: '/room/$token'
+      path: '/room/$token'
+      fullPath: '/room/$token'
+      preLoaderRoute: typeof RoomTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SlugRoute: SlugRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  CapacityTokenRoute: CapacityTokenRoute,
+  RoomTokenRoute: RoomTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -52,6 +52,9 @@ let sessionUserId: string | null = null;
 let busy = false;
 // Saved photos by the prototype's user key: this person's, and for an admin everyone's.
 let photos = new Map<string, string>();
+// Everyone's saved photo by name, for every face the screens draw (team lists, the queue,
+// the job team). Any signed-in person may see them.
+let photosByName = new Map<string, string>();
 // A photo this browser holds for the signed-in person that is not saved yet.
 let unsavedPhoto = "";
 
@@ -68,6 +71,7 @@ function asDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** Every saved photo, by the person's email. */
 async function loadPhotos(
   rows: { email: string; avatar_path: string | null }[],
 ): Promise<Map<string, string>> {
@@ -77,7 +81,7 @@ async function loadPhotos(
       if (!row.avatar_path) return;
       const file = await cloud.storage.from(PHOTOS).download(row.avatar_path);
       if (file.error) return;
-      found.set(userKey(row.email), await asDataUrl(file.data));
+      found.set(row.email, await asDataUrl(file.data));
     }),
   );
   return found;
@@ -130,7 +134,15 @@ async function loadState(): Promise<SessionState | null> {
   const next = buildState(userId, profiles.data, roles.data);
   if (next) {
     const keys = new Set(next.accounts.map((u) => u.key));
-    photos = await loadPhotos(profiles.data.filter((p) => keys.has(userKey(p.email))));
+    const byEmail = await loadPhotos(profiles.data);
+    photos = new Map();
+    photosByName = new Map();
+    for (const p of profiles.data) {
+      const photo = byEmail.get(p.email);
+      if (!photo) continue;
+      photosByName.set(p.name, photo);
+      if (keys.has(userKey(p.email))) photos.set(userKey(p.email), photo);
+    }
   }
   return next;
 }
@@ -172,6 +184,11 @@ function saveMe(user: HubUser): void {
   store(() => localStorage.setItem(ME_KEY, next));
 }
 
+/** Is someone signed in, with a real account or through Bypass login? */
+export function hasSession(): boolean {
+  return state !== null || read(BYPASS_KEY) === "1";
+}
+
 /** Before the legacy scripts run: make the browser copies they read match the Cloud session. */
 export async function prepareSession(): Promise<void> {
   try {
@@ -191,7 +208,7 @@ export async function prepareSession(): Promise<void> {
     store(() => localStorage.removeItem(AUTH_KEY));
   }
   // The entry the prototype loads its data from: the database copy, or the browser's own.
-  await prepareStorage(state, state ? sessionUserId : null);
+  await prepareStorage(state, state ? sessionUserId : null, state ? photosByName : new Map());
 }
 
 // USERS and ME are top-level const/let in hub-app.js: visible to other classic scripts,

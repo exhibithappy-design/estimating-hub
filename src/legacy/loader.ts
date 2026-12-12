@@ -3,7 +3,7 @@
 // the shell markup is inserted as direct children of <body>, and the two scripts run
 // as classic scripts so they share one global scope.
 
-import { installAuthHooks, prepareSession } from "./auth";
+import { hasSession, installAuthHooks, prepareSession } from "./auth";
 import { installStorage } from "./storage";
 import { todayIn, withToday } from "./today";
 
@@ -43,14 +43,14 @@ function styleReady(file: string): Promise<void> {
 const DATED = "hub-app.js";
 const sources = new Map<string, string>();
 
-async function prepareScript(file: string): Promise<void> {
+async function prepareScript(file: string, today: string): Promise<void> {
   const response = await fetch(BASE + file);
   if (!response.ok) throw new Error(`Legacy script failed: ${file} ${response.status}`);
   if (file !== DATED) {
     await response.blob();
     return;
   }
-  const dated = withToday(await response.text(), todayIn(new Date()));
+  const dated = withToday(await response.text(), today);
   if (dated === null) {
     // The script no longer has the fixed date line; it runs as committed.
     console.error("Legacy date line not found; the script keeps its own date.");
@@ -78,7 +78,7 @@ function runScript(file: string): Promise<void> {
 // after hub-summary.js has wrapped render(). Here the document has long finished loading,
 // so the same order is reproduced: the document reports "loading" while the two scripts
 // execute, their DOMContentLoaded callbacks are held, and they run once both have loaded.
-async function runScriptsLikeParser(): Promise<void> {
+async function runScriptsLikeParser(beforeFirstRender: () => boolean): Promise<void> {
   const held: EventListener[] = [];
   const realAdd = document.addEventListener.bind(document);
   Object.defineProperty(document, "readyState", { configurable: true, get: () => "loading" });
@@ -102,31 +102,93 @@ async function runScriptsLikeParser(): Promise<void> {
     Reflect.deleteProperty(document, "readyState");
     Reflect.deleteProperty(document, "addEventListener");
   }
-  // The first render and the sign-in check run in those held callbacks.
-  installAuthHooks();
-  installStorage();
+  // The first render and the sign-in check run in those held callbacks. A public page draws
+  // itself instead and never shows the sign-in screen, so there they are not run at all.
+  if (!beforeFirstRender()) return;
   const event = new Event("DOMContentLoaded");
   for (const listener of held) {
     listener.call(document, event);
   }
 }
 
-async function start(): Promise<void> {
-  const [shell] = await Promise.all([
-    fetch(BASE + "shell.html").then((r) => {
-      if (!r.ok) throw new Error(`Legacy shell failed: ${r.status}`);
-      return r.text();
-    }),
-    ...STYLES.map(styleReady),
-    // Fetched ahead so the scripts execute back to back.
-    ...SCRIPTS.map(prepareScript),
-    // hub-app.js reads the signed-in person and its data from browser storage as it loads.
-    prepareSession(),
-  ]);
+function fetchShell(): Promise<string> {
+  return fetch(BASE + "shell.html").then((r) => {
+    if (!r.ok) throw new Error(`Legacy shell failed: ${r.status}`);
+    return r.text();
+  });
+}
+
+function placeShell(shell: string): void {
   if (!document.getElementById("shell")) {
     document.body.insertAdjacentHTML("afterbegin", shell);
   }
-  await runScriptsLikeParser();
+}
+
+// The prototype's own link to the public capacity page is /#capacity-<token>. Someone who is
+// not signed in is sent to the public page; staff see the prototype's own view of it.
+const CAPACITY_HASH = /^#capacity-([a-z0-9]+)$/;
+
+async function start(): Promise<void> {
+  const today = todayIn(new Date());
+  const [shell] = await Promise.all([
+    fetchShell(),
+    ...STYLES.map(styleReady),
+    // Fetched ahead so the scripts execute back to back.
+    ...SCRIPTS.map((file) => prepareScript(file, today)),
+    // hub-app.js reads the signed-in person and its data from browser storage as it loads.
+    prepareSession(),
+  ]);
+  const shared = CAPACITY_HASH.exec(window.location.hash);
+  if (shared?.[1] && !hasSession()) {
+    window.location.replace(`/capacity/${shared[1]}`);
+    return;
+  }
+  placeShell(shell);
+  await runScriptsLikeParser(() => {
+    installAuthHooks();
+    installStorage();
+    return true;
+  });
+}
+
+// Nothing a public page does may read or change what this browser keeps for the Hub itself,
+// so the prototype's scripts get an empty store of their own, gone when the page closes.
+function privateStore(): void {
+  const kept = new Map<string, string>();
+  const store: Storage = {
+    get length() {
+      return kept.size;
+    },
+    clear: () => kept.clear(),
+    getItem: (key) => kept.get(key) ?? null,
+    key: (index) => [...kept.keys()][index] ?? null,
+    removeItem: (key) => {
+      kept.delete(key);
+    },
+    setItem: (key, value) => {
+      kept.set(key, String(value));
+    },
+  };
+  Object.defineProperty(window, "localStorage", { configurable: true, value: store });
+}
+
+/**
+ * A public page (capacity, proposal room): the prototype's files load as always, with no
+ * account, no saved data and no saving. `draw` then gives the prototype what the page shows
+ * and draws it. `today` is the day the page's content is as of.
+ */
+export async function loadLegacyPublic(today: string, draw: () => void): Promise<void> {
+  const [shell] = await Promise.all([
+    fetchShell(),
+    ...STYLES.map(styleReady),
+    ...SCRIPTS.map((file) => prepareScript(file, today)),
+  ]);
+  privateStore();
+  placeShell(shell);
+  await runScriptsLikeParser(() => {
+    draw();
+    return false;
+  });
 }
 
 export function loadLegacy(): Promise<void> {

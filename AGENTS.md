@@ -63,3 +63,7 @@ use the editor.
 ## Storage (Lovable Cloud adapter)
 
 - The storage adapter's rules are in `src/legacy/AGENTS.md`; read them before changing `src/legacy/storage.ts` or `storage-rules.ts`. Why: they keep saved work identical to the prototype's and safe between people.
+
+## Public pages
+
+- The capacity link and proposal rooms are drawn by the legacy scripts from published copies; rules in `src/legacy/AGENTS.md`. Why: no prices, reasons or workbooks may leak.

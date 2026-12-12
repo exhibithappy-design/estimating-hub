@@ -16,12 +16,16 @@ import {
   buildTimeOff,
   datasetOf,
   diff,
+  drawnOrEdit,
   maySave,
   onRemoteSave,
   otherDataset,
   ownViewTime,
   projectRow,
+  roomStamp,
+  sampleShift,
   saveOutcome,
+  shiftDates,
   startMode,
   timeKeys,
   timeOffRow,
@@ -33,6 +37,7 @@ import {
   type RateCardRow,
   type SetData,
 } from "./storage-rules";
+import { todayIn } from "./today";
 
 const STORE_KEY = "eh-pw-v3-state-11"; // the prototype's STORE_KEY
 const LOCAL_KEY = "eh-pw-v3-state-11.local"; // the browser-only copy, set aside while signed in
@@ -77,7 +82,18 @@ interface Store extends DataSet {
   SAVE: { status: string };
   DECKS: Record<string, { buf: ArrayBuffer } | undefined>;
   PC: Map<string, unknown>;
+  AVATARS: Record<string, string>;
   armed: boolean;
+}
+
+/** One published proposal room, per concept, as the public page reads it. */
+interface RoomRow {
+  slug: string;
+  concept: string;
+  valid_until: string;
+  head: Doc;
+  body: Doc;
+  confirmed: Doc | null;
 }
 
 interface Bridge {
@@ -86,6 +102,9 @@ interface Bridge {
   setDir: (dir: Store["DIR"], feedback: Doc[] | null) => void;
   fresh: () => void;
   repair: () => boolean;
+  capToken: () => string;
+  capSnap: () => { doc: Doc; photos: Doc } | null;
+  roomRows: (projectId: string) => RoomRow[];
 }
 
 interface LegacyWindow {
@@ -127,6 +146,11 @@ const base = {
   timeOff: new Map<string, string>(),
   viewTime: new Map<string, string>(),
   versions: new Set<string>(),
+  // Published proposal rooms: what was last published per project, and each room's
+  // confirmed options as the server last had them.
+  rooms: new Map<string, string>(),
+  confirmed: new Map<string, string>(),
+  capacity: "",
   draft: "",
   tcfg: undefined as string | undefined,
 };
@@ -152,6 +176,26 @@ const frozen = new Set<Dataset>();
 
 let ctx: Ctx | null = null;
 let failed = false;
+// The stored sample set reads as of SAMPLE_DAY; it is shown moved forward to today, and moved
+// back by the same days when an admin saves it. The stored rows never change because of it.
+let sampleDays = 0;
+const outOf = <T>(d: Dataset, doc: T): T => (d === "sample" ? shiftDates(doc, sampleDays) : doc);
+const backTo = <T>(d: Dataset, doc: T): T => (d === "sample" ? shiftDates(doc, -sampleDays) : doc);
+// Everyone's saved profile photo, by name. A team record shows it in place of its own photo,
+// which is what gets saved (see teamDoc).
+let profilePhotos = new Map<string, string>();
+const ownAvatar = new Map<string, unknown>();
+// Sample records an admin has really edited since the last save. Everything else that differs
+// in the sample set was filled in by the screens and is never sent.
+const touched = new Set<string>();
+// Published rooms by address and concept: where their confirmed options live in memory.
+interface RoomRef {
+  slug: string;
+  concept: string;
+  projectId: string;
+  versionId: string;
+}
+let roomRefs: RoomRef[] = [];
 let draftId: string | null = null;
 let liveOoo: Doc[] = [];
 // The live set's directory while the sample set is on screen. Feedback is shared by both.
@@ -269,6 +313,8 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     off,
     reasons,
     viewed,
+    published,
+    capacity,
   ] = await Promise.all([
     db.from("projects").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
     db.from("workbooks").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
@@ -295,11 +341,29 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     db.from("time_off").select("id,doc").order("created_at").order("id"),
     db.from("time_off_reasons").select("time_off_id,reason"),
     db.from("view_time").select("workbook_id,user_id,entries").eq("dataset", "live"),
+    db
+      .from("rooms")
+      .select("slug,concept,project_id,confirmed,at:body->pub->>at,version_id:body->pub->>wbId"),
+    db.from("capacity_page").select("doc"),
   ]);
+  sampleDays = sampleShift("sample", todayIn(new Date()));
+  const shown = <T extends { dataset: Dataset; doc: Doc }>(r: T): T => ({
+    ...r,
+    doc: outOf(r.dataset, r.doc),
+  });
 
-  const projectRows = rows<RecordRow>(projects);
-  const workbookRows = rows<RecordRow>(workbooks);
-  const noteRows = rows<{ dataset: Dataset; id: string; doc: Doc }>(notes);
+  const projectRows = rows<RecordRow>(projects).map(shown);
+  const workbookRows = rows<RecordRow>(workbooks).map(shown);
+  const noteRows = rows<{ dataset: Dataset; id: string; doc: Doc }>(notes).map(shown);
+  const roomRows = rows<{
+    slug: string;
+    concept: string;
+    project_id: string;
+    confirmed: Doc | null;
+    at: string | null;
+    version_id: string | null;
+  }>(published);
+  base.capacity = JSON.stringify(rows<{ doc: Doc }>(capacity)[0]?.doc ?? null);
   const markRows = rows<{ dataset: Dataset; doc: unknown; read_notes: unknown }>(marks);
   const rateRows = rows<RateCardRow & { id: string }>(rates);
   const teamRows = rows<{ name: string; doc: Doc }>(team);
@@ -320,6 +384,32 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   draftId = rateRows.find((r) => r.status === "draft")?.id ?? null;
   rateRows.filter((r) => r.status === "published").forEach((r) => base.versions.add(r.version));
 
+  // What a client confirmed in a published room is kept with the room; the version shows it.
+  const confirmedOn = new Map<string, Doc>();
+  roomRefs = [];
+  const pubs = new Map<string, { slug: string; at: [string, string][] }>();
+  for (const r of roomRows) {
+    const key = `${r.slug}|${r.concept}`;
+    base.confirmed.set(key, JSON.stringify(r.confirmed ?? null));
+    if (r.version_id) {
+      roomRefs.push({
+        slug: r.slug,
+        concept: r.concept,
+        projectId: r.project_id,
+        versionId: r.version_id,
+      });
+      if (r.confirmed) confirmedOn.set(r.version_id, r.confirmed);
+    }
+    const seen = pubs.get(r.project_id) ?? { slug: r.slug, at: [] };
+    seen.at.push([r.concept, r.at ?? ""]);
+    pubs.set(r.project_id, seen);
+  }
+  for (const [pid, seen] of pubs)
+    base.rooms.set(
+      pid,
+      JSON.stringify([seen.slug, seen.at.sort((a, b) => a[0].localeCompare(b[0]))]),
+    );
+
   const setFor = (d: Dataset): SetData & { empty: boolean } => {
     const PROJ = projectRows.filter((r) => r.dataset === d).map((r) => r.doc);
     const WBK: Record<string, Doc> = {};
@@ -327,7 +417,9 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
       .filter((r) => r.dataset === d)
       .forEach((r) => {
         const extras = d === "live" ? viewExtras.get(r.id) : undefined;
-        WBK[r.id] = extras ? withViewTime(r.doc, extras) : r.doc;
+        const confirmed = d === "live" ? confirmedOn.get(r.id) : undefined;
+        const doc = extras ? withViewTime(r.doc, extras) : r.doc;
+        WBK[r.id] = confirmed ? { ...doc, ve: { ...asDoc(doc["ve"]), confirmed } } : doc;
       });
     const mine = markRows.find((r) => r.dataset === d);
     const readIds = mine
@@ -420,7 +512,9 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
 export async function prepareStorage(
   state: SessionState | null,
   userId: string | null,
+  photos: Map<string, string> = new Map(),
 ): Promise<void> {
+  profilePhotos = photos;
   if (!state || !userId) {
     restoreLocal();
     return;
@@ -437,6 +531,38 @@ export async function prepareStorage(
   }
 }
 
+// What the two public pages are made from, built by the prototype's own functions from the
+// live set. Only named fields leave: no prices on the capacity page, no reasons for time off,
+// and of a version only what its published room draws.
+const PUBLIC_BRIDGE =
+  " capToken: function () { return capCfg().token; }," +
+  " capSnap: function () { if (DMODE !== 'clean' || !TCFG.cap || !TCFG.cap.token) return null;" +
+  " var c = TCFG.cap, keys = {}, photos = {}, n = 0;" +
+  " var face = function (name) { var s = avSrc(name); if (!s) return ''; if (!keys[s]) { keys[s] = 'f' + (n++); photos[keys[s]] = s; } return keys[s]; };" +
+  " var rows = capRows().map(function (q) { var p = q.p, v = q.cur, r = q.req; return {" +
+  " p: { id: p.id, client: p.client, show: p.show, w: p.w, d: p.d, city: p.city || '', jobno: c.names ? p.jobno || '' : '', efNo: c.names ? p.efNo || '' : ''," +
+  " due: p.due, est: p.est, status: p.status, p2e: { date: p.p2e.date || '', status: p.p2e.status || '' } }," +
+  " style: q.style, state: q.state, start: q.start, due: q.due, est: q.est," +
+  " cur: v ? { id: v.id, vno: v.vno, created: v.created || '', issuedAt: v.issuedAt || null, version: { status: v.version.status, phase: v.version.phase } } : null," +
+  " req: r ? { style: r.style, n: r.n, at: r.at } : null, plan: qPlan(q) }; });" +
+  " var team = TEAM.map(function (t) { return { name: t.name, role: t.role || '', active: t.active !== false, avatar: face(t.name) }; });" +
+  " var ooo = oooAll().map(function (e) { return { id: e.id, name: e.name, from: e.from, to: e.to, half: !!e.half }; });" +
+  " return { doc: { today: TODAY, names: !!c.names, weekHrs: TCFG.weekHrs, team: team, ooo: ooo, rows: rows," +
+  " faces: Object.keys(photos).map(function (k) { return photos[k].length; }).join('.') }, photos: photos }; }," +
+  " roomRows: function (pid) { var pj = PROJ.find(function (p) { return p.id === pid; }); if (!pj || DMODE !== 'clean') return [];" +
+  " var address = slug(pj.client) + '-' + String(pj.jobno || '').replace(/\\D/g, ''), out = [];" +
+  " (conceptsOf(pj) || [null]).forEach(function (c) { var pub = pubOf(pj, c), wb = pub && WBK[pub.wbId]; if (!pub || !wb) return;" +
+  " var s = tlLive(pub.snap, wb), q = s.kind === 'ballpark' ? null : rwQuote(wb, s.total);" +
+  " var rw = q ? { name: q.name, on: q.on, use: q.use, max: q.max, hard: q.hard, bal: q.bal, remain: q.remain, tier: q.tier, rate: q.rate, dbl: q.dbl," +
+  " earn: q.earn, total: q.total, due: q.due, cap: q.cap, at: q.at || null, via: q.via || null, guard: false, held: false, trimmed: 0 } : null;" +
+  " out.push({ slug: address, concept: c || '', valid_until: s.expires, confirmed: wb.ve && wb.ve.confirmed ? wb.ve.confirmed : null," +
+  " head: { client: pj.client, jobno: pj.jobno || '', concepts: conceptsOf(pj), picked: pj.picked ? { c: pj.picked.c } : null, kind: s.kind, wbId: pub.wbId," +
+  " title: s.title, venue: s.venue, booth: s.booth, boothNo: s.boothNo, show: s.show, expires: s.expires, rep: s.rep || {} }," +
+  " body: { pub: { wbId: pub.wbId, vno: pub.vno, at: pub.at, n: pub.n, snap: s }," +
+  " wb: { id: wb.id, vno: wb.vno, concept: wb.concept || null, version: { phase: wb.version.phase, status: wb.version.status }," +
+  " job: { showOpen: wb.job.showOpen || '' }, signedAt: wb.signedAt || null }, img: cpRender(s), rw: rw } }); });" +
+  " return out; }";
+
 // The prototype's state is top-level let/const in hub-app.js: visible to other classic
 // scripts, not on window. A small classic script hands it over.
 function bridge(): Bridge {
@@ -446,7 +572,7 @@ function bridge(): Bridge {
     script.textContent =
       "window.__ehStore = {" +
       " get: function () { return { RCS: RCS, PROJ: PROJ, WBK: WBK, TEAM: TEAM, NOTES: NOTES, DIR: DIR, MARKS: MARKS," +
-      " DMODE: DMODE, ALT: ALT, TCFG: TCFG, W: W, S: S, SAVE: SAVE, DECKS: DECKS, PC: PC, armed: RESET_ARMED }; }," +
+      " DMODE: DMODE, ALT: ALT, TCFG: TCFG, W: W, S: S, SAVE: SAVE, DECKS: DECKS, PC: PC, AVATARS: AVATARS, armed: RESET_ARMED }; }," +
       " setW: function (w) { W = w; }," +
       " setDir: function (dir, feedback) { DIR = dir; if (!dir && feedback && feedback.length) { dirInit(); DIR.feedback = feedback; } }," +
       " fresh: function () { var d = freshData(); PROJ = d.PROJ; WBK = d.WBK; NOTES = seedNotes(); MARKS = null; route(); }," +
@@ -456,7 +582,8 @@ function bridge(): Bridge {
       " if (!missing) return false; var d = freshData(), o = {};" +
       " Object.keys(d.WBK).forEach(function (id) { o[id] = WBK[id] || d.WBK[id]; });" +
       " Object.keys(WBK).forEach(function (id) { if (!(id in o)) o[id] = WBK[id]; });" +
-      " WBK = o; if (!NOTES || !NOTES.length) NOTES = seedNotes(); route(); return true; }" +
+      " WBK = o; if (!NOTES || !NOTES.length) NOTES = seedNotes(); route(); return true; }," +
+      PUBLIC_BRIDGE +
       " };";
     document.head.appendChild(script);
     script.remove();
@@ -491,6 +618,8 @@ function setsOf(st: Store): { dataset: Dataset; set: DataSet }[] {
 }
 
 const mayWrite = (d: Dataset): boolean => !!ctx && maySave(d, ctx.admin) && !frozen.has(d);
+/** The sample set in an admin's hands: saved only where the admin made a change. */
+const passive = (d: Dataset): boolean => !!ctx && ctx.admin && d === "sample";
 const blockKey = (table: Table, d: Dataset, id: string): string => `${table}/${d}/${id}`;
 
 interface WriteError {
@@ -529,7 +658,7 @@ async function insertRecords(
     const chunk = items.slice(i, i + CHUNK);
     const many = await db
       .from(table)
-      .insert(chunk.map((x) => ROW[table](d, x.doc)))
+      .insert(chunk.map((x) => ROW[table](d, backTo(d, x.doc))))
       .select("id,updated_at");
     if (!many.error) {
       const at = new Map(
@@ -540,7 +669,10 @@ async function insertRecords(
     }
     // One bad row fails the whole request; send them singly to find it.
     for (const x of chunk) {
-      const one = await db.from(table).insert(ROW[table](d, x.doc)).select("id,updated_at");
+      const one = await db
+        .from(table)
+        .insert(ROW[table](d, backTo(d, x.doc)))
+        .select("id,updated_at");
       const row = (one.data as { updated_at: string }[] | null)?.[0];
       if (one.error) explain(table, d, x.id, one.error);
       else if (row) accept(x.id, x.json, row.updated_at);
@@ -559,7 +691,7 @@ async function updateRecord(
   // Filtered on the copy this page started from: an older copy never overwrites a newer one.
   const res = await db
     .from(table)
-    .update(ROW[table](d, doc))
+    .update(ROW[table](d, backTo(d, doc)))
     .eq("dataset", d)
     .eq("id", id)
     .eq("updated_at", startedFrom)
@@ -615,6 +747,8 @@ async function syncRecords(d: Dataset, set: DataSet): Promise<void> {
         // Someone else's record is never sent; an edit to it was already answered with a
         // notice when it was made (see foreignEdits).
         if (!editable(table, d, x.doc)) return [];
+        // In the sample set an admin's own edits are sent, never what the screens filled in.
+        if (passive(d) && !touched.has(blockKey(table, d, id))) return [];
         const doc = toSend(table, d, id, x.doc);
         return doc ? [{ ...x, doc }] : [];
       });
@@ -643,6 +777,37 @@ async function check(run: PromiseLike<{ error: WriteError | null }>): Promise<bo
   return !error;
 }
 
+const NO_MARKS = JSON.stringify({ doc: {}, read: [] });
+
+/** This person's marks and read notifications in a data set, as one comparable value. */
+function marksJson(set: DataSet): string {
+  if (!ctx) return NO_MARKS;
+  const notes = set.NOTES ?? [];
+  return JSON.stringify({
+    doc: asDoc(set.MARKS)[ctx.self.key] ?? {},
+    read: notes.filter((n) => n["read"] === true).map((n) => String(n["id"])),
+  });
+}
+
+// The prototype gives everyone its starter labels the first time it draws a version. That is
+// not the person marking anything, so a draw's own change to the marks is never sent.
+let marksBeforeDraw: string | null = null;
+
+function marksBefore(): void {
+  const st = bridge().get();
+  const before = marksJson(st);
+  const saved = base.marks[datasetOf(st.DMODE)];
+  marksBeforeDraw = (saved === undefined ? before === NO_MARKS : saved === before) ? before : null;
+}
+
+function marksAfter(): void {
+  if (marksBeforeDraw === null) return;
+  const st = bridge().get();
+  const after = marksJson(st);
+  if (after !== marksBeforeDraw) base.marks[datasetOf(st.DMODE)] = after;
+  marksBeforeDraw = null;
+}
+
 async function syncNotesAndMarks(d: Dataset, set: DataSet): Promise<void> {
   if (!ctx) return;
   const notes = set.NOTES ?? [];
@@ -650,14 +815,17 @@ async function syncNotesAndMarks(d: Dataset, set: DataSet): Promise<void> {
   if (fresh.length) {
     const ok = await check(
       db.from("notifications").upsert(
-        fresh.map((n) => ({
-          dataset: d,
-          id: n["id"],
-          created_at: typeof n["at"] === "string" ? n["at"] : new Date().toISOString(),
-          kind: typeof n["kind"] === "string" ? n["kind"] : null,
-          target: n["link"] ? JSON.stringify(n["link"]) : null,
-          doc: n,
-        })),
+        fresh.map((shownNote) => {
+          const n = backTo(d, shownNote);
+          return {
+            dataset: d,
+            id: n["id"],
+            created_at: typeof n["at"] === "string" ? n["at"] : new Date().toISOString(),
+            kind: typeof n["kind"] === "string" ? n["kind"] : null,
+            target: n["link"] ? JSON.stringify(n["link"]) : null,
+            doc: n,
+          };
+        }),
         { onConflict: "dataset,id", ignoreDuplicates: true },
       ),
     );
@@ -792,6 +960,13 @@ async function syncRateCards(st: Store): Promise<void> {
   if (await check(db.from("rate_cards").update(row).eq("id", draftId))) base.draft = json;
 }
 
+/** A team record as it is saved: with its own photo, not the profile photo shown in its place. */
+function teamDoc(t: Doc): Doc {
+  const name = String(t["name"]);
+  const photo = profilePhotos.get(name);
+  return photo && t["avatar"] === photo ? { ...t, avatar: ownAvatar.get(name) } : t;
+}
+
 async function syncShared(st: Store): Promise<void> {
   if (!ctx) return;
   const { admin, teamAdmin } = ctx;
@@ -800,13 +975,13 @@ async function syncShared(st: Store): Promise<void> {
       st.TEAM.map((t, i) => [
         String(t["name"]),
         {
-          json: JSON.stringify([i, t]),
+          json: JSON.stringify([i, teamDoc(t)]),
           row: {
             name: t["name"],
             active: t["active"] !== false,
             access: typeof t["access"] === "string" ? t["access"] : null,
             sort_order: i,
-            doc: t,
+            doc: teamDoc(t),
           },
         },
       ]),
@@ -893,6 +1068,65 @@ async function syncViewTime(set: DataSet): Promise<void> {
   }
 }
 
+/** A room is published again when its project's publish stamps change; older rooms stay as they are. */
+async function syncRooms(st: Store): Promise<void> {
+  for (const p of st.PROJ) {
+    const pid = String(p["id"]);
+    if (!base.projects.live.has(pid) || !editable("projects", "live", p)) continue;
+    if (blocked.has(blockKey("projects", "live", pid))) continue;
+    const stamp = roomStamp(p);
+    if (stamp === null || stamp === base.rooms.get(pid)) continue;
+    const made = bridge().roomRows(pid);
+    const slug = made[0]?.slug;
+    if (!slug) continue;
+    const sent = await check(
+      db.from("rooms").upsert(
+        made.map((r) => ({ ...r, dataset: "live", project_id: pid })),
+        { onConflict: "slug,concept" },
+      ),
+    );
+    if (!sent) continue;
+    // A renamed client or a new job number moves the room; the old address stops working.
+    await check(db.from("rooms").delete().eq("project_id", pid).neq("slug", slug));
+    base.rooms.set(pid, stamp);
+    roomRefs = roomRefs.filter((r) => r.projectId !== pid);
+    for (const r of made) {
+      const versionId = String(asDoc(r.body["pub"])["wbId"]);
+      roomRefs.push({ slug: r.slug, concept: r.concept, projectId: pid, versionId });
+      base.confirmed.set(`${r.slug}|${r.concept}`, JSON.stringify(r.confirmed));
+    }
+  }
+}
+
+/** Confirmed options live with the room; a change made here (undo, carried forward) goes there. */
+async function syncConfirmed(set: DataSet): Promise<void> {
+  for (const r of roomRefs) {
+    const key = `${r.slug}|${r.concept}`;
+    const version = set.WBK[r.versionId];
+    const project = set.PROJ.find((p) => p["id"] === r.projectId);
+    if (!version || !project || !editable("projects", "live", project)) continue;
+    const confirmed = asDoc(version["ve"])["confirmed"] ?? null;
+    const json = JSON.stringify(confirmed);
+    if (json === (base.confirmed.get(key) ?? "null")) continue;
+    const ok = await check(
+      db.from("rooms").update({ confirmed }).eq("slug", r.slug).eq("concept", r.concept),
+    );
+    if (ok) base.confirmed.set(key, json);
+  }
+}
+
+/** The public capacity page: saved again whenever what it shows has changed. */
+async function syncCapacity(): Promise<void> {
+  const snap = bridge().capSnap();
+  if (!snap) return;
+  const json = JSON.stringify(snap.doc);
+  if (json === base.capacity) return;
+  const ok = await check(
+    db.from("capacity_page").upsert({ id: true, ...snap }, { onConflict: "id" }),
+  );
+  if (ok) base.capacity = json;
+}
+
 async function sync(): Promise<void> {
   if (!ctx) return;
   syncedSeq = editSeq;
@@ -903,8 +1137,16 @@ async function sync(): Promise<void> {
     await syncRecords(dataset, set);
     await syncNotesAndMarks(dataset, set);
     if (dataset === "live") await syncViewTime(set);
+    if (dataset === "live") await syncConfirmed(set);
   }
   await syncShared(st);
+  // The two public pages are made from the live set, by the prototype's own functions.
+  if (st.DMODE === "clean" && !frozen.has("live")) {
+    await syncRooms(st);
+    await syncCapacity();
+  }
+  // Every edit made before this save started has been sent.
+  if (!editsPending()) touched.clear();
 }
 
 // One thing at a time: a save, or taking in someone else's save, never both at once. A save's
@@ -968,6 +1210,7 @@ function isDirty(table: Table, d: Dataset, id: string, local: Doc | undefined, s
   if (!local) return false;
   const before = base[table][d].get(id);
   if (before === undefined) return true;
+  if (passive(d) && !touched.has(blockKey(table, d, id))) return false;
   if (!editsPending() || !editable(table, d, local)) return false;
   if (before === JSON.stringify(local) || toSend(table, d, id, local) === null) return false;
   // An edit is waiting to be saved. It is on the version or project that is open, or on a
@@ -996,6 +1239,7 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
     known[t][d].delete(id);
     if (t === "workbooks") lockedDocs[d].delete(id);
     else owners[d].delete(id);
+    touched.delete(blockKey(t, d, id));
     changed = true;
   };
   const dropVersion = (id: string): void => {
@@ -1062,7 +1306,8 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
       .eq("dataset", d)
       .in("id", wanted)
       .order("seq");
-    for (const row of rows<{ id: string; doc: Doc; updated_at: string }>(res)) {
+    const arrived = rows<{ id: string; doc: Doc; updated_at: string }>(res);
+    for (const row of arrived.map((r) => ({ ...r, doc: outOf(d, r.doc) }))) {
       const local = find(row.id);
       const action = onRemoteSave(
         known[table][d].get(row.id),
@@ -1090,7 +1335,10 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
           .eq("dataset", d)
           .in("id", missing)
           .order("seq");
-        const found = rows<{ id: string; doc: Doc; updated_at: string }>(more);
+        const found = rows<{ id: string; doc: Doc; updated_at: string }>(more).map((r) => ({
+          ...r,
+          doc: outOf(d, r.doc),
+        }));
         found.forEach(placeVersion);
         if (found.length < missing.length) {
           const key = blockKey("projects", d, row.id);
@@ -1228,6 +1476,57 @@ function absorbForeign(): void {
   foreignRecords((table, d, id, doc) => base[table][d].set(id, JSON.stringify(doc)));
 }
 
+/** The sample records an admin has not edited, while the sample set is the one in memory. */
+function sampleRecords(
+  visit: (table: Table, id: string, doc: Doc, opening: boolean) => void,
+): void {
+  const st = bridge().get();
+  const target = setsOf(st).find((x) => x.dataset === "sample");
+  if (!target) return;
+  const onScreen = datasetOf(st.DMODE) === "sample";
+  const see = (table: Table, doc: Doc): void => {
+    const id = String(doc["id"]);
+    if (!base[table].sample.has(id) || touched.has(blockKey(table, "sample", id))) return;
+    // A version being opened is brought up to date by the prototype before it is drawn.
+    visit(table, id, doc, onScreen && st.S["wbId"] === id && drawnVersion !== id);
+  };
+  target.set.PROJ.forEach((p) => see("projects", p));
+  Object.values(target.set.WBK).forEach((v) => see("workbooks", v));
+}
+
+// For an admin in the sample set: the records that matched the saved copy before a draw.
+// Whatever differs on them after it was filled in by the draw, not by the admin.
+let cleanBeforeDraw: { table: Table; id: string; doc: Doc }[] = [];
+
+function beforeDraw(): void {
+  cleanBeforeDraw = [];
+  if (!ctx?.admin || bridge().get().DMODE !== "sample") return;
+  sampleRecords((table, id, doc) => {
+    if (base[table].sample.get(id) === JSON.stringify(doc))
+      cleanBeforeDraw.push({ table, id, doc });
+  });
+}
+
+function afterDraw(): void {
+  for (const { table, id, doc } of cleanBeforeDraw)
+    if (!touched.has(blockKey(table, "sample", id)))
+      base[table].sample.set(id, JSON.stringify(doc));
+  cleanBeforeDraw = [];
+}
+
+/** Called as the prototype asks to save: which sample records has this admin really changed? */
+function adminSampleEdits(): void {
+  sampleRecords((table, id, doc, opening) => {
+    const before = base[table].sample.get(id) ?? "";
+    const now = JSON.stringify(doc);
+    if (before === now) return;
+    const sameButTime = withoutTime(JSON.parse(before) as Doc) === withoutTime(doc);
+    if (drawnOrEdit(before, now, sameButTime, !opening) === "edit")
+      touched.add(blockKey(table, "sample", id));
+    else base[table].sample.set(id, now);
+  });
+}
+
 /** Called as the prototype asks to save: has this person just changed someone else's record? */
 function foreignEdits(): void {
   let refused = false;
@@ -1270,6 +1569,18 @@ export function installStorage(): void {
     st = b.get();
   }
 
+  // Everyone's saved photo shows wherever the prototype draws a face: it looks at the team
+  // record first, then at its own built-in photos. A person without a saved photo keeps
+  // whatever their team or contact record has.
+  for (const t of st.TEAM) {
+    const name = String(t["name"]);
+    const photo = profilePhotos.get(name);
+    if (!photo) continue;
+    ownAvatar.set(name, t["avatar"]);
+    t["avatar"] = photo;
+  }
+  for (const [name, photo] of profilePhotos) st.AVATARS[name] = photo;
+
   // Baselines are taken from memory, after load() has normalised each record, so that only
   // real edits are sent later (a normalised copy of an issued version must not be re-sent).
   for (const { dataset, set } of setsOf(st)) {
@@ -1289,7 +1600,8 @@ export function installStorage(): void {
     }
   }
   st.TEAM.forEach((t, i) => {
-    if (base.team.has(String(t["name"]))) base.team.set(String(t["name"]), JSON.stringify([i, t]));
+    if (base.team.has(String(t["name"])))
+      base.team.set(String(t["name"]), JSON.stringify([i, teamDoc(t)]));
   });
   if (ctx.mode === "clean") liveDir = st.DIR;
   else b.setDir(null, liveDir?.feedback ?? null);
@@ -1300,32 +1612,45 @@ export function installStorage(): void {
     base.tcfg = JSON.stringify(tcfg);
   }
   base.draft = JSON.stringify({ draft: st.RCS.draft, log: st.RCS.log });
+  // The capacity link needs a token that everyone shares; the prototype makes one the first
+  // time it is asked. Made after the copy above was taken, so the first save sends it.
+  if (ctx.teamAdmin) b.capToken();
 
   const scheduleSave = w.scheduleSave;
   // Someone else's records, for an estimator. What the screens fill in while drawing one is
   // not an edit, so after every draw it becomes the copy to compare against. An edit is a
   // change that is there when the prototype asks to save; the person is told it will not be.
-  if (!ctx.admin) {
-    const render = w.render;
-    w.render = () => {
-      drawing++;
-      try {
-        render();
-      } finally {
-        drawing--;
-      }
-      absorbForeign();
-      const now = b.get().S;
-      drawnVersion = now["layer"] === "wb" && typeof now["wbId"] === "string" ? now["wbId"] : null;
-    };
-  }
+  // For an admin the same holds in the sample set, for every record in it: opening or
+  // looking at a sample version saves nothing; only a change the admin made does.
+  const admin = ctx.admin;
+  const render = w.render;
+  w.render = () => {
+    const outer = drawing === 0;
+    if (outer) marksBefore();
+    if (outer && admin) beforeDraw();
+    drawing++;
+    try {
+      render();
+    } finally {
+      drawing--;
+    }
+    if (!outer) return;
+    marksAfter();
+    if (admin) afterDraw();
+    else absorbForeign();
+    const now = b.get().S;
+    drawnVersion = now["layer"] === "wb" && typeof now["wbId"] === "string" ? now["wbId"] : null;
+  };
   w.scheduleSave = () => {
     localPending = true;
     editSeq++;
     // While the prototype is drawing, a request to save is its own doing (it brings a deal
     // record up to date, or logs time), never the person's; what it filled in is taken as the
     // copy to compare against once the draw is done.
-    if (ctx && !ctx.admin && drawing === 0) foreignEdits();
+    if (ctx && drawing === 0) {
+      if (ctx.admin) adminSampleEdits();
+      else foreignEdits();
+    }
     scheduleSave();
   };
 

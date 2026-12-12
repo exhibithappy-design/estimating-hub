@@ -22,6 +22,20 @@
       "when": 1797031019728,
       "tag": "0002_sample_for_all_clients_photos_view_time",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797033152942,
+      "tag": "0003_public_capacity_and_proposal_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797033967790,
+      "tag": "0004_restore_sample_w2_p101",
+      "breakpoints": true
     }
   ]
 }

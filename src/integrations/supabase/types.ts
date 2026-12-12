@@ -51,6 +51,31 @@ export type Database = {
         }
         Relationships: []
       }
+      capacity_page: {
+        Row: {
+          doc: NonNullable<Json>
+          id: boolean
+          photos: Json | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          id?: boolean
+          photos?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          id?: boolean
+          photos?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           created_at: string
@@ -308,6 +333,54 @@ export type Database = {
           version?: string
         }
         Relationships: []
+      }
+      rooms: {
+        Row: {
+          body: NonNullable<Json>
+          concept: string
+          confirmed: Json | null
+          dataset: string
+          head: NonNullable<Json>
+          project_id: string
+          slug: string
+          updated_at: string
+          updated_by: string | null
+          valid_until: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: NonNullable<Json>
+          concept?: string
+          confirmed?: Json | null
+          dataset?: string
+          head: NonNullable<Json>
+          project_id: string
+          slug: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_until: string
+        }
+        Update: {
+          body?: NonNullable<Json>
+          concept?: string
+          confirmed?: Json | null
+          dataset?: string
+          head?: NonNullable<Json>
+          project_id?: string
+          slug?: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rooms_dataset_project_id_fkey"
+            columns: ["dataset", "project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["dataset", "id"]
+          },
+        ]
       }
       settings: {
         Row: {
@@ -582,6 +655,14 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_team_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      may_publish_room: { Args: { _project_id: string }; Returns: boolean }
+      public_capacity: { Args: { _token: string }; Returns: Json }
+      public_room: { Args: { _slug: string }; Returns: Json }
+      room_confirm: {
+        Args: { _concept: string; _confirmed: Json; _slug: string }
+        Returns: boolean
+      }
+      room_deck_visible: { Args: { _name: string }; Returns: boolean }
       set_my_avatar_path: { Args: { _path: string }; Returns: undefined }
       upsert_hub_client: {
         Args: { _doc?: Json; _hub_client_id: string; _name: string }

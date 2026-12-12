@@ -266,3 +266,157 @@ export function withViewTime(doc: Doc, extras: readonly Doc[]): Doc {
 export function ownViewTime(local: Doc, server: ReadonlySet<string>, name: string): Doc[] {
   return timeList(local).filter((t) => t["u"] === name && !server.has(timeKey(t)));
 }
+
+// ---------- keeping the sample set current ----------
+
+/** The day the sample set was built around: every date in it is stored as of this day. */
+export const SAMPLE_DAY = "2026-11-06";
+
+const DAY_MS = 86_400_000;
+const DATED = /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}.*)?$/;
+
+function dayNumber(iso: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const at = new Date(Date.UTC(y, mo - 1, d));
+  // 2026-02-30 is not a date; it must not come back as March 2.
+  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== mo - 1 || at.getUTCDate() !== d)
+    return null;
+  return at.getTime() / DAY_MS;
+}
+
+/** Whole days from one calendar day to another; 0 when either is not a date. */
+export function daysBetween(from: string, to: string): number {
+  const a = dayNumber(from);
+  const b = dayNumber(to);
+  return a === null || b === null ? 0 : b - a;
+}
+
+/**
+ * A date (2026-11-06) or a date with a time (2026-11-06T09:00…) moved by whole days; the time
+ * of day stays. Anything else comes back untouched. Moving back by the same days undoes it.
+ */
+export function shiftDate(value: string, days: number): string {
+  if (days === 0 || value.length > 40) return value;
+  const m = DATED.exec(value);
+  if (!m) return value;
+  const day = dayNumber(value.slice(0, 10));
+  if (day === null) return value;
+  const moved = new Date((day + days) * DAY_MS);
+  const year = moved.getUTCFullYear();
+  if (year < 1000 || year > 9999) return value;
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${year}-${pad(moved.getUTCMonth() + 1)}-${pad(moved.getUTCDate())}${m[4] ?? ""}`;
+}
+
+/**
+ * A copy of a record with every date in it moved by whole days: keys, their order and every
+ * other value stay exactly as they were. The sample set is stored as of SAMPLE_DAY and shown
+ * as of today, so it is moved forward when read and back by the same days when an admin saves.
+ */
+export function shiftDates<T>(value: T, days: number): T {
+  if (days === 0) return value;
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return shiftDate(v, days);
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") {
+      const out: Doc = {};
+      for (const [key, inner] of Object.entries(v)) out[key] = walk(inner);
+      return out;
+    }
+    return v;
+  };
+  return walk(value) as T;
+}
+
+/** How far the stored sample set is moved for a person whose today is `today`. */
+export const sampleShift = (dataset: Dataset, today: string): number =>
+  dataset === "sample" ? daysBetween(SAMPLE_DAY, today) : 0;
+
+// ---------- what an admin's own edit is ----------
+
+export type DrawnChange = "none" | "drawn" | "edit";
+
+/**
+ * The prototype fills in fields and logs viewing time on whatever it shows. In the sample set
+ * that must never be saved on its own: only a change a person made is. A version can only have
+ * been edited by a person once it has been drawn on screen.
+ */
+export function drawnOrEdit(
+  before: string,
+  now: string,
+  sameButTime: boolean,
+  couldBeEdited: boolean,
+): DrawnChange {
+  if (before === now) return "none";
+  return sameButTime || !couldBeEdited ? "drawn" : "edit";
+}
+
+// ---------- public pages ----------
+
+/** The address a proposal room is published at, as the prototype's cpLink() builds it. */
+export function roomSlug(client: string, jobNo: string): string {
+  const name = client
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${name}-${jobNo.replace(/\D/g, "")}`;
+}
+
+/** Only letters, digits and dashes reach the database as a room address. */
+export const isRoomSlug = (value: string): boolean => /^[a-z0-9][a-z0-9-]{0,120}$/.test(value);
+
+/** A room is open through its valid-until day, and closed from the day after. */
+export const roomOpen = (validUntil: string, today: string): boolean =>
+  daysBetween(today, validUntil) >= 0 &&
+  dayNumber(validUntil) !== null &&
+  dayNumber(today) !== null;
+
+export const ESTIMATING_HOST = "estimating.exhibithappy.com";
+export const PROPOSAL_HOST = "proposal.exhibithappy.com";
+
+// The app's own one-segment pages; never a room address.
+const APP_PAGES = ["reset-password", "capacity", "room"];
+const SERVED_ON_PROPOSAL =
+  /^\/(legacy|assets|_serverFn|_build|api|@|src|node_modules)(\/|$)|^\/[^/]+\.[a-z0-9]+$/i;
+
+/**
+ * The proposal domain serves proposal rooms only: one path segment is a room, the files a page
+ * needs are served, and everything else goes to the same path on the estimating domain.
+ * Returns the address to send the visitor to, or null to serve the request.
+ */
+export function proposalHostRedirect(host: string, path: string, search = ""): string | null {
+  if (host.toLowerCase().split(":")[0] !== PROPOSAL_HOST) return null;
+  if (SERVED_ON_PROPOSAL.test(path)) return null;
+  const segment = path.replace(/\//g, "");
+  if (/^\/[^/]+\/?$/.test(path) && isRoomSlug(segment) && !APP_PAGES.includes(segment)) return null;
+  if (/^\/room\/[^/]+\/?$/.test(path)) return null;
+  return `https://${ESTIMATING_HOST}${path}${search}`;
+}
+
+/**
+ * What a project has published, as one comparable value: its room address and when each
+ * concept was last published. Null when nothing is published.
+ */
+export function roomStamp(project: Doc): string | null {
+  const concepts =
+    Array.isArray(project["concepts"]) && project["concepts"].length > 1
+      ? (project["concepts"] as string[])
+      : null;
+  const single = obj(project["pub"]);
+  const perConcept = project["pubc"] ? obj(project["pubc"]) : null;
+  const at = (v: unknown): string => String(obj(v)["at"] ?? "");
+  const pubs: [string, string][] = [];
+  if (!concepts) {
+    if (project["pub"]) pubs.push(["", at(single)]);
+  } else {
+    for (const c of concepts) {
+      const pub = perConcept?.[c] ?? (c === "A" && project["pub"] && !perConcept ? single : null);
+      if (pub) pubs.push([c, at(pub)]);
+    }
+  }
+  if (pubs.length === 0) return null;
+  const slug = roomSlug(String(project["client"] ?? ""), String(project["jobno"] ?? ""));
+  return JSON.stringify([slug, pubs.sort((a, b) => a[0].localeCompare(b[0]))]);
+}
