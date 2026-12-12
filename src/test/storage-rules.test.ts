@@ -4,14 +4,19 @@ import * as rules from "@/legacy/storage-rules";
 
 import {
   buildBlob,
+  adminOnlyNote,
   buildNotes,
   buildRCS,
   buildTimeOff,
   diff,
+  listSaves,
+  liveTeamPhotos,
   maySave,
+  oneList,
   onRemoteSave,
   ownViewTime,
   projectRow,
+  readList,
   saveOutcome,
   startMode,
   timeKeys,
@@ -436,5 +441,63 @@ describe("lists a person edits in place", () => {
       ["b", 0],
       ["a", 1],
     ]);
+  });
+});
+
+describe("cross-department people", () => {
+  it("are one list whatever the data setting, like feedback and time off", () => {
+    expect(oneList("contacts")).toBe(true);
+    expect(oneList("feedback")).toBe(true);
+    expect(oneList("timeOff")).toBe(true);
+    expect(oneList("team")).toBe(false);
+    expect(oneList("settings")).toBe(false);
+  });
+
+  it("are saved from Sample data only when an admin edits them", () => {
+    expect(listSaves("contacts", "sample", true)).toBe(true);
+    expect(listSaves("contacts", "sample", false)).toBe(false);
+    expect(listSaves("contacts", "live", true)).toBe(true);
+    expect(listSaves("feedback", "sample", false)).toBe(true);
+  });
+});
+
+describe("team photos", () => {
+  it("are one live set: a name on the live team shows the live record's photo", () => {
+    const photos = liveTeamPhotos([
+      { name: "Liz Tran", avatar: "data:liz" },
+      { name: "Naomi Maggio" },
+    ]);
+    expect(photos.get("Liz Tran")).toBe("data:liz");
+    expect(photos.get("Naomi Maggio")).toBe("");
+    expect(photos.has("Sample Person")).toBe(false);
+  });
+});
+
+describe("notification center", () => {
+  const rows = [
+    { id: "n2", doc: { id: "n2", kind: "issued", at: "2026-12-12T10:00:00.000Z", read: false } },
+    { id: "n1", doc: { id: "n1", kind: "signed", at: "2026-12-10T10:00:00.000Z", read: false } },
+  ];
+
+  it("sends feedback and rate card notifications to admins only", () => {
+    expect(adminOnlyNote("assistant")).toBe(true);
+    expect(adminOnlyNote("rates")).toBe(true);
+    expect(adminOnlyNote("issued")).toBe(false);
+    expect(adminOnlyNote("signed")).toBe(false);
+    expect(adminOnlyNote("team")).toBe(false);
+  });
+
+  it("keeps mark all read for the person who pressed it", () => {
+    const saved = readList(
+      rows.map((r) => ({ ...r.doc, read: true })),
+      null,
+    );
+    expect(buildNotes(rows, new Set(saved)).every((n) => n["read"] === true)).toBe(true);
+    expect(buildNotes(rows, new Set()).every((n) => n["read"] === false)).toBe(true);
+  });
+
+  it("keeps cleared notifications cleared after a reload, and shows newer ones", () => {
+    const saved = new Set(readList([], "2026-12-11T00:00:00.000Z"));
+    expect(buildNotes(rows, saved).map((n) => n["id"])).toEqual(["n2"]);
   });
 });

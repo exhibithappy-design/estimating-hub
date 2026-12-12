@@ -50,6 +50,20 @@
       "when": 1797040545491,
       "tag": "0006_data_safety_datasets_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797063561631,
+      "tag": "0007_chip_usage_and_private_feedback_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797063839090,
+      "tag": "0008_live_doorbells_for_notifications_and_feedback",
+      "breakpoints": true
     }
   ]
 }

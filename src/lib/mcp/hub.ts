@@ -56,7 +56,8 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
       .select("version,status,published_at,published_by,note,doc,meta")
       .order("updated_at"),
     db.from("team").select("name,doc").eq("dataset", dataset).order("sort_order"),
-    db.from("contacts").select("id,doc").eq("dataset", dataset).order("seq"),
+    // The cross-department people are one live list, shown with both data sets.
+    db.from("contacts").select("id,doc").eq("dataset", "live").order("seq"),
     db.from("settings").select("key,doc").eq("dataset", dataset).eq("key", "TCFG"),
     db.from("time_off").select("id,doc").order("created_at").order("id"),
     db.from("time_off_reasons").select("time_off_id,reason"),
@@ -144,8 +145,12 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     current: { PROJ, WBK, NOTES: [], MARKS: null },
     alt: null,
     TEAM: teamRows.length ? teamRows.map((r) => r.doc) : null,
-    // As in the app: each set has its own team, directory and settings; time off is live data.
-    DIR: contactRows.length ? { contacts: contactRows.map((r) => r.doc), feedback: [] } : null,
+    // As in the app: each set has its own team and settings; time off and the people are live
+    // data, and the sample set never builds a directory of its own from its shows.
+    DIR:
+      !live || contactRows.length
+        ? { contacts: contactRows.map((r) => r.doc), feedback: [] }
+        : null,
     TCFG: live ? { ...(tcfg ?? { weekHrs: 30 }), ooo } : tcfg,
   });
 

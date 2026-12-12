@@ -62,3 +62,12 @@
 - [x] Starting password set on Melissa, Naomi, Liz, Sofia, Julieanne; no email sent (delivery log empty).
 - [x] "Set your own password" on first sign-in; checked as Liz: shown, skipped, not shown at the second sign-in. Then put back for Liz and Melissa so they see it themselves; test sessions ended.
 - [ ] Not checked: pressing Save on that screen with a real account (it would have changed Liz's password); the rule and the refusal of a short password are checked.
+
+# Dec 13: legacy update, one people list, Chip, notifications, feedback
+
+- [x] Legacy files match `checksums.json`; duplicate look rules removed from the override stylesheet.
+- [ ] Cross-department people are one live list in both data settings (built; browser check to do).
+- [ ] Team (estimator) photos are one live set in both data settings; edits save to live, admins only (Alex's answer, Dec 13).
+- [ ] Chip AI on Lovable AI: tool loop in the browser, signed-in only, 60 requests an hour, `chip_usage` log; "Claude" wording changed to Chip.
+- [ ] Notification center end to end; feedback and rate card notifications to admins only.
+- [ ] Feedback center end to end; Liz sees only her own notes.

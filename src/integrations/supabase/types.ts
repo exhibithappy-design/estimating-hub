@@ -82,6 +82,43 @@ export type Database = {
         }
         Relationships: []
       }
+      chip_usage: {
+        Row: {
+          created_at: string
+          id: number
+          input_tokens: number | null
+          kind: string
+          model: string
+          output_tokens: number | null
+          turn_id: string
+          user_id: string
+          user_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          input_tokens?: number | null
+          kind: string
+          model: string
+          output_tokens?: number | null
+          turn_id: string
+          user_id: string
+          user_name?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          input_tokens?: number | null
+          kind?: string
+          model?: string
+          output_tokens?: number | null
+          turn_id?: string
+          user_id?: string
+          user_name?: string | null
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           created_at: string

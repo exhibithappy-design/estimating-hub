@@ -2179,11 +2179,11 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
     <span class="k lbl">Prepared for</span><span class="v pfv">${wT('job.pf.name', (W.job.pf||{}).name||'', PJ.contact.name.startsWith('[')?'Contact name':PJ.contact.name)}${wT('job.pf.title', (W.job.pf||{}).title||'', PJ.contact.title||'Title')}${wT('job.pf.email', (W.job.pf||{}).email||'', PJ.contact.email||'Email')}</span><span></span>
     <span class="k lbl">Pricing</span><span class="v">${PJ.estimated?'Estimated, including sales tax':'Guaranteed'}</span><span></span></div></fieldset>
     <p class="mut sm" style="margin:10px 0 0">Changes here carry to the signable proposal and the proposal room.</p></div>`)}
-      ${sub('ps-scope', 'Scope by section', `${W.scope?(W.scopeBy==='hand'?'Edited by hand':'Written by Claude'):'Drafted from the lines'} &#183; ${PJ.sections.length} sections${nd.length?` &#183; <span class="ppwarn">${nd.length} without a description</span>`:''}`, `<div class="card" style="margin-top:16px"><div class="rc-head"><h3>Scope by section</h3><span class="tag">${W.scope?(W.scopeBy==='hand'?'Edited by hand':'Written by Claude'):'Drafted from this version\'s lines'}</span><button class="btn" ${S.busy==='scope'||lock()?'disabled':''} onclick="scopeWithClaude()">${ico('spark')} ${S.busy==='scope'?'Claude is writing...':W.scope?'Rewrite with Claude':'Write with Claude'}</button>${W.scope&&!lock()?`<button class="btn" onclick="W.scope=null;W.scopeBy=null;commit()">Back to the draft</button>`:''}</div>
-    <p class="mut sm" style="margin:0 0 10px">Client language for every section, under the skill's scope rules. Cost, markup, margin, vendor names, and estimator names never reach the proposal. Claude works only from the lines on this version and shows its change before anything is applied.</p>
-    ${(()=>{ const nd = noDescLines(W); return nd.length ? `<div class="notice">${ico('alert')}<span><b>${nd.length} line${nd.length===1?' has':'s have'} no description.</b> Claude will not write one for ${nd.length===1?'it':'them'}. Add it on the step: ${nd.slice(0,4).map(d=>`<button class="linkbtn sm" onclick="go('${d.tab}')">${esc(d.label)}</button>`).join(', ')}${nd.length>4?`, and ${nd.length-4} more`:''}.</span></div>` : ''; })()}
+      ${sub('ps-scope', 'Scope by section', `${W.scope?(W.scopeBy==='hand'?'Edited by hand':'Written by Chip'):'Drafted from the lines'} &#183; ${PJ.sections.length} sections${nd.length?` &#183; <span class="ppwarn">${nd.length} without a description</span>`:''}`, `<div class="card" style="margin-top:16px"><div class="rc-head"><h3>Scope by section</h3><span class="tag">${W.scope?(W.scopeBy==='hand'?'Edited by hand':'Written by Chip'):'Drafted from this version\'s lines'}</span><button class="btn" ${S.busy==='scope'||lock()?'disabled':''} onclick="scopeWithClaude()">${ico('spark')} ${S.busy==='scope'?'Chip is writing...':W.scope?'Rewrite with Chip':'Write with Chip'}</button>${W.scope&&!lock()?`<button class="btn" onclick="W.scope=null;W.scopeBy=null;commit()">Back to the draft</button>`:''}</div>
+    <p class="mut sm" style="margin:0 0 10px">Client language for every section, under the skill's scope rules. Cost, markup, margin, vendor names, and estimator names never reach the proposal. Chip works only from the lines on this version and shows its change before anything is applied.</p>
+    ${(()=>{ const nd = noDescLines(W); return nd.length ? `<div class="notice">${ico('alert')}<span><b>${nd.length} line${nd.length===1?' has':'s have'} no description.</b> Chip will not write one for ${nd.length===1?'it':'them'}. Add it on the step: ${nd.slice(0,4).map(d=>`<button class="linkbtn sm" onclick="go('${d.tab}')">${esc(d.label)}</button>`).join(', ')}${nd.length>4?`, and ${nd.length-4} more`:''}.</span></div>` : ''; })()}
     ${S.scopeDraft ? (()=>{ const sv = W.scope, keys = Object.keys(S.scopeDraft); W.scope = {...(W.scope||{}), ...S.scopeDraft}; const PD = buildProposal(R); W.scope = sv;
-      return `<div class="scprev"><div class="scprevh"><b>${ico('spark')} Claude's rewrite. Nothing changes until you apply it.</b><span class="row-a" style="gap:8px;margin:0"><button class="btn sm" onclick="S.scopeDraft=null;render()">Discard</button><button class="btn sm dk" onclick="scopeApply()">Apply</button></span></div>
+      return `<div class="scprev"><div class="scprevh"><b>${ico('spark')} Chip's rewrite. Nothing changes until you apply it.</b><span class="row-a" style="gap:8px;margin:0"><button class="btn sm" onclick="S.scopeDraft=null;render()">Discard</button><button class="btn sm dk" onclick="scopeApply()">Apply</button></span></div>
         <div class="scopegrid">${PD.sections.filter(x=>keys.includes(x.key)).map(x=>`<div><b>${esc(x.title)}</b>${scopeRows(x)}</div>`).join('') || '<p class="mut sm">No sections changed.</p>'}</div></div>`; })() : ''}
     <div class="scopegrid">${PJ.sections.map(x=>`<div><b>${esc(x.title)}</b>${S.scEd===x.key ? scopeEditor(x) : scopeRows(x)}${!lock() && S.scEd!==x.key ? `<span class="scacts"><button class="linkbtn sm" onclick="S.scEd='${x.key}';render()">${ico('pencil')} Edit</button><button class="linkbtn sm" ${S.busy==='scope'?'disabled':''} onclick="scopeWithClaude('${x.key}')">${ico('spark')} Rewrite this section</button></span>` : ''}</div>`).join('')}</div></div>`)}
       ${sub('ps-notes', 'Notes and exclusions', pn.note || pn.excl ? `${pn.note?'Note':''}${pn.note&&pn.excl?' and ':''}${pn.excl?`${String(pn.excl).split('\n').filter(x=>x.trim()).length} exclusion${String(pn.excl).split('\n').filter(x=>x.trim()).length===1?'':'s'}`:''}` : 'None yet', `${(()=>{ const pn = W.pnote || {}, ro = lock() ? 'disabled' : '';
@@ -2245,7 +2245,7 @@ function buildProposal(R){
   const sections = [sec('rental','Exhibit Rental Package, All-Inclusive', rl, rp, false), sec('client_purchase','Custom Client Purchase', cpr.adj, cpr.disc, !!cpr.tax), sec('graphics','Graphics Production', g.adj, g.disc, gr.some(x=>x.tax)),
     sec('av','Audio / Visual', by('AV').adj, by('AV').disc, !!by('AV').tax), sec('flooring','Flooring', by('Flooring').adj, by('Flooring').disc, !!by('Flooring').tax), sec('furniture','Furniture', by('Furniture').adj, by('Furniture').disc, !!by('Furniture').tax),
     sec('transportation','Transportation', by('Transportation').adj, by('Transportation').disc, false), sec('ind','Installation & Dismantle', by('I&D').adj, by('I&D').disc, false), sec('additional','Additional Items', rnd.adj, rnd.disc, !!rnd.tax)].filter(x=>x.price>0);
-  // Scope rows: drafted from this version's lines, or Claude's rewrite when there is one.
+  // Scope rows: drafted from this version's lines, or Chip's rewrite when there is one.
   const sc = draftScope(R), cl = W.scope || {};
   sections.forEach(x=>{ const d = sc[x.key] || {}, c = cl[x.key] || {};
     if (d.row_style) x.row_style = d.row_style; x.rows = c.rows || d.rows || []; x.features = c.features || d.features || []; if (d.note) x.note = d.note; if (d.short) x.short = d.short; if (d.discount_label && x.discount) x.discount_label = d.discount_label; });
@@ -3504,7 +3504,7 @@ async function veChip(){ if (lock()) return; if (typeof sample!=='function') { S
       const s = veNewSet(scope, clean(s0.name).slice(0,40) || 'Option set'); s.chip = true; s.intro = clean(s0.intro).slice(0,240); s.cur.name = clean(s0.cur).slice(0,60) || s.name;
       s.opts = (Array.isArray(s0.opts)?s0.opts:[]).slice(0,3).map(o=>({id:veNew(), name:clean(o.name).slice(0,60)||'Alternative', short:clean(o.short).slice(0,24)||'Alternative', desc:clean(o.desc).slice(0,400), labels:[], rec:!!o.rec, q:Object.fromEntries(scope.map(k=>[k, qGet(W,k)])), add:[]})); n++; });
     if (!n) S.veErr = 'Chip did not find a choice to draft in the notes.'; else toast(`Chip drafted ${n} option set${n===1?'':'s'}. Set the quantities for each alternative, then approve.`);
-  } catch(e){ S.veErr = e && e.code==='not_granted' ? 'Claude access was not allowed for this page.' : 'Chip could not draft the options just now.'; }
+  } catch(e){ S.veErr = e && e.code==='not_granted' ? 'Chip access was not allowed for this page.' : 'Chip could not draft the options just now.'; }
   S.veBusy = false; commit(); }
 
 // ---- Next version: the client's picks come across as a task ----
@@ -3810,7 +3810,7 @@ function tlPage(R, head){ const pj = projOf(W), T = tlPj(pj), rows = tlRows(), r
   const chip = C.busy ? `<div class="tlchip"><span class="spin"></span> Chip is checking the show dates.</div>`
     : C.err ? `<div class="tlchip err">${esc(C.err)}</div>`
     : C.res ? (()=>{ const x = C.res; const line = (l, v) => v ? `<div><small>${l}</small><b>${dfmt(v)}</b></div>` : `<div><small>${l}</small><b class="mut">Not sure</b></div>`;
-      return `<div class="tlchip"><div class="tlch">${ico('spark')} <b>Chip's read on ${esc(W.job.show)}</b><span class="tag check">Unverified</span></div><div class="tlcg">${line('Show open', x.show_open)}${line('Show close', x.show_close)}${line('Move-in starts', x.move_in)}</div>
+      return `<div class="tlchip"><div class="tlch">${ico('spark')} <b>Claude's read on ${esc(W.job.show)}</b><span class="tag check">Unverified</span></div><div class="tlcg">${line('Show open', x.show_open)}${line('Show close', x.show_close)}${line('Move-in starts', x.move_in)}</div>
         <p class="mut sm">${esc(x.note||'')} Check against the exhibitor kit before you use these.</p>${(x.sources||[]).length?`<p class="sm">Sources: ${x.sources.map(s=>s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`:esc(s.title)).join(', ')}</p>`:'<p class="mut sm">No sources given. Treat these as a lead, not a fact.</p>'}
         <div class="row-a" style="gap:8px;margin:8px 0 0">${lock()?'':`<button class="btn sm" onclick="tlChipUse()" ${x.show_open||x.move_in?'':'disabled'}>Use these dates</button>`}<button class="linkbtn sm" onclick="S.tlChip=null;render()">Dismiss</button></div></div>`; })() : '';
   return head('Timeline', 'Milestones & Client Info', 'One timeline for the whole show. Every version reads it, and the client sees it live in the proposal room\'s Timeline tab.',
@@ -3850,7 +3850,7 @@ async function tlAsk(){ if (typeof sample!=='function') { S.tlChip = {err:'Chip 
   try { const res = await sample([{role:'user', content:q}], {modelTier:'default'}); const m = String(res.text||'').match(/\{[\s\S]*\}/); const x = m ? JSON.parse(m[0]) : null;
     const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v||'')) ? v : null;
     S.tlChip = x ? {res:{show_open:ok(x.show_open), show_close:ok(x.show_close), move_in:ok(x.move_in), note:String(x.note||'').slice(0,240), sources:(Array.isArray(x.sources)?x.sources:[]).slice(0,4)}} : {err:'Chip did not return dates. Check the exhibitor kit.'}; }
-  catch(e){ S.tlChip = {err: e && e.code==='not_granted' ? 'Claude access was not allowed for this page.' : 'Chip could not check the dates just now.'}; }
+  catch(e){ S.tlChip = {err: e && e.code==='not_granted' ? 'Chip access was not allowed for this page.' : 'Chip could not check the dates just now.'}; }
   render(); }
 function tlChipUse(){ const x = (S.tlChip||{}).res; if (!x || lock()) return; const J = W.job, was = {o:J.showOpen, c:J.showClose, i:J.installStart};
   if (x.show_open) J.showOpen = x.show_open; if (x.show_close) J.showClose = x.show_close; if (x.move_in) J.installStart = x.move_in; S.tlChip = null; commit();
@@ -4033,11 +4033,11 @@ function readTranscriptFile(f){ if (!f) return; if (!/\.(vtt|srt|txt|md)$/i.test
 function dropTranscript(ev){ ev.preventDefault(); ev.currentTarget.classList.remove('over'); readTranscriptFile(ev.dataTransfer.files[0]); }
 function removeMeeting(id){ if (!arm('rmArm', id)) return; S.rmArm = null; W.meetings = W.meetings.filter(m=>m.id!==id); S.mtg = null; commit(); toast('Meeting removed from this version.'); }
 
-// Claude writes the summary when the page can reach it. Otherwise the button says so.
+// Chip writes the summary when the page can reach it. Otherwise the button says so.
 async function getSample(){ try { if (window.claude && claude.use) return await claude.use('sample'); } catch(e){} return null; }
 async function summarize(id){
   const m = (W.meetings||[]).find(x=>x.id===id); if (!m) return; const sample = await getSample();
-  if (!sample) { toast('Claude writes this summary in the published app. It is not reachable in this preview.'); return; }
+  if (!sample) { toast('Chip writes this summary in the published app. It is not reachable in this preview.'); return; }
   S.busy = id; render(); const p = projOf(W);
   const text = m.lines.map(l=>`[${fmtT(l.t)}] ${l.who}: ${l.text}`).join('\n').slice(0, 60000);
   try {
@@ -4047,8 +4047,8 @@ Plain words, short sentences, no em dashes. Only use what the transcript says. D
 
 Transcript:
 ${text}`, {modelTier:'default'});
-    m.summary = (out.summary||[]).slice(0,8); m.decisions = (out.decisions||[]).slice(0,10); m.actions = (out.actions||[]).slice(0,10); m.by = 'Claude'; commit(); toast('Summary written by Claude. Check it against the transcript.');
-  } catch(e){ toast(e && e.code==='not_granted' ? 'Claude access was not allowed for this page.' : 'Claude could not write the summary. Try again in a minute.'); }
+    m.summary = (out.summary||[]).slice(0,8); m.decisions = (out.decisions||[]).slice(0,10); m.actions = (out.actions||[]).slice(0,10); m.by = 'Chip'; commit(); toast('Summary written by Chip. Check it against the transcript.');
+  } catch(e){ toast(e && e.code==='not_granted' ? 'Chip access was not allowed for this page.' : 'Chip could not write the summary. Try again in a minute.'); }
   S.busy = null; render();
 }
 
@@ -4078,8 +4078,8 @@ function notesView(R, head){
         <p class="mut sm" style="margin:0">${dfmt(m.date)} &#183; ${m.mins} min &#183; ${m.lines.length} lines${m.file?' &#183; '+esc(m.file):''}</p>
         <div class="chips">${m.attendees.map(a=>`<span class="chip"><i style="background:${spkColor(a)}"></i>${esc(a)}</span>`).join('')}</div>
         ${m.summary.length ? `${list('Summary', m.summary, '')}${list('Decisions and must-haves', m.decisions, 'None recorded.')}${list('Open items and actions', m.actions, 'None recorded.')}
-          <p class="mut sm" style="margin:12px 0 0">${m.by==='Claude'?'Written by Claude from the transcript. Check it before you price from it.':m.by==='sample'?'Sample summary for the prototype. In V3 Claude writes this from the transcript.':''}</p>`
-          : `<div class="empty" style="margin-top:14px">No summary yet.<br><button class="btn primary" style="margin-top:10px" ${S.busy===m.id?'disabled':''} onclick="summarize('${m.id}')">${ico('spark')} ${S.busy===m.id?'Claude is reading...':'Summarize with Claude'}</button></div>`}
+          <p class="mut sm" style="margin:12px 0 0">${m.by==='Chip'||m.by==='Claude'?'Written by Chip from the transcript. Check it before you price from it.':m.by==='sample'?'Sample summary for the prototype. In V3 Chip writes this from the transcript.':''}</p>`
+          : `<div class="empty" style="margin-top:14px">No summary yet.<br><button class="btn primary" style="margin-top:10px" ${S.busy===m.id?'disabled':''} onclick="summarize('${m.id}')">${ico('spark')} ${S.busy===m.id?'Chip is reading...':'Summarize with Chip'}</button></div>`}
         <div class="row-a" style="margin-top:14px;justify-content:flex-start;gap:8px;flex-wrap:wrap">${m.summary.length?`<button class="btn" ${S.busy===m.id?'disabled':''} onclick="summarize('${m.id}')">${ico('spark')} ${S.busy===m.id?'Reading...':'Rewrite summary'}</button>`:''}<button class="btn ${S.rmArm===m.id?'warnbtn':''}" onclick="removeMeeting('${m.id}')">${S.rmArm===m.id?'Confirm remove':'Remove'}</button></div>
       </aside>
       <section class="card ntrans"><div class="rc-head"><h3>Transcript</h3><input class="in nsearch" data-k="nq" value="${esc(q)}" placeholder="Search the transcript" oninput="S.nq=this.value;render()">${q?`<span class="mut sm">${hits} match${hits===1?'':'es'}</span>`:''}</div>
@@ -4339,7 +4339,7 @@ function proposalModal(){ if (S.modal!=='proposal' || !PREV) return ''; const P 
     ${errs.length?`<div class="notice warnn pdfwarn">${ico('ex')}<span><b>${errs.length===1?'One check is still open':`${errs.length} checks are still open`}.</b> ${errs.slice(0,2).map(esc).join(' ')}</span></div>`:''}
     <iframe id="pframe" class="pframe" title="PDF preview" srcdoc="${PREV.html.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></iframe></div></div>`; }
 
-// Lines on the job with nothing for the proposal to say. Claude never fills these in.
+// Lines on the job with nothing for the proposal to say. Chip never fills these in.
 function noDescLines(Wb){ const out = [], t = s => !String(s||'').trim();
   (Wb.gfx||[]).forEach((x,i)=>{ if (n0(x.qty)>0 && t(x.desc)) out.push({tab:'graphics', label:`Graphics line ${i+1}`}); });
   (Wb.furn||[]).forEach((x,i)=>{ if (n0(x.qty)>0 && t(x.desc)) out.push({tab:'furniture', label:`Furniture line ${i+1}`}); });
@@ -4360,8 +4360,8 @@ function scopeSave(key){ if (lock()) return; const ta = document.querySelector(`
   const rows = plain ? L : L.map(t=>{ const p = t.split('|').map(z=>z.trim()); return p.length>1 ? [p[0], p.slice(1).join(' ')] : ['', p[0]]; });
   W.scope = {...(W.scope||{})}; W.scope[key] = {...(W.scope[key]||{}), [key==='rental'?'features':'rows']: rows}; W.scopeBy = 'hand'; S.scEd = null; commit(); toast('Scope saved. Pricing did not change.'); }
 function scopeApply(){ if (!S.scopeDraft || lock()) return; W.scope = {...(W.scope||{}), ...S.scopeDraft}; W.scopeBy = 'claude'; S.scopeDraft = null; commit(); toast('Applied. Read it once more before you send.'); }
-// Claude rewrites the scope in client language when the page can reach it. Pass a key to rewrite one section only.
-async function scopeWithClaude(only){ const sample = await getSample(); if (!sample) { toast('Claude writes the scope in the published app. It is not reachable in this preview.'); return; }
+// Chip rewrites the scope in client language when the page can reach it. Pass a key to rewrite one section only.
+async function scopeWithClaude(only){ const sample = await getSample(); if (!sample) { toast('Chip writes the scope in the published app. It is not reachable in this preview.'); return; }
   const R = compute(); const P = buildProposal(R); S.busy = 'scope'; render(); const keys = only ? [only] : P.sections.map(s=>s.key);
   const lines = {rental_items: R.items.lines.filter(l=>l.i && +l.qty).map(l=>[l.qty, l.i.name, l.i.cat]), new_build: W.nb.map(x=>[x.built, x.name]), client_purchase: W.cp.map(x=>[x.built, x.name]), graphics: W.gfx.map(x=>[x.qty, x.desc, x.sub]), logos: W.logos, hanging: W.hanging, av: Object.entries(W.av).filter(x=>x[1]>0), furniture: W.furn.map(x=>[x.qty, x.desc]), additional: W.rand.map(x=>[x.qty, x.desc])};
   const notes = (W.meetings||[]).flatMap(m=>m.decisions||[]);
@@ -4373,8 +4373,8 @@ Shapes: rental -> {"features": [8 to 14 strings]}; graphics -> {"rows": [["finis
 Workbook lines: ${JSON.stringify(lines)}
 Decisions from the meetings: ${JSON.stringify(notes)}
 Keep transportation and ind rows close to these: ${JSON.stringify({transportation:draftScope(R).transportation.rows, ind:draftScope(R).ind.rows})}`, {modelTier:'default'});
-    const pick = {}; keys.forEach(k=>{ if (out && out[k]) pick[k] = out[k]; }); S.scopeDraft = pick; toast(Object.keys(pick).length ? 'Claude\'s rewrite is ready. Check it, then apply.' : 'Claude returned nothing to change.'); }
-  catch(e){ toast('Claude could not write the scope. Try again in a minute.'); }
+    const pick = {}; keys.forEach(k=>{ if (out && out[k]) pick[k] = out[k]; }); S.scopeDraft = pick; toast(Object.keys(pick).length ? 'Chip\'s rewrite is ready. Check it, then apply.' : 'Chip returned nothing to change.'); }
+  catch(e){ toast('Chip could not write the scope. Try again in a minute.'); }
   S.busy = null; render(); }
 
 // =====================================================================
@@ -4860,7 +4860,7 @@ function bigPricing(p){ const bi = p.bigIdea, bw = p.wbs.map(id=>WBK[id]).find(w
 
 // =====================================================================
 // The assistant: a chat in the bottom right of every page. It runs on
-// Claude and works the app through tools. Rate changes land in the draft
+// Chip and works the app through tools. Rate changes land in the draft
 // rate card only. Publishing stays a person's call.
 // =====================================================================
 const AG = {open:false, msgs:[], draft:'', files:[], busy:false, ctl:null, undo:[], focus:null};
@@ -4877,7 +4877,7 @@ function agCtx(){
   return c;
 }
 
-// ---------- tools Claude can call ----------
+// ---------- tools Chip can call ----------
 function agTools(turn){
   const step = s => { turn.steps.push(s); agPaint(); };
   const table = x => { const t = String(x||''); if (!(t in RCOLS) && !RTABLES.flatMap(g=>g[1]).some(r=>r[0]===t)) throw new Error(`No table named ${t}. Call list_rate_tables.`); return t; };
@@ -4993,7 +4993,7 @@ Rules:
 Where the person is now: ${JSON.stringify(agCtx())}`; }
 async function agSend(){
   const text = AG.draft.trim(); if ((!text && !AG.files.length) || AG.busy) return;
-  const sample = await getSample(); if (!sample) { AG.msgs.push({role:'assistant', text:'I run on Claude in the published app. I am not reachable in this preview.', steps:[], changes:[]}); agPaint(); return; }
+  const sample = await getSample(); if (!sample) { AG.msgs.push({role:'assistant', text:'I work in the published app. I am not reachable in this preview.', steps:[], changes:[]}); agPaint(); return; }
   const files = AG.files; AG.files = []; AG.draft = '';
   AG.msgs.push({role:'user', text, files:files.map(f=>({name:f.name, kind:f.kind, text:f.text}))});
   const turn = {role:'assistant', text:'', steps:[], changes:[], live:true}; AG.msgs.push(turn); AG.busy = true; AG.undo = []; agPaint();
@@ -5004,7 +5004,7 @@ async function agSend(){
     if (imgs.length) { const lim = await sample.limits().catch(()=>null); if (!lim || !lim.images) throw {code:'images_unavailable'}; }
     const res = await sample(conv, {tools:agTools(turn), signal:AG.ctl.signal, modelTier:'default', ...(imgs.length?{images:imgs}:{}), onText:({text})=>{ turn.text = text; const el = document.getElementById('ag-live'); if (el) el.innerHTML = agMd(text); }});
     turn.text = res.text || turn.text;
-  } catch(e){ turn.text = (turn.text ? turn.text+'\n\n' : '') + (e && e.code==='not_granted' ? 'Claude access was not allowed for this page.' : e && e.code==='images_unavailable' ? 'Images cannot be sent from this view. Attach the rates as a spreadsheet or CSV.' : e && e.name==='AbortError' ? 'Stopped.' : 'Something went wrong reaching Claude. Try again.'); }
+  } catch(e){ turn.text = (turn.text ? turn.text+'\n\n' : '') + (e && e.code==='not_granted' ? 'Chip access was not allowed for this page.' : e && e.code==='images_unavailable' ? 'Images cannot be sent from this view. Attach the rates as a spreadsheet or CSV.' : e && e.name==='AbortError' ? 'Stopped.' : 'Something went wrong reaching Chip. Try again.'); }
   turn.live = false; turn.undo = AG.undo.slice(); if (turn.changes.length) notify('assistant', `The assistant made ${turn.changes.length} change${turn.changes.length===1?'':'s'} to the draft rate card for ${esc(ME.name)}`, {rates:S.rtab}); AG.busy = false; AG.ctl = null; agPaint(); render(); }
 function agStop(){ if (AG.ctl) AG.ctl.abort(); }
 function agUndo(ix){ const m = AG.msgs[ix]; if (!m || !m.undo) return;
@@ -5138,7 +5138,7 @@ function manageView(hh){ if (!can('team.manage')) return HOME_VIEWS.projects(hh)
 // through the Hub connection so both tools always agree.
 // =====================================================================
 const QSTYLE = {
-  fastlane:   {name:'Fast Lane', long:'Fast Lane ballpark', note:'Claude Fast Lane skill', color:'#2E9E6B'},
+  fastlane:   {name:'Fast Lane', long:'Fast Lane ballpark', note:'Chip Fast Lane skill', color:'#2E9E6B'},
   guaranteed: {name:'Guaranteed', long:'Guaranteed proposal', note:'Pricing Tool, first run', color:'#FF0061'},
   revision:   {name:'Revision', long:'Revision', note:'Pricing Tool, next round until sign-off', color:'#8B5CF6'}};
 const QSTATE = {queued:'Queued', progress:'In progress', design:'Coming from design', client:'With client', hold:'On hold'};
@@ -5193,7 +5193,7 @@ function qPop(){ const P = S.qpop; if (!P) return ''; const p = projById(P.pid);
   return `<div class="popscrim" onclick="S.qpop=null;render()"></div><div class="pop" role="dialog" aria-label="Due date" style="left:${left}px;top:${top}px" onclick="event.stopPropagation()">
     <div class="poph"><b>Due to the client team</b><span class="mut sm">${esc(p.client)}</span></div>${calHTML(p.due, P.m, `qSetDue('${p.id}','$D')`)}</div>`; }
 
-// Fast Lane: the skill runs in Claude. The queue logs the ballpark it returns.
+// Fast Lane: the skill runs in Chip. The queue logs the ballpark it returns.
 function flPrompt(p){ return `Run Fast Lane for ${p.client}, ${p.show}. ${p.w}x${p.d} booth (${(p.w*p.d).toLocaleString()} sq ft) in ${p.city}, show opens ${dfmt(p.showOpen)}.${p.budget?` Client budget ${money(p.budget)}.`:''} Give me a ballpark range for the Big Idea.`; }
 function flCopy(pid){ const t = flPrompt(projById(pid)); try { navigator.clipboard.writeText(t).then(()=>toast('Prompt copied. Paste it into Claude.'), ()=>toast('Copy blocked here. Select the text instead.')); } catch(e){ toast('Copy blocked here. Select the text instead.'); } }
 function flSave(){ const F = S.fl, p = projById(F.pid); const lo = num(F.low), hi = num(F.high); if (!(lo>0) || !(hi>=lo)) { toast('Add a low and a high, with the high at or above the low.'); return; }
@@ -6831,7 +6831,7 @@ const HOME_VIEWS = {
     const max = Math.max(mePsf, ...psf)*1.08;
     const bar = (label, v, cls='') => `<div class="hbar ${cls}"><span>${label}</span><div><i style="width:${(v/max*100).toFixed(1)}%"></i></div><b class="num">${money(v)}</b></div>`;
     return hh('Insight', 'Comparables', 'Past workbooks like this one, matched on booth size and city. Use them to sanity-check a number before it goes out.', `<label class="inline"><span class="lbl">Compare</span>${fsel('cmpWb', Object.values(WBK).filter(w=>isOpen(projOf(w))||w.id===S.cmpWb).map(w=>[w.id, `${projOf(w).client}, ${projOf(w).show}, v${w.vno}`]))}</label>`) + `
-    <div class="card claude"><div class="lbl">${ico('spark')} Claude's read</div>
+    <div class="card claude"><div class="lbl">${ico('spark')} Chip's read</div>
       <p>${sim.length} past jobs within a third of ${me.sqft.toLocaleString()} sq ft. Their median is <b>${money(med)} per sq ft</b>. ${esc(me.client)} is at <b>${money(mePsf)} per sq ft</b>, ${Math.abs(diff*100).toFixed(0)}% ${diff>=0?'above':'below'} that${!wbOf.preLoaded?', but the pre-estimator lines are not loaded on this version, so the number is still partial':''}.
       ${crew.length?` Crew history has ${crew.length} ${me.booth} jobs: median install ${crewInst.toFixed(0)} hrs, and dismantle ran ${(crewRatio*100).toFixed(0)}% of install${R?`. This workbook targets ${R.idTarget.toFixed(0)} install hrs, with dismantle at ${(gv(R.RC,'dismantle_ratio')*100).toFixed(0)}% of install`:''}.`:''}</p></div>
     <div class="grid2"><div class="card"><h3>Price per sq ft</h3>${bar(esc(me.client)+' (this one)', mePsf, 'me')}${sim.map(p=>bar(`${p.client}, ${p.booth}, ${p.city.split(',')[0]}`, p.price/p.sqft)).join('')}</div>

@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
+import { installChip } from "./chip";
 
 import {
   accountMenu,
@@ -414,6 +415,9 @@ export function installAuthHooks(): void {
     button?.remove();
     note?.remove();
   };
+
+  // Chip AI and the meeting summaries, for signed-in accounts.
+  installChip(() => state !== null);
 
   // Settings > Sign-in > Change password.
   w.EH_changePassword = () => {

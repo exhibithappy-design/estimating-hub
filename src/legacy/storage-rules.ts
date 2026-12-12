@@ -169,10 +169,41 @@ export interface NoteRow {
  * prototype's seeded one.
  */
 export function buildNotes(rows: NoteRow[], read: ReadonlySet<string> | null): Doc[] {
-  return rows.slice(0, 80).map((r) => {
-    const note = obj(r.doc);
-    return { ...note, read: read ? read.has(r.id) : note["read"] === true };
-  });
+  const cleared = clearedAt(read ? [...read] : []);
+  return rows
+    .map((r) => ({ id: r.id, note: obj(r.doc) }))
+    .filter(({ note }) => !clearedNote(note, cleared))
+    .slice(0, 80)
+    .map(({ id, note }) => ({ ...note, read: read ? read.has(id) : note["read"] === true }));
+}
+
+const CLEARED = "cleared:";
+
+/** When this person last pressed Clear all, kept as one entry in their read list. */
+export function clearedAt(readList: readonly unknown[]): string | null {
+  const entry = readList.find((x): x is string => typeof x === "string" && x.startsWith(CLEARED));
+  return entry ? entry.slice(CLEARED.length) : null;
+}
+
+/** Was this note already there when the person cleared their notifications? */
+export function clearedNote(note: Doc, cleared: string | null): boolean {
+  if (!cleared) return false;
+  const at = Date.parse(String(note["at"] ?? ""));
+  return Number.isFinite(at) && at <= Date.parse(cleared);
+}
+
+/** A person's read list as it is saved: the ids they have read, and when they last cleared. */
+export function readList(notes: readonly Doc[], cleared: string | null): string[] {
+  const ids = notes.filter((n) => n["read"] === true).map((n) => String(n["id"]));
+  return cleared ? [...ids, CLEARED + cleared] : ids;
+}
+
+/**
+ * Feedback, Chip and rate card notifications are for admins only. (The prototype files
+ * feedback and Chip's rate changes under "assistant", rate card publishing under "rates".)
+ */
+export function adminOnlyNote(kind: unknown): boolean {
+  return kind === "assistant" || kind === "rates";
 }
 
 export interface TimeOffRow {
@@ -569,4 +600,39 @@ export function sortOrderFix(
     if (saved.has(id) && saved.get(id) !== i) out.set(id, i);
   });
   return out;
+}
+
+// ---------- which lists belong to a data set ----------
+export type SharedList = "team" | "contacts" | "settings" | "feedback" | "timeOff";
+
+/**
+ * Feedback, time off and the cross-department people (designers, account managers, brand
+ * reps) are real, whichever data set is on screen: one live list each, never a sample copy.
+ */
+export function oneList(list: SharedList): boolean {
+  return list === "feedback" || list === "timeOff" || list === "contacts";
+}
+
+/**
+ * Is a person's edit to this list sent to Cloud from the set on screen? Feedback and time off
+ * always are. The people list is the live one in both sets, but with Sample data on only an
+ * admin's edit is sent; team and settings follow the set's own rule (admins only in sample).
+ */
+export function listSaves(list: SharedList, onScreen: "sample" | "live", admin: boolean): boolean {
+  if (list === "feedback" || list === "timeOff") return true;
+  return onScreen === "live" || admin;
+}
+
+/**
+ * Team photos are one live set: with Sample data on, each team record shows the photo of the
+ * live team record with the same name. Someone who is not on the live team keeps their own.
+ * Returns the photo to show for each name that has a live record ("" when it has none).
+ */
+export function liveTeamPhotos(liveTeam: readonly Record<string, unknown>[]): Map<string, string> {
+  const photos = new Map<string, string>();
+  for (const t of liveTeam) {
+    const name = String(t["name"] ?? "");
+    if (name) photos.set(name, typeof t["avatar"] === "string" ? t["avatar"] : "");
+  }
+  return photos;
 }

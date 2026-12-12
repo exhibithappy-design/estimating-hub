@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as ApiChipRouteImport } from './routes/api/chip'
 import { Route as CapacityTokenRouteImport } from './routes/capacity.$token'
 import { Route as RoomTokenRouteImport } from './routes/room.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -52,6 +53,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiChipRoute = ApiChipRouteImport.update({
+  id: '/api/chip',
+  path: '/api/chip',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CapacityTokenRoute = CapacityTokenRouteImport.update({
   id: '/capacity/$token',
   path: '/capacity/$token',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
+    | '/api/chip'
     | '/capacity/$token'
     | '/room/$token'
     | '/.lovable/oauth/consent'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
+    | '/api/chip'
     | '/capacity/$token'
     | '/room/$token'
     | '/.lovable/oauth/consent'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
+    | '/api/chip'
     | '/capacity/$token'
     | '/room/$token'
     | '/.lovable/oauth/consent'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  ApiChipRoute: typeof ApiChipRoute
   CapacityTokenRoute: typeof CapacityTokenRoute
   RoomTokenRoute: typeof RoomTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -218,6 +231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chip': {
+      id: '/api/chip'
+      path: '/api/chip'
+      fullPath: '/api/chip'
+      preLoaderRoute: typeof ApiChipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/capacity/$token': {
       id: '/capacity/$token'
       path: '/capacity/$token'
@@ -264,6 +284,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  ApiChipRoute: ApiChipRoute,
   CapacityTokenRoute: CapacityTokenRoute,
   RoomTokenRoute: RoomTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
