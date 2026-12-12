@@ -384,7 +384,7 @@ export const ESTIMATING_HOST = "estimating.exhibithappy.com";
 export const PROPOSAL_HOST = "proposal.exhibithappy.com";
 
 // The app's own one-segment pages; never a room address.
-const APP_PAGES = ["reset-password", "capacity", "room"];
+const APP_PAGES = ["reset-password", "capacity", "room", "login", "mcp"];
 const SERVED_ON_PROPOSAL =
   /^\/(legacy|assets|_serverFn|_build|api|@|src|node_modules)(\/|$)|^\/[^/]+\.[a-z0-9]+$/i;
 

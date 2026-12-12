@@ -8,8 +8,14 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+
+import { hubEnginePlugin } from "./src/lib/mcp/engine-plugin";
 
 export default defineConfig({
+  // hubEnginePlugin: the server copy of the prototype's script the MCP tools run.
+  // mcpPlugin: generates the /mcp route from src/lib/mcp/index.ts.
+  plugins: [hubEnginePlugin(), mcpPlugin()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

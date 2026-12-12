@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { hubEnginePlugin } from "./src/lib/mcp/engine-plugin";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), hubEnginePlugin()],
   test: {
     environment: "jsdom",
     globals: true,

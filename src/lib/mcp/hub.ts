@@ -1,0 +1,170 @@
+// Opens the Hub for one tool call: reads what the signed-in person may read (the database's
+// access rules apply to every query), puts it in the shape the prototype's script loads, and
+// starts a private copy of that script over it. The same steps the app takes in the browser.
+import { ToolError, type ToolContext } from "@lovable.dev/mcp-js";
+
+import { buildState, mergeMe, type DbRole, type HubUser } from "../../legacy/auth-rules";
+import {
+  buildBlob,
+  buildRCS,
+  buildTimeOff,
+  modeOf,
+  sampleShift,
+  shiftDates,
+  withViewTime,
+  type Dataset,
+  type RateCardRow,
+} from "../../legacy/storage-rules";
+import { todayIn } from "../../legacy/today";
+import { ME_KEY, STORE_KEY, startEngine, type HubEngine } from "./engine";
+import { supabaseForUser } from "./supabase";
+
+type Doc = Record<string, unknown>;
+const asDoc = (v: unknown): Doc => (v && typeof v === "object" ? (v as Doc) : {});
+
+export interface Hub {
+  engine: HubEngine;
+  dataset: Dataset;
+  me: HubUser;
+  db: ReturnType<typeof supabaseForUser>;
+}
+
+export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Promise<Hub> {
+  if (!ctx.isAuthenticated()) throw new ToolError("Sign in to the Estimating Hub first.");
+  const userId = ctx.getUserId();
+  const db = supabaseForUser(ctx);
+  const [
+    profiles,
+    roles,
+    projects,
+    workbooks,
+    rates,
+    team,
+    contacts,
+    settings,
+    off,
+    reasons,
+    viewed,
+    rooms,
+  ] = await Promise.all([
+    db.from("profiles").select("user_id,name,email"),
+    db.from("user_roles").select("user_id,role"),
+    db.from("projects").select("id,doc").eq("dataset", dataset).order("seq"),
+    db.from("workbooks").select("id,doc").eq("dataset", dataset).order("seq"),
+    db
+      .from("rate_cards")
+      .select("version,status,published_at,published_by,note,doc,meta")
+      .order("updated_at"),
+    db.from("team").select("name,doc").order("sort_order"),
+    db.from("contacts").select("id,doc").order("seq"),
+    db.from("settings").select("key,doc").eq("key", "TCFG"),
+    db.from("time_off").select("id,doc").order("created_at").order("id"),
+    db.from("time_off_reasons").select("time_off_id,reason"),
+    db.from("view_time").select("workbook_id,entries").eq("dataset", "live"),
+    db.from("rooms").select("confirmed,version_id:body->pub->>wbId"),
+  ]);
+  const failed = [
+    profiles,
+    roles,
+    projects,
+    workbooks,
+    rates,
+    team,
+    contacts,
+    settings,
+    off,
+    reasons,
+    viewed,
+    rooms,
+  ].find((r) => r.error);
+  if (failed?.error) {
+    console.error("[mcp] read failed", failed.error.message);
+    throw new ToolError("The Estimating Hub could not be read just now. Try again.");
+  }
+
+  const state = userId
+    ? buildState(
+        userId,
+        (profiles.data ?? []) as { user_id: string; name: string; email: string }[],
+        (roles.data ?? []) as { user_id: string; role: DbRole }[],
+      )
+    : null;
+  // The app signs an account without a role straight out again; it gets nothing here either.
+  if (!state) throw new ToolError("This account has no access to the Estimating Hub.");
+
+  const today = todayIn(new Date());
+  const days = sampleShift(dataset, today);
+  const live = dataset === "live";
+
+  const extras = new Map<string, Doc[]>();
+  if (live)
+    for (const r of (viewed.data ?? []) as { workbook_id: string; entries: unknown }[]) {
+      const entries = Array.isArray(r.entries) ? (r.entries as Doc[]) : [];
+      extras.set(r.workbook_id, [...(extras.get(r.workbook_id) ?? []), ...entries]);
+    }
+  const confirmedOn = new Map<string, Doc>();
+  if (live)
+    for (const r of (rooms.data ?? []) as { confirmed: Doc | null; version_id: string | null }[])
+      if (r.version_id && r.confirmed) confirmedOn.set(r.version_id, r.confirmed);
+
+  const PROJ = ((projects.data ?? []) as { id: string; doc: Doc }[]).map((r) =>
+    shiftDates(r.doc, days),
+  );
+  const WBK: Record<string, Doc> = {};
+  for (const r of (workbooks.data ?? []) as { id: string; doc: Doc }[]) {
+    const shown = shiftDates(r.doc, days);
+    const more = extras.get(r.id);
+    const doc = more ? withViewTime(shown, more) : shown;
+    const confirmed = confirmedOn.get(r.id);
+    WBK[r.id] = confirmed ? { ...doc, ve: { ...asDoc(doc["ve"]), confirmed } } : doc;
+  }
+
+  const RCS = buildRCS((rates.data ?? []) as RateCardRow[]);
+  if (!RCS) throw new ToolError("No published rate card was found.");
+
+  const reasonOf = new Map(
+    ((reasons.data ?? []) as { time_off_id: string; reason: string }[]).map((r) => [
+      r.time_off_id,
+      r.reason,
+    ]),
+  );
+  const ooo = buildTimeOff(
+    ((off.data ?? []) as { id: string; doc: Doc | null }[])
+      .filter((r) => r.doc)
+      .map((r) => ({ id: r.id, doc: r.doc })),
+    reasonOf,
+  );
+  const tcfg = ((settings.data ?? []) as { key: string; doc: Doc }[])[0]?.doc;
+  const teamRows = (team.data ?? []) as { name: string; doc: Doc }[];
+  const contactRows = (contacts.data ?? []) as { id: string; doc: Doc }[];
+
+  const blob = buildBlob({
+    RCS,
+    mode: modeOf(dataset),
+    current: { PROJ, WBK, NOTES: [], MARKS: null },
+    alt: null,
+    TEAM: teamRows.length ? teamRows.map((r) => r.doc) : null,
+    // As in the app: the directory and time off belong to the live set.
+    DIR:
+      live && contactRows.length ? { contacts: contactRows.map((r) => r.doc), feedback: [] } : null,
+    TCFG: live ? { ...(tcfg ?? { weekHrs: 30 }), ooo } : tcfg,
+  });
+
+  const engine = await startEngine(today, {
+    [STORE_KEY]: JSON.stringify(blob),
+    [ME_KEY]: JSON.stringify(mergeMe(null, state.self)),
+  });
+  const emails: Record<string, string> = {};
+  for (const p of (profiles.data ?? []) as { name: string; email: string }[])
+    emails[p.name] = p.email;
+  engine.setEmails(emails);
+  return { engine, dataset, me: state.self, db };
+}
+
+/** A link to a version's design deck PDF that works for one hour, or null when there is none. */
+export async function deckLink(hub: Hub, workbookId: string): Promise<string | null> {
+  const signed = await hub.db.storage
+    .from("decks")
+    .createSignedUrl(`${hub.dataset}/${workbookId}.pdf`, 3600);
+  return signed.error ? null : signed.data.signedUrl;
+}

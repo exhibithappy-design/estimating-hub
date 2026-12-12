@@ -1,0 +1,566 @@
+{
+  "version": 1,
+  "sdk_version": "3.7.1",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://qtfemzpxlwkulmjbuagz.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "exhibit-happy-estimating-hub",
+      "version": "0.1.0",
+      "title": "Exhibit Happy | Estimating Hub"
+    },
+    "tools": [
+      {
+        "name": "list_queue",
+        "title": "List the estimating queue",
+        "description": "Shows in estimating right now, soonest due first: pricing type (Fast Lane, Guaranteed, Revision), status, P2E, due date, planned hours, estimator and brand rep. Use it for \"what's in the queue\", \"what is Naomi working on\" or \"what's due this week\". Filter by estimator, status or due date range. It never returns prices; use get_summary for those.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "estimator": {
+              "description": "Estimator name, part of a name, \"me\", or \"Unassigned\".",
+              "type": "string"
+            },
+            "status": {
+              "description": "queued, progress (in progress), design (coming from design), client (with client) or hold (on hold).",
+              "type": "string",
+              "enum": [
+                "queued",
+                "progress",
+                "design",
+                "client",
+                "hold"
+              ]
+            },
+            "due_from": {
+              "description": "Earliest due date, YYYY-MM-DD.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "due_to": {
+              "description": "Latest due date, YYYY-MM-DD.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_project",
+        "title": "Get a project",
+        "description": "One show by project id or job number: its versions (with price and margin), job team, booth sections, timeline and a link to the design deck PDF when one is attached. Use it first when someone names a show, to find the version ids the other tools take.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Project id (for example p101) or job number."
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "project"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_workbook",
+        "title": "Get a workbook version",
+        "description": "One version of a workbook, line by line: every priced line with its quantity, cost, markup, price, booth section and source stamp, grouped by step. Give the steps you want (for example flooring, av, i-and-d, steelhead-items, graphics, gc, client-info) or leave steps out for all of them. Use get_summary instead when only totals are needed.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "steps": {
+              "description": "Step ids or names to return, for example [\"flooring\", \"av\"]. Leave out for every step.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_summary",
+        "title": "Get a version's price summary",
+        "description": "The money view of one version: cost, price, margin, markup and price with tax, in total, by section and by booth area. Also the Deal step: the lowest price for the show's month, the quoted price, and whether a manager's OK is needed before it goes out. Use it for \"what's the margin on Kestrel\" or \"can this go out at that price\".",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_flags",
+        "title": "Get a version's open flags",
+        "description": "Open flags on one version, grouped by step: items not in inventory, more than we own, overbooked, missing or stale freight quotes, and a margin below the floor. Flags someone has already reviewed are left out. Use it before a version is issued, or when asked what still needs checking.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_capacity",
+        "title": "Get estimating capacity",
+        "description": "Each estimator's load for the next two weeks: active shows, planned hours against the hours they have (time off already taken out), percent booked and next due date, plus the team total. Use it for \"who has room for a new show\" or \"how booked is estimating\". It never returns prices or time-off reasons.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_time_off",
+        "title": "List time off",
+        "description": "Who on the estimating team is out and when, for a date range (today and the next 60 days when no dates are given): dates, half days and where the entry came from. The reason is included only for the person themself, whoever entered it, and admins, the same as in the app.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "from": {
+              "description": "First day of the range, YYYY-MM-DD. Defaults to today.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "to": {
+              "description": "Last day of the range, YYYY-MM-DD. Defaults to 60 days after from.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "person": {
+              "description": "A name, part of a name, or \"me\".",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_timeline",
+        "title": "Get a show's timeline",
+        "description": "The show's milestones in order: dates, who owns each (client, Steelhead or together), whether it is done, and whether the timeline has been approved for the proposal. Use it for production and client due dates, not for estimating due dates (those are in list_queue).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_proposal_room",
+        "title": "Get a show's proposal room",
+        "description": "Whether a show's proposal room is published, which version it shows, its valid-until date, and what the client can see there (sections and prices, timeline, design deck, options). The room's link and key are returned only to admins and the show's estimator.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Project id (for example p101) or job number."
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "project"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "search_inventory",
+        "title": "Search inventory",
+        "description": "Find rental inventory items by SKU, name or category in the rate card: how many we own, cost, retail, install hours and the name the proposal uses. Use it to check an item number or to see what we own before pricing. With no search text it lists the categories.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "query": {
+              "description": "Part of a SKU, item name or proposal name.",
+              "type": "string"
+            },
+            "category": {
+              "description": "Category name, or part of one.",
+              "type": "string"
+            },
+            "limit": {
+              "description": "How many items to return. Defaults to 50.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "version": {
+              "description": "Rate card version. Leave out for the latest published one.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_rate_card",
+        "title": "Get a rate card",
+        "description": "A published rate card version: who published it and when, and its tables (labor, I&D rates by city, freight, flooring, AV, markups and so on). Name one table to get only that table, which is faster. Leave version out for the latest. The whole card lists the inventory as a count; use search_inventory for items.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "version": {
+              "description": "Rate card version, for example 2026.11. Leave out for the latest.",
+              "type": "string"
+            },
+            "table": {
+              "description": "One table name, for example id_rates, labor, flooring, av or global.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "find_comparables",
+        "title": "Find comparable past jobs",
+        "description": "Past signed jobs near a booth size and city: price, price per square foot and the install and dismantle crew history. Use it to sanity-check a new price. It returns nothing until signed jobs exist in the data set; the type filter is accepted but not applied yet.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "sq_ft": {
+              "description": "Booth area in square feet, for example 1200 for a 30x40.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "city": {
+              "description": "Show city, or part of it.",
+              "type": "string"
+            },
+            "type": {
+              "description": "Booth type. Accepted for later; not used to filter yet.",
+              "type": "string"
+            },
+            "tolerance_percent": {
+              "description": "How far from sq_ft a job may be. Defaults to 30.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "limit": {
+              "description": "How many jobs to return. Defaults to 10.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_time",
+        "title": "Get logged time",
+        "description": "Hours logged in workbooks for a date range (the last 30 days when no dates are given), totalled by person, by project and by step. Filter by person, project or step. Admins and team leads see everyone's time; an estimator sees their own.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "from": {
+              "description": "First day, YYYY-MM-DD. Defaults to 30 days ago.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "to": {
+              "description": "Last day, YYYY-MM-DD. Defaults to today.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "person": {
+              "description": "A name, part of a name, or \"me\".",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id or job number.",
+              "type": "string"
+            },
+            "step": {
+              "description": "Step id or name, for example flooring or steelhead-items.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}

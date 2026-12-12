@@ -1,0 +1,74 @@
+// Starts one private copy of the prototype's script for one call, with stand-ins for the page
+// around it. Nothing is shared between calls, and nothing it does can reach the database.
+import { ENGINE_PARAMS } from "./engine-names";
+
+export const STORE_KEY = "eh-pw-v3-state-11";
+export const ME_KEY = "eh-pw-me";
+
+type Json = Record<string, unknown>;
+export interface HubEngine {
+  today: string;
+  me(): { name: string; email: string; role: string };
+  setEmails(map: Record<string, string>): void;
+  counts(): { projects: number; workbooks: number };
+  findProject(ref: string): { id: string } | null;
+  findWorkbook(ref: WorkbookRef): { id: string; pid: string; deck: string } | null;
+  queue(filter: Json): Json;
+  capacity(): Json;
+  timeOff(filter: Json): Json;
+  project(ref: string): Json | null;
+  workbook(ref: WorkbookRef, steps: string[]): Json | null;
+  summary(ref: WorkbookRef): Json | null;
+  flags(ref: WorkbookRef): Json | null;
+  timeline(ref: WorkbookRef): Json | null;
+  room(ref: string): Json | null;
+  inventory(filter: Json): Json;
+  rateCard(filter: Json): Json;
+  comparables(filter: Json): Json;
+  time(filter: Json): Json;
+  // The prototype's own functions, for the parity tests.
+  compute(w: unknown, rc?: unknown): Json;
+  makeW(p: Json, o?: Json): Json;
+  clone<T>(v: T): T;
+  RC0: Json;
+  gv(rc: unknown, key: string): number;
+  rcReminders(tab: string): string;
+}
+export interface WorkbookRef {
+  workbook?: string | undefined;
+  project?: string | undefined;
+  version?: number | undefined;
+  concept?: string | undefined;
+}
+
+/** `stored` is what the page's browser storage would hold: the saved state and the person. */
+export async function startEngine(
+  today: string,
+  stored: Record<string, string>,
+): Promise<HubEngine> {
+  const { default: boot } = await import("virtual:hub-engine");
+  const store = new Map(Object.entries(stored));
+  const nothing = (): void => {};
+  const env: Record<(typeof ENGINE_PARAMS)[number], unknown> = {
+    window: {
+      addEventListener: nothing,
+      removeEventListener: nothing,
+      innerWidth: 1440,
+      location: { hash: "" },
+    },
+    document: { readyState: "loading", addEventListener: nothing, removeEventListener: nothing },
+    localStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, String(value)),
+      removeItem: (key: string) => void store.delete(key),
+    },
+    location: { hash: "" },
+    navigator: { userAgent: "" },
+    setInterval: () => 0,
+    setTimeout: () => 0,
+    clearInterval: nothing,
+    clearTimeout: nothing,
+    __ehToday: today,
+  };
+  return boot(...ENGINE_PARAMS.map((name) => env[name])) as HubEngine;
+}
