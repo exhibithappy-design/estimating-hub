@@ -4,6 +4,7 @@
 // hands them the published copy and a render() that draws only the public page.
 import { loadLegacyPublic } from "./loader";
 import { publicClient } from "./public-client";
+import { tellConfirmed } from "./emails";
 import { ESTIMATING_HOST, isRoomSlug, PROPOSAL_HOST } from "./storage-rules";
 import { todayIn } from "./today";
 
@@ -152,6 +153,8 @@ export async function showRoom(slug: string): Promise<RoomResult> {
         .then(({ data: saved, error: failed }) => {
           if (failed || saved !== true)
             w.toast("That could not be saved. Please tell your account team.");
+          // The job team hears of a confirmation by email; an undo tells nobody.
+          else if (now.confirmed) tellConfirmed(slug, now.concept);
         });
     };
     const veConfirm = w.veConfirm;

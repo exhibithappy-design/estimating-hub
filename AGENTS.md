@@ -70,3 +70,4 @@ use the editor.
 ## Authentication emails
 
 - Keep all six managed auth actions in the generated email handler; customize shared inline branding in `src/lib/email-templates/brand.tsx`, and pass `/lovable/*` through host middleware unchanged. Why: authentication emails must retain signature verification and serve without app redirects.
+- App emails: rules, hooks and the "only Alex until told" switch are in `src/legacy/AGENTS.md` (App emails). Why: nobody outside the company, and nobody before Alex says so, may be emailed.

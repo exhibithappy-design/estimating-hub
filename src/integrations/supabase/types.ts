@@ -258,6 +258,7 @@ export type Database = {
           created_at: string
           email: string
           name: string
+          notify: NonNullable<Json>
           updated_at: string
           user_id: string
         }
@@ -267,6 +268,7 @@ export type Database = {
           created_at?: string
           email: string
           name: string
+          notify?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -275,6 +277,7 @@ export type Database = {
           created_at?: string
           email?: string
           name?: string
+          notify?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -724,6 +727,7 @@ export type Database = {
       }
       room_deck_visible: { Args: { _name: string }; Returns: boolean }
       set_my_avatar_path: { Args: { _path: string }; Returns: undefined }
+      set_my_notify: { Args: { _notify: Json }; Returns: undefined }
       upsert_hub_client: {
         Args: { _doc?: Json; _hub_client_id: string; _name: string }
         Returns: string

@@ -64,6 +64,13 @@
       "when": 1797063839090,
       "tag": "0008_live_doorbells_for_notifications_and_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797117121984,
+      "tag": "0009_email_choices_on_profiles",
+      "breakpoints": true
     }
   ]
 }

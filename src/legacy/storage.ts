@@ -8,7 +8,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 
+import { newlyAssigned } from "@/lib/app-email-rules";
+
 import type { HubUser, SessionState } from "./auth-rules";
+import { tellApproval, tellAssigned, tellRoomPublished } from "./emails";
 import {
   buildBlob,
   adminOnlyNote,
@@ -148,6 +151,7 @@ interface Bridge {
   capToken: () => string;
   capSnap: () => { doc: Doc; photos: Doc } | null;
   roomRows: (projectId: string) => RoomRow[];
+  dealAsk: () => { id: string; quoted: number; lowest: number; note: string } | null;
 }
 
 interface LegacyWindow {
@@ -280,6 +284,14 @@ function quiet(action: () => void): void {
 function trackLock(d: Dataset, id: string, serverDoc: Doc): void {
   if (workbookStatus(serverDoc) === "draft") lockedDocs[d].delete(id);
   else lockedDocs[d].set(id, serverDoc);
+}
+
+/** A saved change of a live show's estimator: the new estimator is told by email. */
+function ownerSaved(d: Dataset, project: Doc): void {
+  const id = String(project["id"]);
+  if (d === "live" && ctx && newlyAssigned(owners[d].get(id), project["est"], ctx.self.name))
+    tellAssigned(id);
+  trackOwner(d, project);
 }
 
 function trackOwner(d: Dataset, project: Doc): void {
@@ -683,6 +695,12 @@ function bridge(): Bridge {
       " Object.keys(WBK).forEach(function (id) { if (!(id in o)) o[id] = WBK[id]; });" +
       " WBK = o; if (!NOTES || !NOTES.length) NOTES = seedNotes(); route(); return true; }," +
       PUBLIC_BRIDGE +
+      // The open live draft, when its price is below the month's lowest and a reason is
+      // written: the Deal step's own numbers (its "Below the lowest price" rule).
+      ", dealAsk: function () { if (DMODE !== 'clean' || S.layer !== 'wb' || !W || lock()) return null;" +
+      " try { var R = compute(), D = dealWindow(R, dealQuote(R)), note = String((W.deal || {}).note || '').trim();" +
+      " if (!D || !note || !(R.main.sub < D.floor - 0.5)) return null;" +
+      " return { id: W.id, quoted: r2(R.main.sub), lowest: r2(D.floor), note: note }; } catch (e) { return null; } }" +
       " };";
     document.head.appendChild(script);
     script.remove();
@@ -751,7 +769,7 @@ async function insertRecords(
     base[table][d].set(id, json);
     known[table][d].set(id, at);
     if (table === "workbooks") trackLock(d, id, JSON.parse(json) as Doc);
-    else trackOwner(d, JSON.parse(json) as Doc);
+    else ownerSaved(d, JSON.parse(json) as Doc);
   };
   for (let i = 0; i < items.length; i += CHUNK) {
     const chunk = items.slice(i, i + CHUNK);
@@ -814,7 +832,7 @@ async function updateRecord(
     base[table][d].set(id, json);
     known[table][d].set(id, written[0]?.updated_at ?? startedFrom);
     if (table === "workbooks") trackLock(d, id, structuredClone(doc));
-    else trackOwner(d, doc);
+    else ownerSaved(d, doc);
   } else refuse(table, d, id, outcome === "not-allowed" ? DENIED : NEWER);
 }
 
@@ -1606,6 +1624,7 @@ async function syncRooms(st: Store): Promise<void> {
     // A renamed client or a new job number moves the room; the old address stops working.
     await check(db.from("rooms").delete().eq("project_id", pid).neq("slug", slug));
     base.rooms.set(pid, stamp);
+    tellRoomPublished(pid);
     roomRefs = roomRefs.filter((r) => r.projectId !== pid);
     for (const r of made) {
       const versionId = String(asDoc(r.body["pub"])["wbId"]);
@@ -1644,6 +1663,23 @@ async function syncCapacity(): Promise<void> {
   if (ok) base.capacity = json;
 }
 
+/**
+ * A live draft priced below the month's lowest, with its reason saved: the admins are asked
+ * by email. Not while the reason is still being typed, and not before it is saved.
+ */
+function askApproval(): void {
+  if (!ctx) return;
+  const typing = document.activeElement;
+  if (typing instanceof HTMLElement && typing.id === "dnote") return;
+  const ask = bridge().dealAsk();
+  if (!ask || blocked.has(blockKey("workbooks", "live", ask.id))) return;
+  const saved = base.workbooks.live.get(ask.id);
+  if (!saved) return;
+  const savedNote = asDoc(asDoc(JSON.parse(saved))["deal"])["note"];
+  if (typeof savedNote !== "string" || savedNote.trim() !== ask.note) return;
+  tellApproval(ask.id, ask.quoted, ask.lowest);
+}
+
 async function sync(): Promise<void> {
   if (!ctx) return;
   syncedSeq = editSeq;
@@ -1662,6 +1698,7 @@ async function sync(): Promise<void> {
   if (st.DMODE === "clean" && !frozen.has("live")) {
     await syncRooms(st);
     await syncCapacity();
+    askApproval();
   }
   // Every edit made before this save started has been sent.
   if (!editsPending()) touched.clear();
@@ -2389,6 +2426,12 @@ export function installStorage(): void {
     // Said after the prototype's own message for the switch, in its place.
     if (mode === "sample" && ctx && !maySave("sample", ctx.admin)) w.toast(PRACTICE);
   };
+
+  // Leaving the "Why this price" box: the reason is complete, so the admins may be asked.
+  document.addEventListener("focusout", (event) => {
+    if (event.target instanceof HTMLElement && event.target.id === "dnote")
+      void enqueue(async () => askApproval());
+  });
 
   installDecks();
   // The legacy button stays unchanged; the shared value is saved before its success message.

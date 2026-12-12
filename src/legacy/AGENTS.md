@@ -64,3 +64,11 @@
 - Both arrive live through the id-only doorbell (`ring_hub_note`, `ring_hub_feedback`) and are fetched afterwards (`takeNotes`, `takeFeedback`). Read marks and "Clear all" (`cleared:<time>` in `user_marks.read_notes`) are per person and data set.
 - `assistant` and `rates` notifications are for admins (`adminOnlyNote`, and the read policy). One an estimator causes is kept off their panel and sent to live with a plain insert (`sendHiddenNotes`). Why: an insert naming a conflict rule is checked against the read policy and refused.
 - Feedback is read by team admins and by its sender only.
+
+## App emails (Dec 12)
+
+- The five internal emails are sent by `src/lib/app-emails.server.ts` only; the browser names the show, version or room (`src/legacy/emails.ts`) and the server reads the rest and picks the people. Why: no recipient or content may come from a browser.
+- Hooks: `ownerSaved` (a saved change of a live show's estimator), `syncRooms` (a publish), `askApproval` (a live draft below the month's lowest with its reason saved, not while `#dnote` has focus), the room page after `room_confirm`, and the daily schedule `room-expiring-emails`. Live data only.
+- Rules in `src/lib/app-email-rules.ts`, tested: company addresses only, each person's switch (`profiles.notify`, the prototype's `ME.np`, saved through `set_my_notify`), and `EMAIL_ONLY_TO` (Alex only until he says so).
+- Each event is written once to `audit_log` (`table_name` `email`, `record_id` the event key) with who was sent and who was held; a key already there is not sent again. Why: one email per event, and a trace without a new table.
+- All eleven emails share `EmailLayout` in `src/lib/email-templates/brand.tsx`; the logo is the prototype's PNG set on white, the heading font `public/fonts/natom-pro-bold.otf` (assets/02-font.otf, byte for byte).

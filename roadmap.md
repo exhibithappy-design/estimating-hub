@@ -73,3 +73,12 @@
 - [x] Notification center end to end on the sample set (Alex and Melissa); feedback and rate card notifications to admins only.
 - [x] Feedback center end to end with one real note as Liz, removed by id with audit log lines.
 - [ ] Still in the prototype's wording, left as is: the feedback thank-you says "In V3 it also lands in his email"; no email is sent.
+
+# Dec 12 evening: email look and five app emails
+
+- [x] All eleven emails on one minimal template (no pink line, small logo, white card on light grey, one primary button, grey footer). Rendered in a light view and a simulated dark view.
+- [x] Five app emails built: show assigned, needs approval, room published, client confirmed, room expires in 3 days (daily at 7:07 am Pacific). Switches for each in Settings > Notifications, saved to the person's account.
+- [x] Alex's answer: app emails reach only alexl@exhibithappy.com until he says so (`EMAIL_ONLY_TO`).
+- [ ] One test of each app email sent to Alex after publish.
+- [ ] Not checked with real data: live has no shows, and a check may not write live data. The triggers are covered by tests with made-up rows.
+- [ ] Open the emails to the team (waits on Alex's word).

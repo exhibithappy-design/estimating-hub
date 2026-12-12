@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { installChip } from "./chip";
 
 import {
@@ -54,6 +55,7 @@ interface LegacyWindow {
   EH_changePassword?: () => void;
   signOut: () => void;
   setMe: (key: string, value: unknown) => void;
+  saveMe: () => void;
   switchUser: (key: string) => void;
   userCard: () => string;
   toast: (message: string) => void;
@@ -132,18 +134,23 @@ function read(key: string): string | null {
   }
 }
 
+// The signed-in person's saved choices from Settings > Notifications (the prototype's ME.np).
+let myNotify: Record<string, unknown> = {};
+
 async function loadState(): Promise<SessionState | null> {
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
   sessionUserId = userId ?? null;
   if (!userId) return null;
   const [profiles, roles] = await Promise.all([
-    supabase.from("profiles").select("user_id,name,email,avatar_path"),
+    supabase.from("profiles").select("user_id,name,email,avatar_path,notify"),
     supabase.from("user_roles").select("user_id,role"),
   ]);
   if (profiles.error) throw profiles.error;
   if (roles.error) throw roles.error;
   const next = buildState(userId, profiles.data, roles.data);
+  const mine = profiles.data.find((p) => p.user_id === userId)?.notify;
+  myNotify = mine && typeof mine === "object" && !Array.isArray(mine) ? mine : {};
   if (next) {
     const keys = new Set(next.accounts.map((u) => u.key));
     const byEmail = await loadPhotos(profiles.data);
@@ -173,6 +180,11 @@ function saveMe(user: HubUser): void {
     saved = null;
   }
   const me = mergeMe(saved, user);
+  // Saved notification choices win over what this browser held.
+  if (state && user.key === state.self.key) {
+    const local = me["np"];
+    me["np"] = { ...(local && typeof local === "object" ? local : {}), ...myNotify };
+  }
   if (state) {
     // Saved photos win over whatever this browser held.
     const self = state.self.key;
@@ -311,6 +323,21 @@ export function installAuthHooks(): void {
     const me = b.me();
     if (key === "avatar" && state && me["key"] === state.self.key)
       keepPhoto(typeof me["avatar"] === "string" ? me["avatar"] : "");
+  };
+  // Choices in Settings > Notifications are saved to the person's account, so the emails
+  // respect them wherever they sign in. Not while an admin is viewing as someone else.
+  const saveMeHere = w.saveMe;
+  w.saveMe = () => {
+    saveMeHere();
+    const me = b.me();
+    const np = me["np"];
+    if (!state || me["key"] !== state.self.key || !np || typeof np !== "object") return;
+    const choices = JSON.parse(JSON.stringify(np)) as Json;
+    void supabase.rpc("set_my_notify", { _notify: choices }).then(({ error }) => {
+      if (!error) return;
+      console.error(error);
+      w.toast("That choice was not saved. Try again.");
+    });
   };
   // A photo this browser already held, from before photos were saved.
   if (unsavedPhoto) keepPhoto(unsavedPhoto);
