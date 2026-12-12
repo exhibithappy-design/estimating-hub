@@ -1161,7 +1161,7 @@ if (ME.key==='melissa' || ME.name==='Melissa Hengst') ME.role = 'Admin';
 function setMe(k, v){ ME[k] = String(v||'').trim() || (k==='avatar' ? '' : ME[k]); try { localStorage.setItem('eh-pw-me', JSON.stringify(ME)); } catch(e){ toast('Photo too large to keep in this browser'); } render(); }
 function setAvatar(f){ if (!f || !/^image\//.test(f.type)) return; const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 160; const s = Math.min(im.width, im.height); c.getContext('2d').drawImage(im, (im.width-s)/2, (im.height-s)/2, s, s, 0, 0, 160, 160); setMe('avatar', c.toDataURL('image/jpeg', .85)); toast('Photo updated'); }; im.src = rd.result; }; rd.readAsDataURL(f); }
 function userCard(){ const ini = ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);
-  return `<div class="ucard ${S.umenu?'open':''}">${S.umenu?`<div class="umenu" role="menu"><span class="tag pk">${ME.role}</span><span class="umh">Prototype: sign in as</span>${USERS.map(u=>`<button role="menuitemradio" aria-checked="${ME.key===u.key}" class="usw ${ME.key===u.key?'on':''}" onclick="switchUser('${u.key}')"><span>${esc(u.name)}</span><small>${u.role}</small></button>`).join('')}<span class="usep"></span><button role="menuitem" onclick="S.umenu=false;S.stab='profile';home('settings')">${ico('cog')}<span>Settings</span></button><button role="menuitem" class="signout" onclick="signOut()">${ico('logout')}<span>Sign out</span></button></div>`:''}
+  return `<div class="ucard ${S.umenu?'open':''}">${S.umenu?`<div class="umenu" role="menu"><span class="tag pk">${ME.role}</span><button role="menuitem" onclick="S.umenu=false;S.stab='profile';home('settings')">${ico('cog')}<span>Settings</span></button><button role="menuitem" class="signout" onclick="signOut()">${ico('logout')}<span>Sign out</span></button></div>`:''}
     <button class="ubtn" onclick="S.umenu=!S.umenu;render()" aria-expanded="${!!S.umenu}" aria-label="Account menu" title="${esc(ME.name)}"><span class="uav">${(ME.avatar||avSrc(ME.name))?`<img src="${ME.avatar||avSrc(ME.name)}" alt="">`:ini}</span><span class="ut"><b>${esc(ME.name)}</b><small>${esc(ME.email)}</small></span>${ico('next')}</button></div>`; }
 // ---------- the creative deck for this version lives in the workbook header ----------
 // The chip shows the file name, never the raw link. A path-style SharePoint link carries the
@@ -4884,6 +4884,12 @@ function agTools(turn){
   return [
     {name:'get_context', description:'Returns where the person is in the app: the page, the project and workbook if one is open, and the rate card status. Call first when the request depends on what is on screen.',
      execute: () => agCtx()},
+    ...agGuideTools(step),
+    ...(isAdminish() ? agRateTools(step, table, turn) : []),
+  ];
+}
+// Rate card tools: admins only. Estimators never change rates through Chip.
+function agRateTools(step, table, turn){ return [
     {name:'list_rate_tables', description:'Lists every rate card table with its key, title, row count, and editable columns. Use the key in the other rate tools.',
      execute: () => RTABLES.flatMap(([g,items])=>items.map(([k,l])=>({key:k, title:l, group:g, rows:agRows(k).length, columns:agCols(k).map(c=>({field:c[0], label:c[1], type:c[2]}))})))},
     {name:'read_rate_table', description:'Returns the rows of one rate card table from the draft, each with its row number. Values are in display units: percent fields as percent (8.375 means 8.375%), money in dollars. Optional filter matches any text in the row.',
@@ -4910,8 +4916,53 @@ function agTools(turn){
     {name:'show_rate_table', description:'Opens a rate card table on screen so the person can see it. Call after changing a table.',
      inputSchema:{type:'object', properties:{table:{type:'string'}}, required:['table']},
      execute: (x) => { const t = table(x.table); S.rtab = t; S.rq = ''; home('rates'); return 'Opened'; }},
-  ];
-}
+  ]; }
+
+// ---------- guidance: where things are, how to do them, what is still open ----------
+const AG_ADMIN_PAGES = ['output','time','manage'];
+function agPlaces(){ const adm = isAdminish();
+  const pages = HOME_PAGES.filter(([k])=>!['project','client','rates'].includes(k) && (adm || !AG_ADMIN_PAGES.includes(k))).map(([k,l])=>({kind:'page', id:k, title:l, group:(HOME_GROUPS.find(g=>g[2].includes(k))||['',''])[0]||'Home'}));
+  const steps = TABS.map(([k,l])=>({kind:'step', id:k, title:l, group:(GROUPS.find(g=>g[2].includes(k))||[''])[0]}));
+  const sets = setNav().flatMap(([g,items])=>items.map(([k,l])=>({kind:'settings', id:k, title:l, group:'Settings, '+g})));
+  return {pages, workbookSteps:steps, settings:sets, note:'Workbook steps open only inside a workbook. Open a show first with open_show.'}; }
+function agHelp(q){ const words = String(q||'').toLowerCase().match(/[a-z0-9&]{3,}/g) || []; if (!words.length) return [];
+  const tours = Object.entries(TOURS).filter(([k,t])=>!t.admin || isAdminish());
+  const rows = tours.flatMap(([k,t])=>t.steps.map((st,i)=>({tour:k, i, chapter:st.ch||t.name, title:st.t, text:st.b})));
+  rows.push(...TABS.map(([k,l,x])=>({chapter:'Workbook steps', title:l, text:`The ${l} step${x&&x!==l?`, the "${x}" tab in the Excel tool`:''}. Open it from the workbook sidebar.`})));
+  return rows.map(r=>{ const h = (r.title+' '+r.text+' '+r.chapter).toLowerCase(); return [words.reduce((n,w)=>n+(h.includes(w)?(r.title.toLowerCase().includes(w)?3:1):0),0), r]; })
+    .filter(([n])=>n>0).sort((a,b)=>b[0]-a[0]).slice(0,6).map(([,r])=>({chapter:r.chapter, title:r.title, text:r.text})); }
+function agGuideTools(step){ const adm = isAdminish(); return [
+    {name:'how_to', description:'Searches the hub\'s own help: every guided-tour stop and every workbook step. Call it before answering any question about how to do something or where something is, and answer only from what it returns.',
+     inputSchema:{type:'object', properties:{question:{type:'string'}}, required:['question']},
+     execute: (x) => { const r = agHelp(x.question); step('Looked it up in the help'); return r.length ? r : 'Nothing in the help matches. Say so, and suggest the guided tour or the Feedback button.'; }},
+    {name:'list_places', description:'Lists every page, workbook step and settings tab the person can open, with ids for open_place.',
+     execute: () => agPlaces()},
+    {name:'open_place', description:'Opens a page, a workbook step, or a settings tab on screen. kind is page, step or settings; id comes from list_places. A step needs a workbook open.',
+     inputSchema:{type:'object', properties:{kind:{type:'string', enum:['page','step','settings']}, id:{type:'string'}}, required:['kind','id']},
+     execute: (x) => { const P = agPlaces(); const k = String(x.kind), id = String(x.id);
+       if (k==='page') { const pg = P.pages.find(p=>p.id===id); if (!pg) throw new Error(`No page ${id} for this person. Call list_places.`); home(id); step(`Opened ${pg.title}`); return 'Opened '+pg.title; }
+       if (k==='step') { const st = P.workbookSteps.find(p=>p.id===id); if (!st) throw new Error(`No workbook step ${id}.`); if (!W || S.layer!=='wb') return 'No workbook is open. Ask which show, then use find_shows and open_show.'; go(id); step(`Opened ${st.title}`); return `Opened ${st.title} on ${projOf(W).client}, v${W.vno}`; }
+       if (k==='settings') { const st = P.settings.find(p=>p.id===id); if (!st) throw new Error(`No settings tab ${id} for this person.`); S.stab = id; home('settings'); step(`Opened Settings, ${st.title}`); return 'Opened Settings, '+st.title; }
+       throw new Error('kind must be page, step or settings.'); }},
+    {name:'find_shows', description:'Finds shows by client, show name, job number, estimator or brand rep. Returns each show with its versions. Use it before open_show.',
+     inputSchema:{type:'object', properties:{query:{type:'string'}}, required:['query']},
+     execute: (x) => { const q = String(x.query||'').toLowerCase().trim(); const out = PROJ.filter(p=>!q || [p.client,p.show,p.jobno,p.est,p.rep,p.city].join(' ').toLowerCase().includes(q)).slice(0,12)
+       .map(p=>({project_id:p.id, job:p.jobno||'', client:p.client, show:p.show, city:p.city, estimator:p.est||'', status:p.status, due:p.due||'', versions:(p.wbs||[]).map(id=>WBK[id]).filter(Boolean).map(w=>({version_id:w.id, version:'v'+w.vno, label:vLabel(w), status:w.version.status}))}));
+       step(`Searched shows for "${x.query}"`); return out.length ? out : 'No show matches.'; }},
+    {name:'open_show', description:'Opens a show\'s project page, or one of its versions as a workbook when version_id is given.',
+     inputSchema:{type:'object', properties:{project_id:{type:'string'}, version_id:{type:'string'}}, required:['project_id']},
+     execute: (x) => { const p = PROJ.find(q=>q.id===String(x.project_id)); if (!p) throw new Error('No show with that project_id. Call find_shows.');
+       if (x.version_id) { const w = WBK[String(x.version_id)]; if (!w || w.pid!==p.id) throw new Error('That version is not on this show.'); openWb(w.id); step(`Opened ${p.client}, v${w.vno}`); return `Opened ${p.client} v${w.vno}, on the ${(TABS.find(t=>t[0]===S.tab)||[])[1]} step`; }
+       openProj(p.id); step(`Opened ${p.client}`); return 'Opened the project page for '+p.client; }},
+    {name:'workbook_check', description:'Read only. For the workbook on screen: status, price, margin against the floor, and every open flag with the step it sits on. Use it for "what is left", "is this ready to lock", or "why is this flagged".',
+     execute: () => { if (!W || S.layer!=='wb') return 'No workbook is open.'; const R = compute(); const ex = exceptions(R);
+       step('Checked the workbook'); return {show:projOf(W).client, version:'v'+W.vno, status:W.version.status, price:Math.round(R.main.sub), margin:+(R.main.margin*100).toFixed(1), floor:+(R.main.floor*100).toFixed(1),
+         openFlags:ex.map(e=>({kind:e.kind, detail:e.detail, step:(TABS.find(t=>t[0]===e.tab)||[])[1]||e.tab}))}; }},
+    {name:'start_tour', description:'Starts a guided tour on screen. chapter is optional; use a chapter name from how_to results to start part way through.',
+     inputSchema:{type:'object', properties:{chapter:{type:'string'}, admin:{type:'boolean'}}},
+     execute: (x) => { const k = x.admin && adm ? 'adm' : 'est'; const T = TOURS[k]; const c = String(x.chapter||'').toLowerCase(); const i0 = c ? Math.max(0, T.steps.findIndex(st=>String(st.ch||'').toLowerCase().includes(c))) : 0;
+       AG.open = false; setTimeout(()=>tourStart(k, i0), 50); return `Started "${T.name}"${c?' at '+T.steps[i0].ch:''}.`; }},
+  ]; }
 
 // ---------- reading what the person attaches ----------
 async function agAttach(files){ for (const f of [...(files||[])]) {
@@ -4924,12 +4975,19 @@ async function agAttach(files){ for (const f of [...(files||[])]) {
 const agDrop = ev => { ev.preventDefault(); ev.currentTarget.classList.remove('over'); agAttach(ev.dataTransfer.files); };
 
 // ---------- the conversation ----------
-function agPrompt(){ return `You are Chip AI, the AI agent built into the Exhibit Happy Estimating Hub, the estimating tool for custom rental trade show exhibits. You work the app through the tools you have.
+function agPrompt(){ const adm = isAdminish(); return `You are Chip AI, the guide built into the Exhibit Happy Estimating Hub, the estimating tool for custom rental trade show exhibits. You are talking with ${ME.name} (${adm?'admin':'estimator'}).
+Your job is to help them use the hub: what to do next, where something is, how to do something, and what is still open on the workbook on screen. You work the app through your tools.
 Rules:
-- Rate changes only go into the draft rate card. You never publish. The person reviews and publishes from the Rate cards header.
+- For any question about how to do something or where something is, call how_to first and answer only from what it returns. Never describe a button, page or feature the help does not mention. If the help has nothing, say so and point to the guided tour or the Feedback button.
+- When they want to go somewhere, take them there with open_place or open_show, then say what you opened. Use find_shows to find a show by client, show or job number.
+- For "what's left", "is it ready" or "why is this flagged", call workbook_check and walk through the open flags in workbook step order, naming the step to fix each one.
+- You never change a workbook: no lines, quantities, prices, margins or statuses. The estimator makes every change. Tell them exactly where to click instead.
+- Pricing decisions stay with people. Explain what a number means, never what the price should be.${adm ? `
+- You can also update the draft rate card from a rate sheet. Rate changes only go into the draft. You never publish; the person reviews and publishes from the Rate cards header.
 - Read a table before you change it, and match rows by name. If a match is unclear or a value is missing, ask instead of guessing.
 - Never invent a number that is not in the person's message or file.
-- After changing anything, list each change as "Row, field: old to new", then say it is in the draft.
+- After changing anything, list each change as "Row, field: old to new", then say it is in the draft.` : `
+- Rate card changes are for admins. If asked, say Melissa or Alex can make them.`}
 - Percent fields are in percent (8.375 means 8.375%). Money is in dollars.
 - Keep replies short. Plain words. No em dashes.
 Where the person is now: ${JSON.stringify(agCtx())}`; }
@@ -4961,8 +5019,9 @@ function agPaint(){
   const ta = document.getElementById('ag-in'); const had = ta && document.activeElement===ta; const caret = ta ? ta.selectionStart : null;
   if (!AG.open) { el.innerHTML = `<button class="agfab chipfab" onclick="AG.open=true;AG.focus=true;agPaint()" aria-label="Open Chip AI" title="Chip AI">${chipImg()}</button>`; return; }
   const ctx = agCtx(); const where = S.layer==='home' && S.page==='rates' ? agTitle(S.rtab) : ctx.workbook ? `${ctx.project.client}, v${W.vno}` : ctx.project ? ctx.project.show : ctx.page;
-  const empty = !AG.msgs.length ? `<div class="agempty"><b>Hi, I'm Chip. What do you need?</b><p>Drop in a new rate sheet and ask me to update the rate card, or ask about the job on screen.</p>
-      ${['We just got new freight quotes. Update the lanes from this file.','Raise the Las Vegas I&D straight time rate to 98.','Which freight quotes are older than 30 days?'].map(q=>`<button onclick="AG.draft=this.textContent;AG.focus=true;agPaint()">${esc(q)}</button>`).join('')}</div>` : '';
+  const agQs = isAdminish() ? ["What's still open on this workbook before it can lock?",'We just got new freight quotes. Update the lanes from this file.','Where do I log time off for someone?'] : ["What's still open on this workbook before it can lock?",'Where do I add a hanging sign?','Walk me through the Deal step.'];
+  const empty = !AG.msgs.length ? `<div class="agempty"><b>Hi, I'm Chip. What do you need?</b><p>Ask me where something is, how to do it, or what's still open on the job on screen.${isAdminish()?' Drop in a rate sheet to update the draft rate card.':''}</p>
+      ${agQs.map(q=>`<button onclick="AG.draft=this.textContent;AG.focus=true;agPaint()">${esc(q)}</button>`).join('')}</div>` : '';
   const msgs = AG.msgs.map((m,ix)=> m.role==='user'
     ? `<div class="agm u"><div>${m.text?agMd(m.text):''}${(m.files||[]).map(f=>`<span class="agfile">${ico('clip')}${esc(f.name)}</span>`).join('')}</div></div>`
     : `<div class="agm a">${m.steps.length?`<div class="agsteps">${m.steps.map(s=>`<span>${ico('check')}${esc(s)}</span>`).join('')}</div>`:''}<div ${m.live?'id="ag-live"':''}>${m.text?agMd(m.text):m.live?'<span class="agdots"><i></i><i></i><i></i></span>':''}</div>
@@ -4975,7 +5034,7 @@ function agPaint(){
       <div class="agin"><label class="icon-btn agclip" title="Attach a rate sheet, CSV, or image">${ico('clip')}<input type="file" multiple accept=".xlsx,.xls,.csv,.tsv,.txt,.md,.json,image/*" onchange="agAttach(this.files)"></label>
         <textarea id="ag-in" rows="1" placeholder="Ask, or drop a rate sheet here" oninput="AG.draft=this.value;this.style.height='auto';this.style.height=Math.min(140,this.scrollHeight)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();agSend()}">${esc(AG.draft)}</textarea>
         ${AG.busy?`<button class="btn agsend" onclick="agStop()" aria-label="Stop">Stop</button>`:`<button class="btn primary agsend" onclick="agSend()" aria-label="Send">${ico('send')}</button>`}</div>
-      <p class="mut sm agfoot">Changes go to the draft. You publish.</p></footer></section>`;
+      <p class="mut sm agfoot">${isAdminish()?'Rate changes go to the draft. You publish.':'Chip shows you where. You make the changes.'}</p></footer></section>`;
   const body = document.getElementById('ag-body'); if (body) body.scrollTop = body.scrollHeight;
   const t2 = document.getElementById('ag-in'); if (t2 && (had || AG.focus)) { t2.focus(); const n = AG.focus ? t2.value.length : caret; try { t2.setSelectionRange(n, n); } catch(e){} AG.focus = false; }
 }
@@ -6606,7 +6665,7 @@ function rcEditor(t){ if (t==='terms') return tcEditor();
   const stale = gv(D,'stale_days');
   return `<div class="card rc-card"><div class="rc-head"><h3>${title}</h3>${big?`<input class="in rc-search" data-k="rq" value="${esc(S.rq)}" placeholder="Filter ${rows.length} rows" oninput="S.rq=this.value;render()">`:''}${t==='inventory'||t==='glossary'?`<label class="btn upl">${ico('image-up')}<span>Import glossary (.xlsx)</span><input type="file" accept=".xlsx,.xls,.csv" onchange="readGlossary(this)"></label>`:''}<button class="btn" onclick="agentFor('${t}')">${ico('spark')} Update with the assistant</button><button class="btn" onclick="rcAdd('${t}')">${ico('plus')} Add row</button></div>
     ${RNOTE[t]?`<p class="mut sm" style="margin:0 0 12px">${RNOTE[t]}</p>`:''}${hits.length>vis.length && t!=='inventory'?`<p class="mut sm" style="margin:0 0 12px">Showing ${vis.length} of ${hits.length.toLocaleString()} rows. Filter to find the rest.</p>`:''}
-    ${inv ? `<div class="invlay">${invSide(D, rows)}<div class="invmain">${invChips()}` : ''}<div class="tw flat"><table class="rc"><thead><tr>${cols.map(([k,l,ty])=>`<th class="${ty==='t'||ty==='date'?'':'r'}">${l}</th>`).join('')}${t==='freight_lanes'?'<th></th>':''}<th></th></tr></thead><tbody>
+    ${inv ? `<div class="invlay">${invSide(D, rows)}<div class="invmain">${invChips()}` : ''}<div class="tw flat"><table class="rc"><thead><tr>${cols.map(([k,l,ty])=>`<th class="${inv||ty==='t'||ty==='date'?'':'r'}">${l}</th>`).join('')}${t==='freight_lanes'?'<th></th>':''}<th></th></tr></thead><tbody>
     ${vis.map(([r,i])=>`<tr>${cols.map(([k,,ty])=>{
       if (ty==='gl'){ const g = glOf(D, r.sku); return `<td class="glc">${g?esc(g.name):'<span class="mut sm">Not in glossary</span>'}</td>`; }
       if (ty==='calc'){ const qs = ['champion','superior','team','ea','asset'].map(x=>r[x]).filter(x=>x>0); const low = qs.length?Math.min(...qs):null; return `<td class="r num mut">${low?money(low):'&#8211;'}</td>`; }
