@@ -33,7 +33,7 @@ use the editor.
 
 ## Legacy prototype (Phase 1 port)
 
-- `public/legacy/` is read-only and arrives through Git: never edit, reformat, lint, minify, bundle, rename or recreate its files. Why: the port is pixel-identical only because it is the same bytes; verify against `public/legacy/checksums.json`.
+- `public/legacy/` holds the prototype's own files and may be edited directly (Alex, Dec 13 2026): change only the lines the request needs, never reformat, lint, minify, bundle or rename, and rewrite that file's size and SHA-256 prefix in `public/legacy/checksums.json` in the same change. Why: the files still arrive through Git and must keep matching the record.
 - Load `hub-app.js` then `hub-summary.js` as classic `<script src>` tags from `/legacy/`, in order, once per document; never import them. Why: inline `onclick` handlers and top-level `const`/`let` need one shared global scope, and a second run throws.
 - The date is set at load: `loader.ts` runs a copy of `hub-app.js` (a blob URL) whose `const TODAY = '…';` line holds today in America/Los_Angeles (`src/legacy/today.ts`, tested against the committed file); the file itself keeps its fixed date. Why: the file is replaced through Git and must keep matching `checksums.json`.
 - Link the legacy stylesheets with plain `<link>` tags; never `@import` or import them in JS. Why: Vite must not process them.

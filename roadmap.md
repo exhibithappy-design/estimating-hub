@@ -66,8 +66,10 @@
 # Dec 13: legacy update, one people list, Chip, notifications, feedback
 
 - [x] Legacy files match `checksums.json`; duplicate look rules removed from the override stylesheet.
-- [ ] Cross-department people are one live list in both data settings (built; browser check to do).
-- [ ] Team (estimator) photos are one live set in both data settings; edits save to live, admins only (Alex's answer, Dec 13).
-- [ ] Chip AI on Lovable AI: tool loop in the browser, signed-in only, 60 requests an hour, `chip_usage` log; "Claude" wording changed to Chip.
-- [ ] Notification center end to end; feedback and rate card notifications to admins only.
-- [ ] Feedback center end to end; Liz sees only her own notes.
+- [x] Cross-department people are one live list in both data settings. Checked as Melissa and Liz: the same 21 with photos, Sample data on and off; "Sample Rep" on a sample show stays plain text; an admin's edit with Sample data on goes to live; an estimator's sends nothing.
+- [x] Team (estimator) photos are one live set in both data settings; an admin's change with Sample data on goes to the live team row (Alex's answer, Dec 13).
+- [x] Chip AI on Lovable AI: tool loop in the browser, signed-in only, 60 questions an hour, `chip_usage` log; "Claude" wording changed to Chip. Checked as Liz (three questions) and as Alex (one draft rate raised, then undone).
+- [ ] Not checked: reaching the 60-an-hour limit for real, and sending an image to Chip.
+- [x] Notification center end to end on the sample set (Alex and Melissa); feedback and rate card notifications to admins only.
+- [x] Feedback center end to end with one real note as Liz, removed by id with audit log lines.
+- [ ] Still in the prototype's wording, left as is: the feedback thank-you says "In V3 it also lands in his email"; no email is sent.

@@ -20,9 +20,12 @@ export const Route = createFileRoute("/api/chip")({
           global: { headers: { Authorization: `Bearer ${token}` } },
           auth: { persistSession: false, autoRefreshToken: false },
         });
-        const { data: claims, error: claimsError } = await asUser.auth.getClaims(token);
-        const userId = claims?.claims.sub;
-        if (claimsError || !userId) return json(401, "Sign in to use Chip.");
+        // A token that is not one of ours can make the check throw; either way, no entry.
+        const userId = await asUser.auth
+          .getClaims(token)
+          .then(({ data, error }) => (error ? undefined : data?.claims.sub))
+          .catch(() => undefined);
+        if (!userId) return json(401, "Sign in to use Chip.");
         const staff = await asUser.rpc("is_staff");
         if (staff.error || staff.data !== true) return json(403, "Chip is for company staff.");
 

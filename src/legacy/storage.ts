@@ -890,9 +890,30 @@ const NO_MARKS = JSON.stringify({ doc: {}, read: [] });
 // the panel at the last look: a panel that had some and now has none was cleared.
 const cleared = perSet<string | null>(() => null);
 const noteCount = perSet(() => 0);
-// Admin-only notifications someone else caused (an estimator's feedback): saved, never shown
-// to them.
-const hiddenNotes = perSet<Doc[]>(() => []);
+// Admin-only notifications someone else caused (an estimator's feedback): saved to live for
+// the admins, whichever set was on screen, and never shown to the person who caused them.
+const hiddenNotes: Doc[] = [];
+
+async function sendHiddenNotes(): Promise<void> {
+  const notes = hiddenNotes.splice(0);
+  if (!notes.length) return;
+  // A plain insert: the sender may not read these rows, and an insert that names a conflict
+  // rule is checked against the read policy too, so it would be refused.
+  const { error } = await db.from("notifications").insert(
+    notes.map((n) => ({
+      dataset: "live",
+      id: n["id"],
+      created_at: typeof n["at"] === "string" ? n["at"] : new Date().toISOString(),
+      kind: typeof n["kind"] === "string" ? n["kind"] : null,
+      target: n["link"] ? JSON.stringify(n["link"]) : null,
+      doc: n,
+    })),
+  );
+  // 23505: already saved by an earlier try whose answer was lost.
+  if (!error || error.code === "23505") return;
+  hiddenNotes.push(...notes);
+  report(error);
+}
 
 /** This person's read list for a data set, noting a Clear all when it sees one. */
 function readOf(d: Dataset, notes: Doc[]): string[] {
@@ -933,10 +954,7 @@ function marksAfter(): void {
 async function syncNotesAndMarks(d: Dataset, set: DataSet): Promise<void> {
   if (!ctx) return;
   const notes = set.NOTES ?? [];
-  const hidden = hiddenNotes[d].splice(0);
-  const fresh = [...notes, ...hidden].filter(
-    (n) => typeof n["id"] === "string" && !base.notes[d].has(n["id"]),
-  );
+  const fresh = notes.filter((n) => typeof n["id"] === "string" && !base.notes[d].has(n["id"]));
   if (fresh.length) {
     const ok = await check(
       db.from("notifications").upsert(
@@ -955,7 +973,6 @@ async function syncNotesAndMarks(d: Dataset, set: DataSet): Promise<void> {
       ),
     );
     if (ok) fresh.forEach((n) => base.notes[d].add(String(n["id"])));
-    else hiddenNotes[d].push(...hidden);
   }
   // Marks and read state are this person's own, whoever they are viewing as.
   const mine = asDoc(set.MARKS)[ctx.self.key];
@@ -1639,6 +1656,7 @@ async function sync(): Promise<void> {
     if (dataset === "live") await syncViewTime(set);
     if (dataset === "live") await syncConfirmed(set);
   }
+  await sendHiddenNotes();
   await syncShared(st);
   // The two public pages are made from the live set, by the prototype's own functions.
   if (st.DMODE === "clean" && !frozen.has("live")) {
@@ -2263,7 +2281,7 @@ export function installStorage(): void {
     const made = now.NOTES?.[0];
     if (!made || made["kind"] !== kind) return;
     now.NOTES?.shift();
-    hiddenNotes[datasetOf(now.DMODE)].push(made);
+    hiddenNotes.push(made);
   };
 
   const scheduleSave = w.scheduleSave;

@@ -45,6 +45,22 @@
 - `window.EH_changePassword` (called by the prototype's Settings > Sign-in button) opens `src/legacy/password.ts`: a form on `<body>` built from the prototype's pop-up classes, sending `current_password` with the new one. Why: `#layer` is redrawn on every render, and Cloud requires the current password for a signed-in change.
 - Password emails are requested with `redirectTo` on the Hub's own domain (`ESTIMATING_HOST`), never `window.location.origin`. Why: a link asked for from a preview must still open the real site.
 - The emailed set-password and invite link is built by `passwordLink()` (`password-link.ts`): the Hub's own `/reset-password?token_hash=…&type=…`, never the sign-in service's link; the same email prints the 6-digit code. `/reset-password` sends the proof or the code only when "Set my password" is pressed. Why: mail scanners (Microsoft 365 Safe Links) open every link and used the one-time link up.
-- Our own look changes go in `public/hub-overrides.css`, linked after `hub-4.css` by the `/` route; markup is hidden or changed from the wrappers in `src/legacy/`. Why: `public/legacy/` stays as committed.
+- `public/hub-overrides.css` stays linked after `hub-4.css` and is empty: look changes now go into the prototype's own CSS, with `checksums.json` updated. Why: Alex folded the earlier overrides into the prototype and allows direct edits.
 - With a real account the tray's account menu has no user list for anyone (`accountMenu`); an admin's "View as" is the Dashboard picker. Why: Alex asked for the list out of the menu.
 - An account whose password was set for the person carries `set_own_password: true` in its user metadata; `authSubmit` then draws "Set your own password" (`first-password.ts`) in the sign-in screen before the app opens, holding the typed password in memory only. Saving, skipping, Change password and `/reset-password` each clear the mark. Why: asked once, and Cloud needs the current password for a signed-in change; the mark decides only what is shown.
+
+## One live list for people (Dec 13)
+
+- Cross-department people (`contacts`) are one live list shown in both data sets (`oneList`); the sample set gets a `DIR` built from it, and a sample show's own names stay plain text. Edits save to `dataset: "live"`, admins only when Sample data is on (`listSaves`). Why: Alex keeps one list of real people.
+- Team photos are one live set: sample team rows show the live row's photo (`mirrorLivePhotos`) and keep their own stored one (`teamDoc`); an admin's photo change with Sample data on goes to the live team row (`sendLivePhotos`). Why: same people, and the stored sample rows must not change.
+
+## Chip AI
+
+- `window.claude.use('sample')` is supplied by `src/legacy/chip.ts`: the tool loop runs in the browser, each model call goes to `/api/chip` (`src/lib/chip.server.ts`, Lovable AI). Why: the tools are the prototype's own functions and act on the screen.
+- `/api/chip` takes the session's bearer token, requires `is_staff`, allows `CHIP_HOURLY_LIMIT` questions an hour per person (a tool round inside a question is not counted again) and logs each call to `chip_usage` without any message text. Rules in `src/lib/chip-rules.ts`, tested.
+
+## Notifications and feedback
+
+- Both arrive live through the id-only doorbell (`ring_hub_note`, `ring_hub_feedback`) and are fetched afterwards (`takeNotes`, `takeFeedback`). Read marks and "Clear all" (`cleared:<time>` in `user_marks.read_notes`) are per person and data set.
+- `assistant` and `rates` notifications are for admins (`adminOnlyNote`, and the read policy). One an estimator causes is kept off their panel and sent to live with a plain insert (`sendHiddenNotes`). Why: an insert naming a conflict rule is checked against the read policy and refused.
+- Feedback is read by team admins and by its sender only.
