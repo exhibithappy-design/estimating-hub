@@ -119,10 +119,65 @@ describe("V2.5 benchmark parity with the unchanged prototype engine", () => {
     expect(visibility("2026-10-07")).toBe(true); // Due today.
     expect(visibility("2026-10-06")).toBe(true); // Overdue.
   });
-  it.todo(
-    "Chicago I&D: 31550.66 cost / 41015.86 price — requires V2.5 crew counts, hours and Genie amount",
-  );
-  it.todo(
-    "GC: Melissa's priced 20-line benchmark — uploaded template has blank quantities and rates",
-  );
+  it("I&D Chicago: three days at $211 straight time and $292 overtime, 10.25% install tax, no Genie", () => {
+    const id = runEngine(`
+      var chiW = clone(parityW); chiW.job.city='Chicago, IL'; chiW.idd.city='Chicago';
+      chiW.idd.tax=10.25; chiW.idd.genie=0;
+      chiW.idd.days=[
+        {kind:'Install',date:'2027-01-08',stP:4,stH:10,otP:4,otH:2},
+        {kind:'Install',date:'2027-01-09',stP:6,stH:8,otP:0,otH:0},
+        {kind:'Dismantle',date:'2027-01-13',stP:4,stH:8,otP:2,otH:3}];
+      compute(chiW,RC0).id;
+    `) as Result["id"];
+    expect(id.cost.toFixed(2)).toBe("31550.66");
+    expect(id.price.toFixed(2)).toBe("41015.86");
+  });
+  describe("GC math: each line is Qty x Rate x MU, sections add their lines, the total adds the sections", () => {
+    const lines = (mu2: number) => [
+      {
+        group: "Material Handling",
+        cat: "Material Handling - ADV Flooring",
+        qty: 2,
+        rate: 150,
+        mu: 1,
+      },
+      {
+        group: "Material Handling",
+        cat: "Material Handling - Show Site Properties",
+        qty: 3,
+        rate: 200,
+        mu: mu2,
+      },
+      { group: "Electrical Service", cat: "Electrical Service 20 amp", qty: 4, rate: 310, mu: 1 },
+    ];
+    const run = (mu2: number) => {
+      const gc = runEngine(
+        `var gcMathW=clone(parityW);gcMathW.gcT2=true;gcMathW.gc=${JSON.stringify(lines(mu2))};compute(gcMathW,RC0).gc;`,
+      ) as { rows: { group?: string; total: number }[]; total: number };
+      const section = (name: string) =>
+        gc.rows.filter((r) => r.group === name).reduce((sum, r) => sum + r.total, 0);
+      return {
+        rows: gc.rows.map((r) => r.total.toFixed(2)),
+        handling: section("Material Handling").toFixed(2),
+        electrical: section("Electrical Service").toFixed(2),
+        total: gc.total.toFixed(2),
+      };
+    };
+    it("with every MU at 1.00", () => {
+      expect(run(1)).toEqual({
+        rows: ["300.00", "600.00", "1240.00"],
+        handling: "900.00",
+        electrical: "1240.00",
+        total: "2140.00",
+      });
+    });
+    it("one MU at 1.20 moves only that line, its section and the total", () => {
+      expect(run(1.2)).toEqual({
+        rows: ["300.00", "720.00", "1240.00"],
+        handling: "1020.00",
+        electrical: "1240.00",
+        total: "2260.00",
+      });
+    });
+  });
 });
