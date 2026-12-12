@@ -4,7 +4,8 @@ import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { proposalHostRedirect } from "./legacy/storage-rules";
 
-const errorMiddleware = createMiddleware().server(async ({ next }) => {
+const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
+  if (new URL(request.url).pathname.startsWith("/lovable/")) return next();
   try {
     return await next();
   } catch (error) {
@@ -23,6 +24,7 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
 // same path on the Estimating Hub's own domain. The host comes from the request URL.
 const proposalHostMiddleware = createMiddleware().server(async ({ next, request }) => {
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/lovable/")) return next();
   const to = proposalHostRedirect(url.host, url.pathname, url.search);
   if (to) return new Response(null, { status: 302, headers: { location: to } });
   return next();

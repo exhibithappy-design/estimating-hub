@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,6 +28,7 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Legacy prototype (Phase 1 port)
@@ -64,3 +66,7 @@ use the editor.
 
 - Storage adapter, the public capacity link and proposal rooms: `src/legacy/AGENTS.md`. Why: saved work must match the prototype's, and no prices, reasons or workbooks may leak.
 - MCP server (`/mcp`, read tools, sign-in pages): `src/lib/mcp/AGENTS.md`. Why: tools must return what the app shows, as the signed-in person.
+
+## Authentication emails
+
+- Keep all six managed auth actions in the generated email handler; customize shared inline branding in `src/lib/email-templates/brand.tsx`, and pass `/lovable/*` through host middleware unchanged. Why: authentication emails must retain signature verification and serve without app redirects.
