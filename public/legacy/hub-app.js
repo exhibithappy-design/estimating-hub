@@ -5843,9 +5843,10 @@ function setAppear(){ const T = [['dual','Dual','Dark sidebar, light canvas. The
     <label class="setrow" style="margin-top:14px"><span><b>Start with the sidebar collapsed</b><small class="mut">More room for wide tables.</small></span><span class="tgl"><input type="checkbox" ${UI.col?'checked':''} onchange="toggleSide()"><i></i></span></label></div>`; }
 function setSignin(){ return setHead('Sign-in', 'How you get into the Estimating Hub.') + `<div class="card"><div class="setlist">
     <div class="setrow"><span><b>Account</b><small class="mut">${esc(ME.email)}</small></span><span class="tag synced">${esc(ME.role)}</span></div>
-    <div class="setrow"><span><b>Sign-in method</b><small class="mut">Your Exhibit Happy Microsoft 365 account, the same one as the Client Solutions Hub.</small></span><span class="tag">Single sign-on</span></div>
-    <div class="setrow"><span><b>Sessions</b><small class="mut">Sign out here to end your session on this computer.</small></span><button class="btn sm" onclick="signOut()">${ico('logout')} Sign out</button></div></div>
-    <p class="mut sm" style="margin:12px 0 0">Prototype: sign-in is a placeholder. The real sign-in comes with the hosted build.</p></div>`; }
+    <div class="setrow"><span><b>Password</b><small class="mut">You sign in with your work email and a password.</small></span><button class="btn sm" onclick="changePassword()">${ico('lock')} Change password</button></div>
+    <div class="setrow"><span><b>Sessions</b><small class="mut">Sign out here to end your session on this computer.</small></span><button class="btn sm" onclick="signOut()">${ico('logout')} Sign out</button></div></div></div>`; }
+// The live app supplies window.EH_changePassword. The prototype has no accounts to change.
+function changePassword(){ if (typeof window.EH_changePassword === 'function') return window.EH_changePassword(); toast('Password changes work once you sign in with your own account.'); }
 function setRates(){ const tab = !S.rtab || S.rtab==='profile' || S.rtab==='terms' ? 'global:general' : S.rtab;
   return setHead('Rate cards', 'Every rate the pricing engine uses. Edits save to a draft and go live when you publish.', `<div class="hbwrap">${rcBadges()}</div>`) + `<div class="card setrc">${rcBody(tab, 'set')}</div>`; }
 // Shared rate card body: folding groups on the left, the table on the right. Used by Settings and the workbook pop-up.
