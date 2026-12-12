@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { leaveProposalHost, showRoom } from "./public";
+import { showRoom } from "./public";
 
 declare global {
   interface Window {
@@ -16,8 +16,7 @@ export function PublicRoom({ slug }: { slug: string }) {
     window.__ehRoomLoad ??= showRoom(slug);
     window.__ehRoomLoad
       .then((result) => {
-        // On the proposal domain, an address that is not a room goes to the Estimating Hub.
-        if (result === "none" && !leaveProposalHost()) setMissing(true);
+        if (result === "none") setMissing(true);
       })
       .catch((error: unknown) => {
         console.error(error);

@@ -356,16 +356,23 @@ export function drawnOrEdit(
 // ---------- public pages ----------
 
 /** The address a proposal room is published at, as the prototype's cpLink() builds it. */
-export function roomSlug(client: string, jobNo: string): string {
+export function roomSlug(client: string, jobNo: string, key = ""): string {
   const name = client
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  return `${name}-${jobNo.replace(/\D/g, "")}`;
+  return `${name}-${jobNo.replace(/\D/g, "")}${key ? `-${key}` : ""}`;
 }
 
 /** Only letters, digits and dashes reach the database as a room address. */
-export const isRoomSlug = (value: string): boolean => /^[a-z0-9][a-z0-9-]{0,120}$/.test(value);
+export const isRoomSlug = (value: string): boolean =>
+  /^[a-z0-9][a-z0-9-]{0,120}-[0-9]+-[abcdefghjkmnpqrstuvwxyz23456789]{10}$/.test(value);
+
+/** Only a complete calendar date can become the shared inventory refresh date. */
+export const inventoryDate = (value: unknown): string | null =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayNumber(value) !== null
+    ? value
+    : null;
 
 /** A room is open through its valid-until day, and closed from the day after. */
 export const roomOpen = (validUntil: string, today: string): boolean =>
@@ -390,7 +397,13 @@ export function proposalHostRedirect(host: string, path: string, search = ""): s
   if (host.toLowerCase().split(":")[0] !== PROPOSAL_HOST) return null;
   if (SERVED_ON_PROPOSAL.test(path)) return null;
   const segment = path.replace(/\//g, "");
-  if (/^\/[^/]+\/?$/.test(path) && isRoomSlug(segment) && !APP_PAGES.includes(segment)) return null;
+  // Old and mistyped room addresses still show the unavailable page, never the staff app.
+  if (
+    /^\/[^/]+\/?$/.test(path) &&
+    /^[a-z0-9][a-z0-9-]*-\d+(?:-[a-z0-9]+)?$/.test(segment) &&
+    !APP_PAGES.includes(segment)
+  )
+    return null;
   if (/^\/room\/[^/]+\/?$/.test(path)) return null;
   return `https://${ESTIMATING_HOST}${path}${search}`;
 }
@@ -417,6 +430,10 @@ export function roomStamp(project: Doc): string | null {
     }
   }
   if (pubs.length === 0) return null;
-  const slug = roomSlug(String(project["client"] ?? ""), String(project["jobno"] ?? ""));
+  const slug = roomSlug(
+    String(project["client"] ?? ""),
+    String(project["jobno"] ?? ""),
+    String(project["roomKey"] ?? ""),
+  );
   return JSON.stringify([slug, pubs.sort((a, b) => a[0].localeCompare(b[0]))]);
 }

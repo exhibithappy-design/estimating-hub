@@ -13,7 +13,18 @@ import slide from "../../assets/22-auth-slide.jpg";
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
   head: () => ({
-    meta: [{ title: "Set your password · Estimating Hub" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "Set your password · Estimating Hub" },
+      { name: "description", content: "Set a new password for your Estimating Hub staff account." },
+      { property: "og:title", content: "Set your password · Estimating Hub" },
+      {
+        property: "og:description",
+        content: "Set a new password for your Estimating Hub staff account.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {

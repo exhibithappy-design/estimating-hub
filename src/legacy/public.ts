@@ -123,6 +123,7 @@ const ROOM =
   // The room is the whole page: it cannot be closed, and the staff-only bar is not part of it.
   " render = function () { if (!S.cp) S.cp = keep; keep = S.cp; draw(clientPage());" +
   " var L = document.getElementById('layer'), bar = L.querySelector('.cpint'); if (bar) bar.remove();" +
+  " var expired = L.querySelector('.cpexp'); if (expired) { var body = expired.closest('.cpbody'); if (body) body.classList.remove('proposal'); }" +
   " var wrap = L.querySelector('.cpwrap'); if (wrap) { wrap.setAttribute('aria-label', 'Proposal room'); if (drawn) wrap.classList.add('noanim'); } drawn = true; };" +
   " render(); })();";
 

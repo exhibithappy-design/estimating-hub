@@ -5,6 +5,7 @@ import {
   daysBetween,
   drawnOrEdit,
   isRoomSlug,
+  inventoryDate,
   proposalHostRedirect,
   roomOpen,
   roomSlug,
@@ -93,11 +94,15 @@ describe("what counts as an admin's edit in the sample set", () => {
 
 describe("proposal room address", () => {
   it("is the client's name and the job number's digits, as the Proposal step shows it", () => {
-    expect(roomSlug("Sample Co.", "SAMPLE-0101")).toBe("sample-co-0101");
-    expect(roomSlug("  Acme & Sons, Inc. ", "26-1234")).toBe("acme-sons-inc-261234");
+    expect(roomSlug("Sample Co.", "SAMPLE-0101", "abcdefghjk")).toBe("sample-co-0101-abcdefghjk");
+    expect(roomSlug("  Acme & Sons, Inc. ", "26-1234", "23456789ab")).toBe(
+      "acme-sons-inc-261234-23456789ab",
+    );
   });
   it("only accepts letters, digits and dashes", () => {
-    expect(isRoomSlug("sample-co-0101")).toBe(true);
+    expect(isRoomSlug("sample-co-0101-abcdefghjk")).toBe(true);
+    expect(isRoomSlug("sample-co-0101")).toBe(false);
+    expect(isRoomSlug("sample-co-0101-wrongkey")).toBe(false);
     for (const bad of ["", "-x", "Sample", "a/b", "a.b", "a b", "a%27"])
       expect(isRoomSlug(bad)).toBe(false);
   });
@@ -114,6 +119,7 @@ describe("proposal room address", () => {
     expect(first).toBe('["sample-co-0101",[["","2026-12-11T10:00:00Z"]]]');
     expect(roomStamp({ ...p, pub: { at: "2026-12-12T10:00:00Z" } })).not.toBe(first);
     expect(roomStamp({ ...p, jobno: "SAMPLE-0102" })).not.toBe(first);
+    expect(roomStamp({ ...p, roomKey: "abcdefghjk" })).not.toBe(first);
     expect(
       roomStamp({
         ...p,
@@ -122,6 +128,15 @@ describe("proposal room address", () => {
         pubc: { B: { at: "2" }, A: { at: "1" } },
       }),
     ).toBe('["sample-co-0101",[["A","1"],["B","2"]]]');
+  });
+});
+
+describe("shared inventory refresh date", () => {
+  it("accepts the admin's complete calendar date, not malformed values", () => {
+    expect(inventoryDate("2026-12-11")).toBe("2026-12-11");
+    expect(inventoryDate("2026-02-30")).toBeNull();
+    expect(inventoryDate("today")).toBeNull();
+    expect(inventoryDate(null)).toBeNull();
   });
 });
 

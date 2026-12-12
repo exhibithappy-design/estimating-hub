@@ -17,6 +17,7 @@ import {
   datasetOf,
   diff,
   drawnOrEdit,
+  inventoryDate,
   maySave,
   onRemoteSave,
   otherDataset,
@@ -42,6 +43,8 @@ import { todayIn } from "./today";
 const STORE_KEY = "eh-pw-v3-state-11"; // the prototype's STORE_KEY
 const LOCAL_KEY = "eh-pw-v3-state-11.local"; // the browser-only copy, set aside while signed in
 const OWNER_KEY = "eh-cloud-owner";
+const INVENTORY_KEY = "eh-inv-at";
+let sharedInventory: string | null = null;
 /** Which data set this browser was left on; cleared at sign-in, so that opens on live data. */
 export const MODE_KEY = "eh-hub-data-mode";
 const DATASETS: Dataset[] = ["sample", "live"];
@@ -116,6 +119,7 @@ interface LegacyWindow {
   setDataMode: (mode: Mode) => void;
   render: () => void;
   home: (page: string) => void;
+  setInvAt: () => void;
   normW: (w: Doc) => void;
   toast: (message: string) => void;
   deckPut: (id: string, buf: ArrayBuffer) => Promise<void>;
@@ -337,7 +341,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
       .order("seq")
       .limit(400),
     db.from("user_marks").select("dataset,doc,read_notes").eq("user_id", userId),
-    db.from("settings").select("doc").eq("key", "TCFG"),
+    db.from("settings").select("key,doc").in("key", ["TCFG", INVENTORY_KEY]),
     db.from("time_off").select("id,doc").order("created_at").order("id"),
     db.from("time_off_reasons").select("time_off_id,reason"),
     db.from("view_time").select("workbook_id,user_id,entries").eq("dataset", "live"),
@@ -369,7 +373,10 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   const teamRows = rows<{ name: string; doc: Doc }>(team);
   const contactRows = rows<{ id: string; doc: Doc }>(contacts);
   const feedbackRows = rows<{ id: string; doc: Doc }>(feedback);
-  const settingRows = rows<{ doc: Doc }>(settings);
+  const settingRows = rows<{ key: string; doc: Doc }>(settings);
+  sharedInventory = inventoryDate(settingRows.find((r) => r.key === INVENTORY_KEY)?.doc["date"]);
+  if (sharedInventory) localStorage.setItem(INVENTORY_KEY, sharedInventory);
+  else localStorage.removeItem(INVENTORY_KEY);
   const offRows = rows<{ id: string; doc: Doc | null }>(off);
   const reasonRows = rows<{ time_off_id: string; reason: string }>(reasons);
   const viewRows = rows<{ workbook_id: string; user_id: string; entries: unknown }>(viewed);
@@ -450,7 +457,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     offRows.filter((r) => r.doc).map((r) => ({ id: r.id, doc: r.doc })),
     reasonOf,
   );
-  const tcfg = settingRows[0]?.doc;
+  const tcfg = settingRows.find((r) => r.key === "TCFG")?.doc;
   const TCFG = mode === "clean" ? { ...(tcfg ?? { weekHrs: 30 }), ooo: liveOoo } : tcfg;
 
   for (const r of projectRows) {
@@ -550,7 +557,7 @@ const PUBLIC_BRIDGE =
   " return { doc: { today: TODAY, names: !!c.names, weekHrs: TCFG.weekHrs, team: team, ooo: ooo, rows: rows," +
   " faces: Object.keys(photos).map(function (k) { return photos[k].length; }).join('.') }, photos: photos }; }," +
   " roomRows: function (pid) { var pj = PROJ.find(function (p) { return p.id === pid; }); if (!pj || DMODE !== 'clean') return [];" +
-  " var address = slug(pj.client) + '-' + String(pj.jobno || '').replace(/\\D/g, ''), out = [];" +
+  " if (!pj.roomKey) return []; var address = slug(pj.client) + '-' + String(pj.jobno || '').replace(/\\D/g, '') + '-' + pj.roomKey, out = [];" +
   " (conceptsOf(pj) || [null]).forEach(function (c) { var pub = pubOf(pj, c), wb = pub && WBK[pub.wbId]; if (!pub || !wb) return;" +
   " var s = tlLive(pub.snap, wb), q = s.kind === 'ballpark' ? null : rwQuote(wb, s.total);" +
   " var rw = q ? { name: q.name, on: q.on, use: q.use, max: q.max, hard: q.hard, bal: q.bal, remain: q.remain, tier: q.tier, rate: q.rate, dbl: q.dbl," +
@@ -1699,6 +1706,45 @@ export function installStorage(): void {
   };
 
   installDecks();
+  // The legacy button stays unchanged; the shared value is saved before its success message.
+  const setInvAt = w.setInvAt;
+  w.setInvAt = () => {
+    if (!ctx?.admin) return;
+    const date = todayIn(new Date());
+    void enqueue(async () => {
+      if (
+        await check(
+          db.from("settings").upsert({ key: INVENTORY_KEY, doc: { date } }, { onConflict: "key" }),
+        )
+      ) {
+        sharedInventory = date;
+        setInvAt();
+      }
+    });
+  };
+  const refreshInventory = () => {
+    if (document.visibilityState !== "visible") return;
+    void enqueue(async () => {
+      const result = await db.from("settings").select("doc").eq("key", INVENTORY_KEY);
+      const date = inventoryDate(rows<{ doc: Doc }>(result)[0]?.doc["date"]);
+      if (date === sharedInventory) return;
+      sharedInventory = date;
+      if (date) localStorage.setItem(INVENTORY_KEY, date);
+      else localStorage.removeItem(INVENTORY_KEY);
+      w.render();
+    });
+  };
+  // One check per document, also on returning to a tab; no session or table data is broadcast.
+  const inventoryTimer = window.setInterval(refreshInventory, 15000);
+  document.addEventListener("visibilitychange", refreshInventory);
+  window.addEventListener(
+    "pagehide",
+    () => {
+      clearInterval(inventoryTimer);
+      document.removeEventListener("visibilitychange", refreshInventory);
+    },
+    { once: true },
+  );
   (ctx.admin ? DATASETS : (["live"] as Dataset[])).forEach(listen);
   // Leaving while a save is still on its way would lose it; the browser asks first.
   window.addEventListener("beforeunload", (event) => {

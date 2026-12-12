@@ -6,7 +6,8 @@ import { PublicRoom } from "../legacy/PublicRoom";
 // A published proposal room, open to anyone with its address until its valid-until date.
 // On the proposal domain the same page is served at /<address> (see $slug.tsx).
 export const Route = createFileRoute("/room/$token")({
-  head: () => publicHead("Proposal room · Exhibit Happy", "Your proposal from Exhibit Happy."),
+  head: () =>
+    publicHead("Published proposal · Exhibit Happy", "Your published proposal from Exhibit Happy."),
   component: RoomPage,
 });
 
