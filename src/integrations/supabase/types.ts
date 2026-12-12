@@ -645,6 +645,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      current_room_address: {
+        Args: { _project_id: string; _slug: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

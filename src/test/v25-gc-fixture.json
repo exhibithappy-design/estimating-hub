@@ -1,0 +1,142 @@
+[
+  {
+    "cat": "Material Handling - ADV Flooring",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Material Handling - ADV Hanging Sign",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Material Handling - Show Site Furniture",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Material Handling - Show Site Properties",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Hanging Sign Assembly INSTALL",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Hanging Sign Condor & Crew INSTALL",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Hanging Sign Condor & Crew DISMANTLE",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Hanging Sign Assembly DISMANTLE",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Hanging Sign Materials Allowance",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Service 5 amp",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Service 10 amp",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Service 20 amp",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Service 20 amp (24 Hr)",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Materials",
+    "qty": 0,
+    "rate": 45,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Floor Work INSTALL",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Booth Work INSTALL",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Booth Work DISMANTLE",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Electrical Floor Work DISMANTLE",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Internet",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  },
+  {
+    "cat": "Cleaning",
+    "qty": 0,
+    "rate": 0,
+    "mu": 1,
+    "expected": 0
+  }
+]
