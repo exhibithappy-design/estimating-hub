@@ -60,10 +60,7 @@ use the editor.
 - Time off reasons live in `time_off_reasons`, apart from `time_off`. Why: fewer people may read the reason than the dates.
 - Large seed or data SQL is generated into a `.sql` file and applied with the migration tool's `source_path`, never retyped. Why: retyping 300 KB of JSON drifts.
 
-## Storage (Lovable Cloud adapter)
+## More rules, by folder
 
-- The storage adapter's rules are in `src/legacy/AGENTS.md`; read them before changing `src/legacy/storage.ts` or `storage-rules.ts`. Why: they keep saved work identical to the prototype's and safe between people.
-
-## Public pages
-
-- The capacity link and proposal rooms are drawn by the legacy scripts from published copies; rules in `src/legacy/AGENTS.md`. Why: no prices, reasons or workbooks may leak.
+- Storage adapter, the public capacity link and proposal rooms: `src/legacy/AGENTS.md`. Why: saved work must match the prototype's, and no prices, reasons or workbooks may leak.
+- MCP server (`/mcp`, read tools, sign-in pages): `src/lib/mcp/AGENTS.md`. Why: tools must return what the app shows, as the signed-in person.

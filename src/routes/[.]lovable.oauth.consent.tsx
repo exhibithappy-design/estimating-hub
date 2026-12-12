@@ -2,7 +2,8 @@ import { createFileRoute, redirect, type ErrorComponentProps } from "@tanstack/r
 import { useEffect, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { AuthPage, authPageLinks } from "@/legacy/AuthPage";
+import { AuthPage } from "@/legacy/AuthPage";
+import { authPageLinks } from "@/legacy/auth-page-links";
 
 // Where an outside app (Claude) sends a person to allow it to read the Hub as them.
 // The sign-in service owns the tokens; this page only shows the request and records the answer.

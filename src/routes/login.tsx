@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { AuthPage, authPageLinks } from "@/legacy/AuthPage";
+import { AuthPage } from "@/legacy/AuthPage";
+import { authPageLinks } from "@/legacy/auth-page-links";
 import { isCompanyEmail } from "@/legacy/auth-rules";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 

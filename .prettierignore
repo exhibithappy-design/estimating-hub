@@ -8,3 +8,4 @@ bun.lock
 routeTree.gen.ts
 public/legacy
 src/lib/mcp/engine-bridge.js
+src/integrations/supabase

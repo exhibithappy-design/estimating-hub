@@ -5,19 +5,6 @@ import logoDark from "../../assets/19-auth-logo.svg";
 import logoLight from "../../assets/20-auth-logo.svg";
 import slide from "../../assets/22-auth-slide.jpg";
 
-/** Head links for a React page that must look like the prototype's sign-in screen. */
-export const authPageLinks = [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  {
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap",
-  },
-  { rel: "stylesheet", href: "/legacy/hub-1.css" },
-  { rel: "stylesheet", href: "/legacy/hub-2.css" },
-  { rel: "stylesheet", href: "/legacy/hub-3.css" },
-  { rel: "stylesheet", href: "/legacy/hub-4.css" },
-];
-
 /** The sign-in screen's frame, drawn with its own classes from the legacy stylesheets. */
 export function AuthPage({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
