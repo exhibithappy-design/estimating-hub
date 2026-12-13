@@ -1,7 +1,7 @@
 # Dec 13: exact supplied Chip icons
 
 - [x] Replace favicon and all installed icon files byte for byte; version links to avoid the old cached drawing.
-- [ ] Verify icon URLs, publish, and confirm the published files match the upload.
+- [x] Preview and published icon URLs return the exact 56,305-byte upload (SHA-256 ef4e7535…); live manifest and links verified, 170 tests pass.
 
 # Live data safety (built and checked; waits on Alex)
 
