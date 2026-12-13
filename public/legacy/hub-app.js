@@ -5609,17 +5609,17 @@ IC['link'] = '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1
 IC['ext'] = '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
 // The link's code: 24 random characters (Dec 13 2026). A code made before then keeps working until someone makes a new link.
 function capTok(){ const a = 'abcdefghijklmnopqrstuvwxyz0123456789', r = new Uint32Array(24); try { crypto.getRandomValues(r); } catch(e) { for (let i=0;i<24;i++) r[i] = Math.floor(Math.random()*1e9); } return Array.from(r, x => a[x % a.length]).join(''); }
-const capCfg = () => { TCFG.cap = TCFG.cap || {on:true, names:false, token:capTok()}; return TCFG.cap; };
+const capCfg = () => { TCFG.cap = TCFG.cap || {on:true, names:true, token:capTok()}; return TCFG.cap; };
 // The public page lives on the estimating domain at /capacity/<code>; a preview address still hands out the real one.
 const capBase = () => /(^|\.)exhibithappy\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin : 'https://estimating.exhibithappy.com';
 const capUrl = () => `${capBase()}/capacity/${capCfg().token}`;
-function capSet(k, v){ if (!can('team.output')) return; const c = capCfg(); if (k==='reset') { S.capreset = false; c.token = capTok(); toast('New link made. The old one no longer opens.'); } else c[k] = v; scheduleSave(); render(); }
+function capSet(k, v){ if (!can('team.output')) return; const c = capCfg(); if (k==='reset') { S.capreset = false; c.token = capTok(); c.names = true; toast('New link made. The old one no longer opens.'); } else c[k] = v; scheduleSave(); render(); }
 function capCopy(){ const u = capUrl(); try { navigator.clipboard.writeText(u); toast('Link copied.'); } catch(e){ toast('Copy did not work here. Select the link and copy it.'); } }
 function capPop(){ if (!S.cappop) return ''; const c = capCfg();
   return `<div class="popscrim" onclick="S.cappop=false;S.capreset=false;render()"></div><div class="pop cappop" role="dialog" aria-label="Share department capacity" onclick="event.stopPropagation()">
     <div class="poph"><b>Share department capacity</b><span class="mut sm">A read-only page anyone with the link can open, no sign-in. It shows load, dates, and status. Never prices.</span></div>
     <label class="capsw"><span><b>Public link</b><small>${c.on?'On. Anyone with the link can view.':'Off. The link shows nothing.'}</small></span><button class="capt${c.on?' on':''}" role="switch" aria-checked="${c.on}" aria-label="Public link" onclick="capSet('on', ${!c.on})"><i></i></button></label>
-    <label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>
+    <label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown. Client and show names are visible to anyone with the link.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>
     <div class="caplink${c.on?'':' off'}"><span>${ico('link')}</span><input class="in" readonly value="${esc(capUrl())}" onclick="this.select()" aria-label="Public link">
       <button class="btn sm icb" aria-label="Copy link" data-tip="Copy link" onclick="capCopy()" ${c.on?'':'disabled'}>${ico('copy')}</button>
       <button class="btn sm icb" aria-label="Open" data-tip="Open" onclick="window.open(capUrl(), '_blank', 'noopener')" ${c.on?'':'disabled'}>${ico('ext')}</button>

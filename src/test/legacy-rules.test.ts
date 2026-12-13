@@ -95,6 +95,11 @@ describe("the public capacity link", () => {
     expect(source).toContain("location.replace('/capacity/'+m[1])");
     expect(source).not.toContain("#capacity-${");
   });
+
+  it("shows client and show names from the start, and again on every new link", () => {
+    expect(lineStarting("const capCfg = ")).toContain("{on:true, names:true, token:capTok()}");
+    expect(lineStarting("function capSet(")).toContain("c.token = capTok(); c.names = true;");
+  });
 });
 
 describe("sign-in", () => {
