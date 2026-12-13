@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { legacyScriptPreloads, legacyStyleLinks } from "../legacy/files";
 import { LegacyShell } from "../legacy/LegacyShell";
 
 const TITLE = "Estimating Hub - Exhibit Happy";
@@ -16,6 +17,8 @@ export const Route = createFileRoute("/")({
       { title: TITLE },
       { name: "description", content: DESCRIPTION },
       { name: "claude:viewport-fit-sides", content: "cover" },
+      // The dark sidebar's colour, for the installed app's title bar.
+      { name: "theme-color", content: "#1a1a1a" },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
@@ -38,12 +41,11 @@ export const Route = createFileRoute("/")({
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap",
       },
-      { rel: "stylesheet", href: "/legacy/hub-1.css" },
-      { rel: "stylesheet", href: "/legacy/hub-2.css" },
-      { rel: "stylesheet", href: "/legacy/hub-3.css" },
-      { rel: "stylesheet", href: "/legacy/hub-4.css" },
+      ...legacyStyleLinks(),
       // Our own changes on top of the prototype's look; the legacy files stay as committed.
       { rel: "stylesheet", href: "/hub-overrides.css" },
+      ...legacyScriptPreloads(),
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     ],
   }),
   component: LegacyShell,

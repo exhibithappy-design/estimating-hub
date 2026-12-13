@@ -1,5 +1,7 @@
 // The head every public page shares: the prototype's own stylesheets, as plain links, and a
 // request to search engines not to list the page.
+import { legacyScriptPreloads, legacyStyleLinks } from "./files";
+
 export function publicHead(title: string, description: string) {
   return {
     meta: [
@@ -17,10 +19,8 @@ export function publicHead(title: string, description: string) {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap",
       },
-      { rel: "stylesheet", href: "/legacy/hub-1.css" },
-      { rel: "stylesheet", href: "/legacy/hub-2.css" },
-      { rel: "stylesheet", href: "/legacy/hub-3.css" },
-      { rel: "stylesheet", href: "/legacy/hub-4.css" },
+      ...legacyStyleLinks(),
+      ...legacyScriptPreloads(),
     ],
   };
 }

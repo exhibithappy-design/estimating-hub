@@ -148,6 +148,7 @@ describe("the proposal domain serves proposal rooms only", () => {
       "/sample-co-0101",
       "/room/sample-co-0101",
       "/legacy/hub-2.css",
+      "/legacy/img/chip-light.png",
       "/assets/index-abc.js",
       "/favicon.ico",
       "/_serverFn/abc",

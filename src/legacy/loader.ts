@@ -5,13 +5,13 @@
 
 import { hasSession, installAuthHooks, prepareSession } from "./auth";
 import { installFeedbackShots } from "./feedback-shots";
+import { LEGACY_SCRIPTS, LEGACY_STYLES, legacyUrl } from "./files";
 import { installStorage } from "./storage";
 import { todayIn, withToday } from "./today";
 import { offerTourOnce } from "./tour-prompt";
 
-const BASE = "/legacy/";
-const STYLES = ["hub-1.css", "hub-2.css", "hub-3.css", "hub-4.css"] as const;
-const SCRIPTS = ["hub-app.js", "hub-summary.js"] as const;
+const STYLES = LEGACY_STYLES;
+const SCRIPTS = LEGACY_SCRIPTS;
 
 declare global {
   interface Window {
@@ -23,7 +23,7 @@ declare global {
 function styleReady(file: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const link = document.querySelector<HTMLLinkElement>(
-      `link[rel="stylesheet"][href="${BASE}${file}"]`,
+      `link[rel="stylesheet"][href="${legacyUrl(file)}"]`,
     );
     if (!link) {
       reject(new Error(`Legacy stylesheet link missing: ${file}`));
@@ -46,7 +46,7 @@ const DATED = "hub-app.js";
 const sources = new Map<string, string>();
 
 async function prepareScript(file: string, today: string): Promise<void> {
-  const response = await fetch(BASE + file);
+  const response = await fetch(legacyUrl(file));
   if (!response.ok) throw new Error(`Legacy script failed: ${file} ${response.status}`);
   if (file !== DATED) {
     await response.blob();
@@ -65,7 +65,7 @@ async function prepareScript(file: string, today: string): Promise<void> {
 function runScript(file: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = sources.get(file) ?? BASE + file;
+    script.src = sources.get(file) ?? legacyUrl(file);
     script.async = false;
     script.addEventListener("load", () => resolve(), { once: true });
     script.addEventListener("error", () => reject(new Error(`Legacy script failed: ${file}`)), {
@@ -114,7 +114,7 @@ async function runScriptsLikeParser(beforeFirstRender: () => boolean): Promise<v
 }
 
 function fetchShell(): Promise<string> {
-  return fetch(BASE + "shell.html").then((r) => {
+  return fetch(legacyUrl("shell.html")).then((r) => {
     if (!r.ok) throw new Error(`Legacy shell failed: ${r.status}`);
     return r.text();
   });

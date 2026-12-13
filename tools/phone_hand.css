@@ -1,0 +1,35 @@
+@media (max-width:820px){
+/* Tap targets: nothing a finger presses is under 40 px. */
+button,select,textarea,summary,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=hidden]){min-height:40px!important}
+button,input.cell,input.in{min-width:40px!important}
+.chk{min-height:40px;min-width:40px} .chk:has(>input:only-child){justify-content:center}
+/* Kept at their own size: text links and small marks (the area that takes the press grows
+   instead, below), marks that are part of a drawing (Gantt bars, timeline dots, slide dots,
+   drag grips), and buttons that hold several lines of text. */
+.linkbtn,.seedsw,.auth .afl button,.qbarb,.cpdot,.tlrd,.tlgrip,.msdot,.bdate,.nitem,.ctitle{min-height:auto!important;min-width:auto!important}
+.setnav button{flex:none}
+.ask .in{flex:1;min-width:0!important} .ask .btn{flex:none}
+.linkbtn,.auth .afl button,.seedsw,.msdot,.bdate,.cpdot{position:relative}
+.linkbtn::after,.auth .afl button::after,.seedsw::after,.msdot::after,.bdate::after,.nbtn::after,.cpdot::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:40px;transform:translateY(-50%)}
+.nbtn::after,.cpdot::after{left:-8px;right:-8px}
+.auth .afl button::after{top:auto;bottom:-4px;transform:none}
+.qpt>.linkbtn{padding-top:10px;padding-bottom:10px;margin-top:-10px;margin-bottom:-10px}
+/* The price bar that follows a workbook down the page: labels in plain case so both fit. */
+#sumdock{height:auto;min-height:46px;gap:2px;padding:0 4px} #sumdock .sdk{padding:4px 6px} #sumdock .sdk span{text-transform:none;letter-spacing:0}
+/* Wide tables and the Gantt scroll inside their own box; nothing is cut short or drawn over. */
+.maintb{min-width:980px} .maintb th{white-space:normal;text-overflow:clip;overflow:visible}
+a.deckchip{min-height:40px}
+/* Line-item tables: the name column kept its share only on a wide screen and closed to nothing here. */
+table.fixt{min-width:940px} table.gfxtb{min-width:1040px}
+.invlay{grid-template-columns:minmax(0,1fr)}
+.qgant{overflow-x:auto} .qgh,.qgr{grid-template-columns:150px minmax(0,1fr);min-width:820px}
+.qgh .qglab,.qgr .qglab{position:sticky;left:0;z-index:5;overflow:hidden;background:var(--eh-surface)} .qgh .qglab{background:var(--eh-surface-2)}
+.qcm{overflow-x:auto} .qcdow,.qwk{min-width:760px}
+/* The rate card: its list of sections sits above the rates instead of beside them. */
+.modal.rcm2 .rcm2body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.modal.rcm2 .rcm2nav{max-height:30vh;border-right:0;border-bottom:1px solid var(--eh-border)} .modal.rcm2 .rcm2main{padding:14px}
+}
+@media (max-width:480px){
+/* The price bar on a phone: the Summary button keeps its icon, so the price and the margin show in full. */
+#sumdock .sdbtn.sdsum span{display:none!important}
+}

@@ -59,3 +59,612 @@
 #sumcard.min .sch b i{font-style:normal;color:var(--eh-muted);font-weight:500;margin-left:6px}
 .wbt.on{border-color:var(--eh-pink);box-shadow:inset 0 0 0 1px var(--eh-pink)} .wbt.on svg{color:var(--eh-pink)}
 @media (prefers-reduced-motion:reduce){#sumdock,#sumcard{transition:none;animation:none}}
+
+/* "New version available": shown by the installed app when a newer version has been published */
+.toast.uptoast{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;bottom:max(72px,calc(env(safe-area-inset-bottom,0px) + 72px));z-index:100002;white-space:nowrap}
+.toast.uptoast button{border:0;border-radius:999px;padding:7px 14px;background:var(--eh-pink);color:#fff;font:inherit;font-weight:600;cursor:pointer} .toast.uptoast button:hover{background:var(--eh-pink-dark)}
+
+/* ===== Motion (Dec 13 2026). Short fades and slides, under 250 ms, ease-out; transform and opacity only, so nothing shifts.
+   The page animates once per page or step change (render() adds .pgin), pop-ups once when they open (.noanim on a re-draw).
+   Off during a guided tour (html.ehtouring) and when the system asks for reduced motion. ===== */
+@media (prefers-reduced-motion:no-preference){
+@keyframes ehup{from{opacity:0;transform:translateY(6px)}}
+@keyframes ehfade{from{opacity:0}}
+@keyframes ehtoast{from{opacity:0;transform:translate(-50%,8px)}}
+@keyframes ehside{from{opacity:0;transform:translateX(-14px)}}
+html:not(.ehtouring) #main.pgin>*{animation:ehup 170ms cubic-bezier(.16,1,.3,1) both}
+html:not(.ehtouring) #main.pgin>*:nth-child(2){animation-delay:20ms} html:not(.ehtouring) #main.pgin>*:nth-child(3){animation-delay:40ms}
+html:not(.ehtouring) #main.pgin>*:nth-child(4){animation-delay:55ms} html:not(.ehtouring) #main.pgin>*:nth-child(n+5){animation-delay:70ms}
+html:not(.ehtouring) .npanel,html:not(.ehtouring) .pop,html:not(.ehtouring) .umenu{animation:ehup 150ms cubic-bezier(.16,1,.3,1)}
+html:not(.ehtouring) .scrim,html:not(.ehtouring) .popscrim,html:not(.ehtouring) .fsm{animation:ehfade 150ms ease-out}
+.toast{animation:ehtoast 180ms cubic-bezier(.16,1,.3,1)}
+#agent.agin .agpanel{animation:ehup 180ms cubic-bezier(.16,1,.3,1)}
+.shell.mopen .side{animation:ehside 200ms cubic-bezier(.16,1,.3,1)}
+.btn,.wbt,.icon-btn,.nav button,.setnav button,.seg button,.tag,.qcd,.nitem{transition:background-color 140ms ease-out,border-color 140ms ease-out,color 140ms ease-out,box-shadow 140ms ease-out}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}}
+/* ===== Phone and tablet: written by tools/phone_css.py, do not edit by hand ===== */
+@media (max-width:820px){
+.product{font-size:14px}
+.sjob b{font-size:14px}
+.sjob span{font-size:14px}
+.nav-label{font-size:14px}
+.collapsed .nav-label{font-size:14px}
+.nav button{font-size:14px}
+.nav .c{font-size:14px}
+.proto{font-size:14px}
+.jf small{font-size:14px}
+.jf b{font-size:14px}
+.status{font-size:14px}
+.sumbar span{font-size:14px}
+.eyebrow{font-size:14px}
+.btn{font-size:14px}
+.lbl{font-size:14px}
+table{font-size:14px}
+th{font-size:14px}
+.src{font-size:14px}
+.sched .c{font-size:14px}
+.sched .h{font-size:14px}
+.pill{font-size:14px}
+.toast{font-size:14px}
+.back{font-size:14px}
+.tag{font-size:14px}
+.wbmain .meta{font-size:14px}
+.wbnums small{font-size:14px}
+.hbar{font-size:14px}
+.dbar{font-size:14px}
+table.sm{font-size:14px}
+.pick span{font-size:14px}
+.sel-menu button{font-size:14px}
+.cell{font-size:14px}
+input[type=date].cell{font-size:14px}
+.unitwrap i{font-size:14px}
+.chk{font-size:14px}
+.notice{font-size:14px}
+.saved{font-size:14px}
+.proto .linkbtn{font-size:14px}
+.sm{font-size:14px}
+tr.sub td{font-size:14px}
+.rc-label{font-size:14px}
+.rc-tab{font-size:14px}
+.crumbs{font-size:14px}
+.vstack i{font-size:14px}
+.pdp-step .n{font-size:14px}
+.pdp-step b{font-size:14px}
+.vbadge{font-size:14px}
+pre.code{font-size:14px}
+.letters button{font-size:14px}
+.tstep .dot{font-size:14px}
+.tstep b{font-size:14px}
+.tstep .sub{font-size:14px}
+.hubtag{font-size:14px}
+.mtabs button{font-size:14px}
+.nh{font-size:14px}
+.nlist{font-size:14px}
+.nlist.sm{font-size:14px}
+.chip{font-size:14px}
+.ts{font-size:14px}
+.tl b{font-size:14px}
+.coverhint{font-size:14px}
+.vlinks{font-size:14px}
+.glc{font-size:14px}
+.seg button{font-size:14px}
+.bnode b{font-size:14px}
+.bdate{font-size:14px}
+.rev{font-size:14px}
+.conn .chip{font-size:14px}
+.msdot{font-size:14px}
+.gdays{font-size:14px}
+.gv{font-size:14px}
+.glegend{font-size:14px}
+.calclear{font-size:14px}
+.deckchip{font-size:14px}
+.bsn{font-size:14px}
+.bsv{font-size:14px}
+.bschip{font-size:14px}
+.bsloose{font-size:14px}
+.dzhint{font-size:14px}
+.dzhint small{font-size:14px}
+.uav{font-size:14px}
+.ut b{font-size:14px}
+.ut small{font-size:14px}
+.phcap{font-size:14px}
+.phclient{font-size:14px}
+.stbadge{font-size:14px}
+.stmenu button{font-size:14px}
+.hbadge{font-size:14px}
+.hrow{font-size:14px}
+.sampletag{font-size:14px}
+.sampletag .saved{font-size:14px}
+.sampletag .linkbtn{font-size:14px}
+.agpanel header small{font-size:14px}
+.agempty p{font-size:14px}
+.agempty button{font-size:14px}
+.agm{font-size:14px}
+.agsteps{font-size:14px}
+.agchg{font-size:14px}
+.agchg b{font-size:14px}
+.agfile{font-size:14px}
+.agin textarea{font-size:14px}
+.agfoot{font-size:14px}
+.avt b{font-size:14px}
+.avt small{font-size:14px}
+.ntext{font-size:14px}
+.nitem small{font-size:14px}
+.umh{font-size:14px}
+.umenu .usw{font-size:14px}
+.umenu .usw small{font-size:14px}
+.wkchart b{font-size:14px}
+.wkchart span{font-size:14px}
+.loadrow{font-size:14px}
+.mkprog{font-size:14px}
+.mkopt{font-size:14px}
+.mkopt kbd{font-size:14px}
+.mkline .chk span{font-size:14px}
+.mklink{font-size:14px}
+.seedsw{font-size:14px}
+.qstats>div span{font-size:14px}
+.qav{font-size:14px}
+.qav.sm{font-size:14px}
+.qav.xs{font-size:14px}
+.qdates{font-size:14px}
+.qdates .lbl{font-size:14px}
+.qstate{font-size:14px}
+.qturn{font-size:14px}
+.btn.sm{font-size:14px}
+.qlegend{font-size:14px}
+.qglab{font-size:14px}
+.qglab b{font-size:14px}
+.qbarb{font-size:14px}
+.qld{font-size:14px}
+.qmore{font-size:14px}
+.qdn{font-size:14px}
+.qev{font-size:14px}
+.qside b{font-size:14px}
+.flp{font-size:14px}
+.crumbs .linkbtn{font-size:14px}
+.tright .saved{font-size:14px}
+.tbar .seedsw{font-size:14px}
+.seedgrp .linkbtn{font-size:14px}
+.tchip{font-size:14px}
+.tchip .linkbtn{font-size:14px}
+.qtile span{font-size:14px}
+.qlv{font-size:14px}
+.qun{font-size:14px}
+.tchart b{font-size:14px}
+.tchart span{font-size:14px}
+.qmini span{font-size:14px}
+.qbh{font-size:14px}
+.qnext{font-size:14px}
+.ppline{font-size:14px}
+.pd{font-size:14px}
+.flmiss ul{font-size:14px}
+.qwin{font-size:14px}
+.qwin .lbl{font-size:14px}
+.qwin .qdue{font-size:14px}
+.qrpg{font-size:14px}
+.qrph{font-size:14px}
+.qrpl button{font-size:14px}
+.invside .in{font-size:14px}
+.invc,.invs{font-size:14px}
+.invc b,.invs b{font-size:14px}
+.invs{font-size:14px}
+.invf{font-size:14px}
+.invpath{font-size:14px}
+.pubgauge small{font-size:14px}
+.capsw small{font-size:14px}
+.caplink .in{font-size:14px}
+.qasm{font-size:14px}
+.qpick b{font-size:14px}
+.qpick small{font-size:14px}
+.qstbtn{font-size:14px}
+.nppop textarea{font-size:14px}
+.cell.sectitle{font-size:14px}
+.whyrow select{font-size:14px}
+.itemimg{font-size:14px}
+.kindtag{font-size:14px}
+.taxnote{font-size:14px}
+.linkbtn.sm{font-size:14px}
+.osnote{font-size:14px}
+.wbt{font-size:14px}
+.wbt b{font-size:14px}
+.nbtn .ncount{font-size:14px}
+.nhd b{font-size:14px}
+.nbody p{font-size:14px}
+.nadd textarea,.nent textarea{font-size:14px}
+.qav.nav{font-size:14px}
+.swcustom .cell{font-size:14px}
+.tstat small{font-size:14px}
+.tgrid small{font-size:14px}
+.tman{font-size:14px}
+.jrsum{font-size:14px}
+.dtile small{font-size:14px}
+.dtile>span{font-size:14px}
+.dchip{font-size:14px}
+.dpin b{font-size:14px}
+.fsmh small{font-size:14px}
+.fst small{font-size:14px}
+.fst span{font-size:14px}
+.sreft,.sax{font-size:14px}
+.sval{font-size:14px}
+.ssvg:not(.big) .sval{font-size:14px}
+.smo{font-size:14px}
+.ssvg:not(.big) .smo{font-size:14px}
+.sst{font-size:14px}
+.sqt{font-size:14px}
+.slg{font-size:14px}
+.fsv small{font-size:14px}
+.fsg small{font-size:14px}
+.fsg span{font-size:14px}
+.nbf em{font-size:14px}
+.nbfi3 i{font-size:14px}
+.dwhy .advmv b{font-size:14px}
+.dwhy .advmv small{font-size:14px}
+.slg.sm{font-size:14px}
+.sval.lo{font-size:14px}
+.fsv p{font-size:14px}
+.dwarn{font-size:14px}
+.dpre button span{font-size:14px}
+.dsm small{font-size:14px}
+.dverd{font-size:14px}
+.dadv summary,.dsplit summary{font-size:14px}
+.req{font-size:14px}
+.dgrid small{font-size:14px}
+.dstat{font-size:14px}
+.back.two .bk2 b{font-size:14px}
+.back.two .bk2 small{font-size:14px}
+.npanel header .btn.sm{font-size:14px}
+.whyin .sel button,.whyin select{font-size:14px}
+.shtb td .skuc .cell{font-size:14px}
+.jrnav button{font-size:14px}
+.jrnav button b{font-size:14px}
+.cityg{font-size:14px}
+.exrow{font-size:14px}
+.exm span{font-size:14px}
+.exstep{font-size:14px}
+.datein{font-size:14px}
+.cprow .cell{font-size:14px}
+.dcall{font-size:14px}
+.dcall b{font-size:14px}
+.dcall span{font-size:14px}
+.sgate.ok{font-size:14px}
+.sgh{font-size:14px}
+.sgate li{font-size:14px}
+.sgate li .btn{font-size:14px}
+.nmc .nii{font-size:14px}
+.addln{font-size:14px}
+.rcgh{font-size:14px}
+.rcgh b{font-size:14px}
+.rcgt{font-size:14px}
+.gimpta{font-size:14px}
+.gimpsum{font-size:14px}
+.seg.sm button{font-size:14px}
+.cpstat{font-size:14px}
+.cplink{font-size:14px}
+.cpgc textarea{font-size:14px}
+.cpint .chk{font-size:14px}
+.cpht span{font-size:14px}
+.cptabs button{font-size:14px}
+.tcstat{font-size:14px}
+textarea.tcta{font-size:14px}
+.tcrow{font-size:14px}
+.tcread{font-size:14px}
+.cpvalid small{font-size:14px}
+.cpvalid em{font-size:14px}
+.imgh small{font-size:14px}
+.setg{font-size:14px}
+.setrow small{font-size:14px}
+.thcard small{font-size:14px}
+.setp small{font-size:14px}
+.uav.sm{font-size:14px}
+.ctabs b{font-size:14px}
+.fbi p{font-size:14px}
+.fbm{font-size:14px}
+.fbform textarea{font-size:14px}
+.qsty.ro{font-size:14px}
+.drec b{font-size:14px}
+.cav{font-size:14px}
+.sel .qav.sm,.sel-menu .qav.sm{font-size:14px}
+.dym{font-size:14px}
+.dym .linkbtn{font-size:14px}
+.side .brand .product{font-size:14px}
+.dm-z em{font-size:14px}
+.dm-call small{font-size:14px}
+.dm-call span{font-size:14px}
+.dm-m b{font-size:14px}
+.dm-m .num{font-size:14px}
+.aw svg{font-size:14px}
+.aylab{font-size:14px}
+.axm{font-size:14px}
+.axs{font-size:14px}
+.alg{font-size:14px}
+.ametag{font-size:14px}
+.afoot{font-size:14px}
+.cprw small{font-size:14px}
+.cprw em{font-size:14px}
+.rwread small{font-size:14px}
+.rwread em{font-size:14px}
+.chipbtn{font-size:14px}
+.dmode{font-size:14px}
+.dup{font-size:14px}
+button.dup{font-size:14px}
+.jbrw-h{font-size:14px}
+.jbrw-n span{font-size:14px}
+.jbrw-n em{font-size:14px}
+.jbrw-f{font-size:14px}
+.jsize{font-size:14px}
+.jobbar.wbhead .jf:not(.job) b{font-size:14px}
+.deckchip em{font-size:14px}
+.jp .qav{font-size:14px}
+.jptip{font-size:14px}
+.jptip b{font-size:14px}
+.cfmb p.mut{font-size:14px}
+.cfmwarn{font-size:14px!important}
+.hdbtn{font-size:14px}
+.jpph{font-size:14px}
+.jprow{font-size:14px}
+.mgc{font-size:14px}
+.rwst small{font-size:14px}
+.rwst span{font-size:14px}
+.rwmg{font-size:14px}
+.jtitle .efadd{font-size:14px}
+.advt small{font-size:14px}
+.advv{font-size:14px}
+.advst{font-size:14px}
+.advsum > div{font-size:14px}
+.advh{font-size:14px}
+.advmv b{font-size:14px}
+.advmv small{font-size:14px}
+.advmv em{font-size:14px}
+.advwhy textarea{font-size:14px}
+.awhd small{font-size:14px}
+.awv p{font-size:14px}
+.awtag{font-size:14px}
+.awbar{font-size:14px}
+.awbar small{font-size:14px}
+.awtrack.plain em{font-size:14px}
+.awkey{font-size:14px}
+.awsvg text{font-size:14px}
+.awlead small{font-size:14px}
+.awcap{font-size:14px!important}
+.awlev{font-size:14px}
+.awlev th{font-size:14px}
+.awlog li{font-size:14px}
+.awempty{font-size:14px}
+.advcap{font-size:14px}
+.psfacts small{font-size:14px}
+.psfacts b{font-size:14px}
+.pslegend{font-size:14px}
+.pstax{font-size:14px}
+.psbsub{font-size:14px}
+.pst{font-size:14px}
+.pst th{font-size:14px}
+.psbf{font-size:14px}
+.psbf > span:first-child{font-size:14px}
+.psrl{font-size:14px}
+.psah b{font-size:14px}
+.psat .advt b{font-size:14px}
+.psat .advt small{font-size:14px}
+.psprice small{font-size:14px}
+.gcsum{font-size:14px}
+.cpdlm b{font-size:14px}
+.cpdlm small{font-size:14px}
+.secsel{font-size:14px}
+.secnew{font-size:14px}
+.secfld .secsel{font-size:14px}
+.setnav .setoff{font-size:14px}
+.rwmaster .rwmt .pill{font-size:14px}
+.cpseg button{font-size:14px}
+.artb{font-size:14px}
+.artb th{font-size:14px}
+.artb td small{font-size:14px}
+.ardet summary{font-size:14px}
+.artx textarea{font-size:14px}
+.tlstat{font-size:14px}
+.tlpre{font-size:14px}
+.tlw small{font-size:14px}
+.tlb p{font-size:14px}
+.tlrn{font-size:14px}
+.tlown{font-size:14px}
+.tlcard .tltb{font-size:14px}
+.tltb th{font-size:14px}
+.tltb .tag{font-size:14px}
+.tlcg small{font-size:14px}
+.dkpg span{font-size:14px}
+.dkth i{font-size:14px}
+.jcon{font-size:14px}
+.cseg small{font-size:14px}
+.cpcon button{font-size:14px}
+.vechip{font-size:14px}
+.veset textarea{font-size:14px}
+.velt{font-size:14px}
+.vedelta{font-size:14px}
+.pvcta{font-size:14px}
+.cpcf{font-size:14px}
+.cpcf button{font-size:14px}
+.verail li button{font-size:14px}
+.verail li i{font-size:14px}
+.verail li em{font-size:14px}
+.vers small{font-size:14px}
+.vers span{font-size:14px}
+.vetn small{font-size:14px}
+.vetn span{font-size:14px}
+.vetg small{font-size:14px}
+.vetg .mut{font-size:14px}
+.vehd small{font-size:14px}
+.vecimg span{font-size:14px}
+.vecb p{font-size:14px}
+.vecb ul{font-size:14px}
+.vecp small{font-size:14px}
+.vtag{font-size:14px}
+.vebtn{font-size:14px}
+.vesum small{font-size:14px}
+.vesum span{font-size:14px}
+.vepbar .vpl{font-size:14px}
+.vepbar .vpl2{font-size:14px}
+.tlpay{font-size:14px}
+.vesc b{font-size:14px}
+.vech>.lbl{font-size:14px}
+.vecr{font-size:14px}
+.vecnf small{font-size:14px}
+.vemut{font-size:14px}
+tr.sub td{font-size:14px!important}
+.ehtip{font-size:14px}
+.ppx.ppsub .pps{font-size:14px}
+.pschk summary{font-size:14px}
+.tcgh{font-size:14px}
+.tcrn b{font-size:14px}
+.tcrn em{font-size:14px}
+.tcrb small{font-size:14px}
+.tcrm button{font-size:14px}
+.tcmenu b{font-size:14px}
+.tcmenu small{font-size:14px}
+.tcin{font-size:14px}
+.tcv b{font-size:14px}
+.tcv small{font-size:14px}
+.tcv em{font-size:14px}
+.psghn b{font-size:14px}
+.prdrop b{font-size:14px}
+.prdrop small{font-size:14px}
+.prline .cplink{font-size:14px}
+.prtabs span{font-size:14px}
+.propl b{font-size:14px}
+.prnote textarea{font-size:14px}
+.prnote1{font-size:14px}
+.tlapp b{font-size:14px}
+.wbmenu b{font-size:14px}
+.wbmenu small{font-size:14px}
+.flcount{font-size:14px}
+.flgrp header b{font-size:14px}
+.flgn{font-size:14px}
+.flm b{font-size:14px}
+.flm span{font-size:14px}
+.rcmseg button{font-size:14px}
+.rcm2nav .jrgt b{font-size:14px}
+.cxq{font-size:14px}
+.exgrp{font-size:14px}
+.frset b{font-size:14px}
+.lgchk{font-size:14px}
+.gcstale{font-size:14px}
+table.gctab .gcw{font-size:14px}
+table.gctab tr.gcf td{font-size:14px}
+table.gctab td.gcsl{font-size:14px}
+.gcadd{font-size:14px}
+[data-k^="gc."][data-k$=".notes"]{font-size:14px}
+.gcstd{font-size:14px}
+.sced textarea{font-size:14px}
+.pngrid textarea{font-size:14px}
+.rmd{font-size:14px}
+.auth .afl label{font-size:14px}
+.auth .afl button{font-size:14px}
+.auth .or{font-size:14px}
+.auth .bynote{font-size:14px}
+.auth .foot{font-size:14px}
+.qooc{font-size:14px}
+.qoo b{font-size:14px}
+.oohalf small{font-size:14px}
+.oot b{font-size:14px}
+.oosrc{font-size:14px}
+.jpgh{font-size:14px}
+.segn{font-size:14px}
+.cfig small{font-size:14px}
+table.cvt{font-size:14px}
+.crail h3{font-size:14px}
+.crp b{font-size:14px}
+.crp small{font-size:14px}
+.crec b{font-size:14px}
+.crec small{font-size:14px}
+.cstabs .segdiv{font-size:14px}
+#ehtourbar .ehtn{font-size:14px}
+.tpk small{font-size:14px}
+#ehtourbar .ehtch{font-size:14px}
+.tpch button{font-size:14px}
+.setupn small{font-size:14px}
+.setupd{font-size:14px}
+.npop .empty{font-size:14px}
+.tourcard .tct{font-size:14px}
+.jf2>.lbl{font-size:14px}
+.jf2>.lbl .src{font-size:14px}
+.jsub{font-size:14px}
+.jwdin i{font-size:14px}
+.jf2 .efbad{font-size:14px}
+.tlstats small{font-size:14px}
+.tlctl>span b{font-size:14px}
+.tlctl>span small{font-size:14px}
+.tlrt b{font-size:14px}
+.tlre{font-size:14px}
+.tlwhen b{font-size:14px}
+.tlwhen small{font-size:14px}
+.tldescb{font-size:14px}
+textarea.in.tldesc{font-size:14px}
+.tlsrc{font-size:14px}
+.tlsrc .tag{font-size:14px}
+.tlfix{font-size:14px}
+.tlownseg button{font-size:14px}
+.tlvis{font-size:14px}
+.tlrushn{font-size:14px}
+.tlprev li{font-size:14px}
+#sumdock .sdk span{font-size:14px}
+#sumdock .sdd{font-size:14px}
+#sumdock .sdstep{font-size:14px}
+#sumdock .sdbtn{font-size:14px}
+#sumdock .sdbtn b{font-size:14px}
+#sumcard .sch small{font-size:14px}
+#sumcard .scr{font-size:14px}
+#sumcard .scr span small{font-size:14px}
+#sumcard .schero span{font-size:14px}
+#sumcard .schero em{font-size:14px}
+#sumcard .scmode{font-size:14px}
+#sumcard .sctab{font-size:14px}
+#sumcard .sctab .scdl{font-size:14px}
+#sumcard.min .sch b{font-size:14px}
+}
+@media (max-width:760px){
+.dm-z em{font-size:14px}
+}
+@media (max-width:700px){
+.cphead .cpvalid em{font-size:14px}
+.cphead .cprw button{font-size:14px}
+.cpint{font-size:14px}
+.cphead .cpvalid b,.cphead .cprw b{font-size:14px}
+}
+@media (max-width:640px){
+.fsmr .seg button{font-size:14px}
+.fsmt .seg button{font-size:14px}
+}
+@media (max-width:820px){
+/* Tap targets: nothing a finger presses is under 40 px. */
+button,select,textarea,summary,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=hidden]){min-height:40px!important}
+button,input.cell,input.in{min-width:40px!important}
+.chk{min-height:40px;min-width:40px} .chk:has(>input:only-child){justify-content:center}
+/* Kept at their own size: text links and small marks (the area that takes the press grows
+   instead, below), marks that are part of a drawing (Gantt bars, timeline dots, slide dots,
+   drag grips), and buttons that hold several lines of text. */
+.linkbtn,.seedsw,.auth .afl button,.qbarb,.cpdot,.tlrd,.tlgrip,.msdot,.bdate,.nitem,.ctitle{min-height:auto!important;min-width:auto!important}
+.setnav button{flex:none}
+.ask .in{flex:1;min-width:0!important} .ask .btn{flex:none}
+.linkbtn,.auth .afl button,.seedsw,.msdot,.bdate,.cpdot{position:relative}
+.linkbtn::after,.auth .afl button::after,.seedsw::after,.msdot::after,.bdate::after,.nbtn::after,.cpdot::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:40px;transform:translateY(-50%)}
+.nbtn::after,.cpdot::after{left:-8px;right:-8px}
+.auth .afl button::after{top:auto;bottom:-4px;transform:none}
+.qpt>.linkbtn{padding-top:10px;padding-bottom:10px;margin-top:-10px;margin-bottom:-10px}
+/* The price bar that follows a workbook down the page: labels in plain case so both fit. */
+#sumdock{height:auto;min-height:46px;gap:2px;padding:0 4px} #sumdock .sdk{padding:4px 6px} #sumdock .sdk span{text-transform:none;letter-spacing:0}
+/* Wide tables and the Gantt scroll inside their own box; nothing is cut short or drawn over. */
+.maintb{min-width:980px} .maintb th{white-space:normal;text-overflow:clip;overflow:visible}
+a.deckchip{min-height:40px}
+/* Line-item tables: the name column kept its share only on a wide screen and closed to nothing here. */
+table.fixt{min-width:940px} table.gfxtb{min-width:1040px}
+.invlay{grid-template-columns:minmax(0,1fr)}
+.qgant{overflow-x:auto} .qgh,.qgr{grid-template-columns:150px minmax(0,1fr);min-width:820px}
+.qgh .qglab,.qgr .qglab{position:sticky;left:0;z-index:5;overflow:hidden;background:var(--eh-surface)} .qgh .qglab{background:var(--eh-surface-2)}
+.qcm{overflow-x:auto} .qcdow,.qwk{min-width:760px}
+/* The rate card: its list of sections sits above the rates instead of beside them. */
+.modal.rcm2 .rcm2body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.modal.rcm2 .rcm2nav{max-height:30vh;border-right:0;border-bottom:1px solid var(--eh-border)} .modal.rcm2 .rcm2main{padding:14px}
+}
+@media (max-width:480px){
+/* The price bar on a phone: the Summary button keeps its icon, so the price and the margin show in full. */
+#sumdock .sdbtn.sdsum span{display:none!important}
+}
+/* ===== end phone and tablet ===== */
