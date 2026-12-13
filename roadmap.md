@@ -114,10 +114,10 @@
 - [x] Alex (Dec 13): the other three emails keep the unsubscribe link.
 - [x] The check's feedback note, its notification and its four images removed by id; Liz's first sign-in marks put back.
 - [x] "Claude's read" is now "Chip's read" (Timeline, Estimates vs actuals); the New project hint, Fast Lane text and "Filled by Claude" stay, by Alex's word.
-- [ ] Publish items 1 to 5 and Ask Chip (waits on Alex; the pick point and logo flags are already published).
+- [x] Items 1 to 5 and Ask Chip published Dec 13.
 
 # Dec 13: tab icon, link preview, logo check
 
 - [x] Tab icon is Chip; home title "Estimating Hub - Exhibit Happy"; description and 1200 x 630 share image set.
 - [x] Imported logo object: $0 while empty, $400 other material cost back with a letter count; priced the same as a hand-added line (test).
-- [ ] Publish and confirm live (in progress).
+- [x] Published Dec 13 and confirmed on estimating.exhibithappy.com (title, share image, tab icon, the live app file matches checksums.json).
