@@ -114,3 +114,4 @@
 - [ ] For Alex to decide: the three emails that keep the link (show assigned, room published, room expires).
 - [x] The check's feedback note, its notification and its four images removed by id; Liz's first sign-in marks put back.
 - [ ] Still "Claude" on screen, left as is: "Claude's read" (Timeline, Estimates vs actuals), the New project hint, Fast Lane text, "Filled by Claude".
+- [ ] Publish items 1 to 5 and Ask Chip (waits on Alex; the pick point and logo flags are already published).
