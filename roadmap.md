@@ -82,4 +82,14 @@
 - [x] Published; one test of each app email sent to alexl@exhibithappy.com (delivery log: five sent, all to Alex).
 - [ ] Not checked with real data: live has no shows, and a check may not write live data. The triggers are covered by tests with made-up rows.
 - [ ] Open the emails to the team (waits on Alex's word).
-- [ ] Found: proposal.exhibithappy.com now redirects to estimating.exhibithappy.com (it is set as the primary domain), where a room address is not found. Room links will not open until Alex unsets the primary in Project Settings, Domains, or asks for rooms to open on the estimating domain too.
+- [x] Alex unset the primary domain; checked Dec 12: a room address opens on proposal.exhibithappy.com, every other path there goes to estimating.exhibithappy.com, the app and sign-in answer on estimating.exhibithappy.com.
+
+# Step 9: MCP write tools and new read tools (Dec 12)
+
+- [x] Seven write tools (import_pre_estimator, upsert_lines, set_job_details, set_booth_sections, import_fast_lane, save_meeting_notes, undo_batch) and five read tools (check_availability, match_items, trace_price, compare_to_ballpark, diff_versions). No accept tool: accepting is in the app (Alex).
+- [x] In the app: "Filled by Claude" with Accept on each marked line, "Accept all on this step" in the step's header, a count in the sidebar, and no issuing while any remain. Checked as Alex on a sample draft, light and dark.
+- [x] import_pre_estimator built on the real export of job 10809 (Alex's upload).
+- [x] Checked with an MCP test client on sample data: Liz previews on her own draft, is refused a real run on sample, on a show that is not hers and on an issued version; Alex previews, runs for real, one step accepted in the app, batch undone, version back exactly as before. Each new read tool run as both. Test sign-ins and connections removed.
+- [ ] Not checked: an estimator's real run on live data (live has no shows; Alex chose preview only for Liz, the rule is covered by tests and the database's policies), and attaching a real PDF with import_fast_lane.
+- [ ] For Alex and Blake to decide: export rows the rate card cannot price are written with cost 0 (furniture, 100" monitor, 43" touchscreen, puck lights); vinyl and lit end caps, stock SEG, vinyl and #FF graphics go to a default row to confirm; double time is entered as overtime.
+- [ ] Publish, then reconnect the connector in Claude so it lists the 25 tools.

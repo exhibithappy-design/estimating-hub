@@ -32,6 +32,15 @@ export function hubEnginePlugin(): Plugin {
     configResolved(config) {
       root = config.root;
     },
+    // In the preview, an edit to either source file must reach the next call.
+    handleHotUpdate({ file, server }) {
+      if (!file.endsWith("public/legacy/hub-app.js") && !file.endsWith("mcp/engine-bridge.js"))
+        return;
+      for (const env of Object.values(server.environments)) {
+        const mod = env.moduleGraph.getModuleById(RESOLVED);
+        if (mod) env.moduleGraph.invalidateModule(mod);
+      }
+    },
     resolveId(id) {
       return id === ID ? RESOLVED : null;
     },

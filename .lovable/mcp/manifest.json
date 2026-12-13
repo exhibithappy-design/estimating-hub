@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "exhibit-happy-estimating-hub",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "title": "Exhibit Happy | Estimating Hub"
     },
     "tools": [
@@ -557,6 +557,977 @@
               ]
             }
           },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "check_availability",
+        "title": "Check item availability for a show's dates",
+        "description": "For each item number and quantity: how many we own, how many are held on other shows the same weeks, how many are free and how many short. Use it before adding Steelhead items, or when asked whether we have enough of something for a show. Give show_open, or a version to use its show date (that show's own lines are then left out of the holds). No prices.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "items": {
+              "minItems": 1,
+              "maxItems": 300,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sku": {
+                    "type": "string"
+                  },
+                  "qty": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "sku",
+                  "qty"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "show_open": {
+              "description": "The show's opening date, YYYY-MM-DD.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "match_items",
+        "title": "Find the closest inventory items",
+        "description": "For an item number that is not in inventory, or a plain description, the closest inventory items with a short reason for each (same family, same or close size, matching words). Use it when an import or get_flags reports an item number not in inventory, to suggest what the estimator might swap in. It suggests only; it changes nothing.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "sku": {
+              "description": "The item number to match.",
+              "type": "string"
+            },
+            "description": {
+              "description": "Or words describing the item.",
+              "type": "string"
+            },
+            "limit": {
+              "description": "How many to return. Defaults to 5.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "version": {
+              "description": "Rate card version. Leave out for the latest published one.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "trace_price",
+        "title": "Explain one line's price",
+        "description": "Why one line costs what it does: the rate card row and rate, quantity, markup, the Deal step's discount, tax, and any manual override or job-only rate. Use it when asked why a number is what it is. Take line_id from get_workbook (for example \"Flooring#0\").",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "line_id": {
+              "type": "string",
+              "description": "A line_id from get_workbook."
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "line_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "compare_to_ballpark",
+        "title": "Compare a version to the Fast Lane ballpark",
+        "description": "The Fast Lane ballpark against a priced version, by category, biggest gaps first, and whether the price landed inside the ballpark's range. Use it when asked how far the workbook moved from the Big Idea number, or which categories to explain to the client. Give the project (latest version) or a version.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "diff_versions",
+        "title": "Compare two versions line by line",
+        "description": "What changed between two versions: lines added, removed and repriced, the change by Main row, and the effect on the total and margin. Use it when asked what changed between rounds, or why the price moved. Give two workbook ids (version_a is the earlier one).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "version_a": {
+              "type": "string",
+              "description": "The earlier version's workbook id, for example w1."
+            },
+            "version_b": {
+              "type": "string",
+              "description": "The later version's workbook id, for example w2."
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "version_a",
+            "version_b"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "import_pre_estimator",
+        "title": "Load Blake's pre-estimator export into a draft",
+        "description": "Fill a draft version from Blake's Pre-Estimator Full Audit CSV. Use it when the person says to load, import or port the pre-estimator or Blake's export. Quantities and sizes come from the export; every price comes from the Hub's rate card on that version, never from the export. It fills Client Info, Steelhead Items, AV, Rental Misc, Graphics, 3D Logos, Flooring, Furniture, Transportation, I&D and the pick points on GC. The dry run ends with a gap report (the export's planning numbers against the Hub's price, by category), the item numbers not in inventory, shortages, lines that still need a cost, and matches to confirm. Running it again on the same version updates the lines it wrote and adds no duplicates; lines a person entered or edited are skipped. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "csv": {
+              "type": "string",
+              "minLength": 50,
+              "maxLength": 600000,
+              "description": "The whole text of the Full Audit CSV file, unchanged."
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "csv"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "upsert_lines",
+        "title": "Add or update lines on one step",
+        "description": "Add or update lines on one step of a draft version: steelhead-items, rental-misc, new-build, client-purchase, flooring, av, furniture, graphics, logos, random-item or gc. Use it when the person gives you items and quantities to type in. Prices come from the version's rate card; give a cost only for a quote or custom line. A line a person entered or edited is never overwritten: it comes back under skipped. Every line written shows Filled by Claude in the app until a person accepts it there. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "step": {
+              "type": "string",
+              "description": "The step id, for example steelhead-items."
+            },
+            "lines": {
+              "minItems": 1,
+              "maxItems": 300,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line_id": {
+                    "description": "A line_id from an earlier result, to update that exact line.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "Your own stable key for the line; a later call with the same key updates it instead of adding another.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The line's name. On Rental Misc, Flooring and AV use the rate card row's exact name to price from the rate card.",
+                    "type": "string"
+                  },
+                  "sku": {
+                    "description": "Steelhead Items: the item number, for example #BMF-39.06x95.20.",
+                    "type": "string"
+                  },
+                  "qty": {
+                    "description": "Quantity.",
+                    "type": "number"
+                  },
+                  "section": {
+                    "description": "Booth section name; made if it does not exist yet.",
+                    "type": "string"
+                  },
+                  "cost": {
+                    "description": "Unit cost in dollars, only for a quote or custom line that is not on the rate card (furniture, random item, custom misc, flooring or AV).",
+                    "type": "number"
+                  },
+                  "markup": {
+                    "description": "Markup multiplier for a custom line, for example 1.5.",
+                    "type": "number"
+                  },
+                  "vendor": {
+                    "description": "Furniture: the vendor, for example AFR or Cort.",
+                    "type": "string"
+                  },
+                  "quote": {
+                    "description": "AV custom line: true when it is a vendor quote that already includes delivery and service.",
+                    "type": "boolean"
+                  },
+                  "substrate": {
+                    "description": "Graphics: the substrate, by rate card name or a common word (SEG, backlit, vinyl).",
+                    "type": "string"
+                  },
+                  "width_in": {
+                    "type": "number"
+                  },
+                  "height_in": {
+                    "type": "number"
+                  },
+                  "length_in": {
+                    "type": "number"
+                  },
+                  "sides": {
+                    "type": "number"
+                  },
+                  "kind": {
+                    "description": "Graphics: hanging for a hanging sign (length_ft, width_ft, height_ft). New Build: buyout for a bought item.",
+                    "type": "string",
+                    "enum": [
+                      "hanging",
+                      "buyout"
+                    ]
+                  },
+                  "length_ft": {
+                    "type": "number"
+                  },
+                  "width_ft": {
+                    "type": "number"
+                  },
+                  "height_ft": {
+                    "type": "number"
+                  },
+                  "double_sided": {
+                    "type": "boolean"
+                  },
+                  "letter_type": {
+                    "description": "3D Logos: the letter type, by rate card name.",
+                    "type": "string"
+                  },
+                  "letters": {
+                    "description": "3D Logos: how many letters.",
+                    "type": "number"
+                  },
+                  "omc": {
+                    "type": "boolean"
+                  },
+                  "group": {
+                    "description": "GC: the group, for example Hanging Sign/Rigging.",
+                    "type": "string"
+                  },
+                  "rate": {
+                    "description": "GC: the rate from the show kit.",
+                    "type": "number"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "materials": {
+                    "description": "New Build or Client Purchase: materials by rate card name.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "qty": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "other_costs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "cost": {
+                          "type": "number"
+                        },
+                        "qty": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "cost"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "production_hours": {
+                    "type": "number"
+                  },
+                  "detailing_hours": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "description": "The lines to add or update."
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "step",
+            "lines"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "set_job_details",
+        "title": "Set a draft's job details",
+        "description": "Set the Client Info fields of a draft version: booth size, booth number, show city, venue, hall, and the install, open and close dates. Use it when a P2E or an export gives these. Changing the city or size re-prices tax, freight, flooring and I&D, and the dry run shows the effect on the total. A field a person typed in the app is left alone and reported as skipped. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "fields": {
+              "type": "object",
+              "properties": {
+                "width_ft": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "depth_ft": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "booth_no": {
+                  "type": "string"
+                },
+                "city": {
+                  "description": "Show city as \"City, ST\", for example \"Austin, TX\". It drives tax, freight and I&D rates.",
+                  "type": "string"
+                },
+                "venue": {
+                  "type": "string"
+                },
+                "hall": {
+                  "type": "string"
+                },
+                "install_start": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "show_open": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "show_close": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "fields"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "set_booth_sections",
+        "title": "Add, rename or reorder booth sections",
+        "description": "Add, rename or reorder the booth sections of a draft version (Reception, Main tower, Meeting room…), before lines go in. Give the sections in the order wanted; a section not listed stays, after the listed ones. Nothing is ever removed, and lines keep their section. Use rename_from to rename one. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "sections": {
+              "minItems": 1,
+              "maxItems": 40,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The section's name."
+                  },
+                  "rename_from": {
+                    "description": "Its current name, when renaming.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "sections"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "import_fast_lane",
+        "title": "Log a Fast Lane ballpark on a show",
+        "description": "Log the Fastlane Lite ballpark on a show: the low and high, its split by category, and the PDF. Use it as the last step of a Fast Lane run. It shows on the queue, the project page and the Compare step, and never creates workbook lines. by_category takes dollars per category (rental, graphics, flooring, av, furniture, transportation, i&d, client purchase, random item); GC and tax are left out, as on Main. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Project id (for example p101) or job number."
+            },
+            "ballpark": {
+              "type": "object",
+              "properties": {
+                "low": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "high": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "total": {
+                  "description": "The single number, when the run gives one. Otherwise the split's sum, or the midpoint.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "note": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "description": "Minutes the run took.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "low",
+                "high"
+              ],
+              "additionalProperties": false
+            },
+            "by_category": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "pdf": {
+              "type": "object",
+              "properties": {
+                "file_name": {
+                  "type": "string",
+                  "pattern": "\\.pdf$"
+                },
+                "base64": {
+                  "type": "string",
+                  "maxLength": 8000000,
+                  "description": "The PDF's bytes, base64."
+                }
+              },
+              "required": [
+                "file_name",
+                "base64"
+              ],
+              "additionalProperties": false
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "project",
+            "ballpark"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "save_meeting_notes",
+        "title": "File a meeting into Meeting Notes",
+        "description": "File a P2E or other meeting into the Meeting Notes step of a draft version: the summary on top, the full transcript underneath, with the date, who attended and a link to the recording. Use it after summarising a Zoom or Wispr transcript for a job. It adds a dated entry and never changes what the estimator typed; calling it again for the same meeting_id updates the entry it made. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "description": "The version's id, for example w12. Takes priority over project.",
+              "type": "string"
+            },
+            "project": {
+              "description": "Project id (for example p101) or job number. Used when workbook_id is not given.",
+              "type": "string"
+            },
+            "version": {
+              "description": "Version number within the project. Leave out for the latest version.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "concept": {
+              "description": "Concept letter (A, B…) when the show has more than one concept.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "description": "P2E, Design review, Client call or Internal."
+            },
+            "date": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "The meeting date, YYYY-MM-DD."
+            },
+            "title": {
+              "type": "string"
+            },
+            "meeting_id": {
+              "description": "The meeting's id at its source (Zoom), so a re-run updates the same entry.",
+              "type": "string"
+            },
+            "attendees": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The estimating summary, one point per line: scope and quantities, dates, budget, client asks."
+            },
+            "decisions": {
+              "description": "Decisions and must-haves, one per line.",
+              "type": "string"
+            },
+            "actions": {
+              "description": "Open items and actions, one per line.",
+              "type": "string"
+            },
+            "transcript": {
+              "description": "The full transcript, as \"Speaker: text\" lines or a Zoom .vtt.",
+              "type": "string",
+              "maxLength": 400000
+            },
+            "source_link": {
+              "description": "Link to the recording.",
+              "type": "string",
+              "format": "uri"
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "date",
+            "summary"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "undo_batch",
+        "title": "Undo one batch",
+        "description": "Reverse one saved batch from a write tool, by the batch_id it returned: its lines are removed or put back as they were. Use it when the person says a load or change was wrong. It is refused, and nothing changes, if anyone edited one of those lines since; accepting a line does not count as editing it. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "batch_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The batch_id a write tool returned when it saved."
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "batch_id"
+          ],
           "additionalProperties": false
         },
         "outputSchema": null

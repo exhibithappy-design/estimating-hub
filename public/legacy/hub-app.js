@@ -976,6 +976,34 @@ function delDay(i){ const R = compute(); if (!W.idd.days) W.idd.days = clone(R.s
 const src = k => `<span class="src ${k}">${({hub:'Hub', pre:'Pre-estimator', calc:'Calculated', typed:'Typed', ex:'Check', edit:'Edited', ovr:'Override'})[k]||k}</span>`;
 const lock = () => W.version.status==='Issued' || !!W.signedAt || !isOpen(projOf(W)) || (typeof notPicked==='function' && notPicked(W));
 
+// ---------- Lines filled by Claude (the MCP write tools). A mark stays on a line until a person accepts it. ----------
+// W.ai[key] = {tab, tool, at, batch, src, n, v, ok}. Keys: 'l:<list>:<aid>' a line in a list, 'm:<map>:<row name>' a rate-card quantity, 'f:<path>' one field.
+function aiLine(key, w = W){ const p = String(key).split(':'), rest = p.slice(2).join(':');
+  if (p[0]==='l') { const L = getPath(w, p[1]); const i = Array.isArray(L) ? L.findIndex(o=>o && o.aid===rest) : -1; return i < 0 ? null : {v:L[i], i, dk:p[1]+'.'+i+'.', list:p[1]}; }
+  if (p[0]==='m') { const M = w[p[1]] || {}, mp = MAPS[p[1]]; if (!mp || !(rest in M)) return null; const idx = rcData(w.rcv)[mp[0]].findIndex(r=>r[mp[1]]===rest); return {v:M[rest], dk: idx < 0 ? null : p[1]+'#'+idx, exact:true}; }
+  if (p[0]==='f') { const path = p.slice(1).join(':'); return {v:getPath(w, path), dk:path, exact:true, field:true}; }
+  return null; }
+function aiOpen(w = W){ const A0 = (w && w.ai) || {}; return Object.keys(A0).filter(k=>A0[k] && !A0[k].ok && aiLine(k, w)).map(k=>({key:k, ...A0[k]})); }
+const aiCount = (tab, w = W) => aiOpen(w).filter(s=>s.tab===tab).length;
+function aiAccept(key){ if (lock()) return; const s = (W.ai||{})[key]; if (!s || s.ok) return; s.ok = {by:ME.name, at:new Date().toISOString()}; commit(); }
+function aiAcceptStep(tab){ if (lock()) return; const L = aiOpen().filter(s=>s.tab===tab); if (!L.length) return; const ok = {by:ME.name, at:new Date().toISOString()}; L.forEach(s=>{ W.ai[s.key].ok = ok; }); commit(); toast(`${L.length} line${L.length===1?'':'s'} accepted on ${(TABS.find(t=>t[0]===tab)||[0,'this step'])[1]}.`); }
+const aiNav = id => { const n = W ? aiCount(id) : 0; return n ? `<span class="c ai" title="${n} line${n===1?'':'s'} filled by Claude to accept">${n}</span>` : ''; };
+const aiWhen = s => `Filled by Claude with ${s.tool}${s.src?` from ${s.src}`:''}, ${String(s.at||'').slice(0,10)}. It stays marked until someone accepts it.`;
+function aiPaint(){ if (S.layer!=='wb' || !W) return; const main = document.getElementById('main'); if (!main) return; const L = aiOpen().filter(s=>s.tab===S.tab); if (!L.length) return; const ro = lock();
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt) e.textContent = txt; return e; };
+  const chip = s => { const box = mk('span', 'aifill'), tag = mk('span', 'src ai', 'Filled by Claude'); tag.title = aiWhen(s); box.appendChild(tag);
+    if (!ro) { const b = mk('button', 'linkbtn sm aiok', 'Accept'); b.type = 'button'; b.title = 'Accept this line'; b.setAttribute('aria-label', 'Accept ' + (s.n || 'this line')); b.onclick = ev => { ev.stopPropagation(); aiAccept(s.key); }; box.appendChild(b); } return box; };
+  const loose = [];
+  L.forEach(s=>{ const ln = aiLine(s.key); let el = null; if (ln && ln.dk) { try { el = main.querySelector(ln.exact ? `[data-k="${CSS.escape(ln.dk)}"]` : `[data-k^="${CSS.escape(ln.dk)}"]`); } catch(e){} }
+    if (!el) { loose.push(s); return; }
+    const host = ln.field ? el.parentElement : (el.closest('tr') || el.closest('.nbcard') || el.parentElement); if (!host) { loose.push(s); return; }
+    host.classList.add('aiopen'); (host.tagName==='TR' ? ([...host.children].sort((x, y)=>y.offsetWidth - x.offsetWidth)[0] || host) : host.classList.contains('nbcard') ? (host.querySelector('.nbhead') || host) : host).appendChild(chip(s)); });
+  const head = main.querySelector('.page-head'); if (!head) return;
+  let act = head.querySelector('.act'); if (!act) { act = mk('div', 'act'); head.appendChild(act); }
+  const bar = mk('span', 'aibar'); bar.appendChild(mk('span', 'src ai', `${L.length} filled by Claude`));
+  if (!ro) { const b = mk('button', 'btn sm', 'Accept all on this step'); b.type = 'button'; b.onclick = () => aiAcceptStep(S.tab); bar.appendChild(b); } act.prepend(bar);
+  if (loose.length) { const box = mk('div', 'ailoose'); loose.forEach(s=>{ const r = mk('div', 'airow'); r.appendChild(mk('span', '', s.n || 'A line on this step')); r.appendChild(chip(s)); box.appendChild(r); }); head.after(box); } }
+
 // =====================================================================
 // Workbook layer
 // =====================================================================
@@ -1060,7 +1088,7 @@ function renderWb(){ secList(W);
       <button class="back two" onclick="openProj('${pj.id}')" title="Back to ${esc(pj.client)}, ${esc(pj.show)}" aria-label="Back to project">${ico('prev')}<span class="bk2"><b>${esc(pj.client)}</b><small>${esc(pj.show)}</small></span></button>
       <div class="sjob"><b>${cpre(W)}v${W.vno} &#183; ${vLabel(W)}</b><span>${W.job.w}x${W.job.d} &#183; ${W.version.status.toLowerCase()} &#183; rates ${W.rcv}</span></div></div>
     <div class="navscroll"><div class="navgroups">
-      ${GROUPS.map(([g,gs,ids])=>`<p class="nav-label${UI.col?'':' mkl'}">${UI.col?gs:mkGroupLabel(g, ids)}</p><div class="nav">${ids.map(id=>{const t=TABS.find(x=>x[0]===id); const ex = EX.some(e=>e.tab===id); return mkRow(id, nb(id, t[1], navCount(id,R,EX), ex?'<span class="dot"></span>':'', `go('${id}')`, t[1]+' (2.5: '+t[2]+'). Right-click to mark.'));}).join('')}</div>`).join('')}
+      ${GROUPS.map(([g,gs,ids])=>`<p class="nav-label${UI.col?'':' mkl'}">${UI.col?gs:mkGroupLabel(g, ids)}</p><div class="nav">${ids.map(id=>{const t=TABS.find(x=>x[0]===id); const ex = EX.some(e=>e.tab===id); return mkRow(id, nb(id, t[1], aiNav(id)+navCount(id,R,EX), ex?'<span class="dot"></span>':'', `go('${id}')`, t[1]+' (2.5: '+t[2]+'). Right-click to mark.'));}).join('')}</div>`).join('')}
       </div></div>${sideBottom()}`;
   const ns2 = side.querySelector('.navscroll'); if (ns2) ns2.scrollTop = keep;
   const L = latest(); const newer = L.v !== W.rcv && !issued;
@@ -1120,7 +1148,7 @@ function newVersion(pid, fromId, phaseLabel, con){
   WBK[id] = w; p.wbs.push(id); flushSave(); scheduleSave(); return id;
 }
 function nextRoundNow(){ const pj = projOf(W); if (pj.status!=='active') { toast('This show is not active. Reopen it from the project page first.'); return; } const lbl = nextRoundLabel(); const id = newVersion(pj.id, W.id, lbl); openWb(id); toast(`v${WBK[id].vno} · ${lblName(lbl)} started from v${WBK[id].vno-1}, on rate card ${WBK[id].rcv}. Upload the new render when it's ready.`); }
-function issueNow(){ if (lock()) return; try { W.tcFollowed = !!jobTerms(W).follows; tcFreeze(W); W.priced = dealSnapshot(compute()); } catch(e){} W.version.status='Issued'; W.issuedAt=TODAY; const pj = projOf(W); notify('issued', `${esc(ME.name)} issued ${cpre(W)}v${W.vno} &#183; ${vLabel(W)} for ${esc(pj.client)}, ${esc(pj.show)}`, {wb:W.id}); commit(); toast(`v${W.vno} · ${vLabel(W)} issued and locked. Pushed to the Hub.`); }
+function issueNow(){ if (lock()) return; { const an = aiOpen().length; if (an) { toast(`Accept the ${an} line${an===1?'':'s'} filled by Claude before this version is issued.`); return; } } try { W.tcFollowed = !!jobTerms(W).follows; tcFreeze(W); W.priced = dealSnapshot(compute()); } catch(e){} W.version.status='Issued'; W.issuedAt=TODAY; const pj = projOf(W); notify('issued', `${esc(ME.name)} issued ${cpre(W)}v${W.vno} &#183; ${vLabel(W)} for ${esc(pj.client)}, ${esc(pj.show)}`, {wb:W.id}); commit(); toast(`v${W.vno} · ${vLabel(W)} issued and locked. Pushed to the Hub.`); }
 function reprice(){ const was = compute().main.sub; W.rcv = latest().v; const now = compute().main.sub; commit(); toast(`Re-priced on ${W.rcv}. Total ${now>=was?'up':'down'} ${money(Math.abs(now-was))}.`); }
 
 // ---------- workbook tabs ----------
@@ -6215,7 +6243,7 @@ const canDeleteDraft = w => w && w.version.status==='Draft' && !w.signedAt && is
 const canReopen = w => { const p = w && projOf(w); return w && w.version.status==='Issued' && !w.signedAt && isLatest(w) && p.status==='active'; };
 
 // ---------- Issue ----------
-function issue(){ if (lock()) return; if (typeof advDeparted==='function' && advDeparted() && !(W.adv||{}).why) { toast('Add a reason for leaving the advisor on the Deal step before this issues.'); go('deal'); setTimeout(()=>{ const t = document.getElementById('advwhy'); if (t) t.focus(); }, 60); return; } const R = compute(); const pj = projOf(W); const low = R.main.margin < R.main.floor;
+function issue(){ if (lock()) return; { const an = aiOpen().length; if (an) { toast(`Accept the ${an} line${an===1?'':'s'} filled by Claude before this version is issued.`); return; } } if (typeof advDeparted==='function' && advDeparted() && !(W.adv||{}).why) { toast('Add a reason for leaving the advisor on the Deal step before this issues.'); go('deal'); setTimeout(()=>{ const t = document.getElementById('advwhy'); if (t) t.focus(); }, 60); return; } const R = compute(); const pj = projOf(W); const low = R.main.margin < R.main.floor;
   confirmAsk({title:`Issue ${vName(W)}?`, ok:`Issue v${W.vno}`, body:`<p>This locks v${W.vno} at <b>${money(R.main.sub)}</b> and a <b>${pct(R.main.margin)}</b> margin, and pushes it to the Hub for ${esc(pj.client)}.</p>
     <p class="mut">Changes after this go in a new version. If it goes out by mistake, you can reopen it as a draft until a newer version exists.</p>${low?`<p class="cfmwarn">${ico('ex')} The margin is under the ${pct(R.main.floor)} floor.</p>`:''}${(()=>{ const q = rwQuote(W, R.main.withTax); return q && q.under ? `<p class="cfmwarn">${ico('ex')} ${pts(q.use)} points take the cash margin to ${pct(q.cashMg)}, under the ${pct(q.floor)} floor for ${mLabel(q.month)}.</p>` : ''; })()}`}, issueNow); }
 
@@ -6948,6 +6976,7 @@ function render(){
   const ae = document.activeElement; const fk = ae && ae.dataset ? ae.dataset.k : null; const selS = ae && 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
   document.documentElement.setAttribute('data-eh', UI.theme);
   if (S.layer==='home') renderHome(); else renderWb();
+  aiPaint();
   document.documentElement.classList.toggle('pubopen', !!S.pub);
   document.getElementById('tbar').innerHTML = tbar(); enhance(); agPaint(); timeSync(); if (typeof growAll==='function') growAll();
   // Keep scroll where it was, and do not replay the open animation when a modal is only re-drawn

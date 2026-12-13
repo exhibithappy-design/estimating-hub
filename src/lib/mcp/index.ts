@@ -1,6 +1,10 @@
-// The Estimating Hub's MCP server: read tools only. Each call runs as the signed-in person.
+// The Estimating Hub's MCP server: read tools, and write tools that preview before they save.
+// Each call runs as the signed-in person.
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 
+import checkAvailability from "./tools/check-availability";
+import compareToBallpark from "./tools/compare-to-ballpark";
+import diffVersions from "./tools/diff-versions";
 import findComparables from "./tools/find-comparables";
 import getCapacity from "./tools/get-capacity";
 import getFlags from "./tools/get-flags";
@@ -11,9 +15,18 @@ import getSummary from "./tools/get-summary";
 import getTime from "./tools/get-time";
 import getTimeline from "./tools/get-timeline";
 import getWorkbook from "./tools/get-workbook";
+import importFastLane from "./tools/import-fast-lane";
+import importPreEstimator from "./tools/import-pre-estimator";
 import listQueue from "./tools/list-queue";
 import listTimeOff from "./tools/list-time-off";
+import matchItems from "./tools/match-items";
+import saveMeetingNotes from "./tools/save-meeting-notes";
 import searchInventory from "./tools/search-inventory";
+import setBoothSections from "./tools/set-booth-sections";
+import setJobDetails from "./tools/set-job-details";
+import tracePrice from "./tools/trace-price";
+import undoBatch from "./tools/undo-batch";
+import upsertLines from "./tools/upsert-lines";
 
 // Vite inlines the project ref at build time; the sentinel only lets the tool list be read
 // without it and can never validate a real token.
@@ -22,9 +35,9 @@ const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-u
 export default defineMcp({
   name: "exhibit-happy-estimating-hub",
   title: "Exhibit Happy | Estimating Hub",
-  version: "0.1.0",
+  version: "0.2.0",
   instructions:
-    'Read-only tools for the Exhibit Happy Estimating Hub. Every call runs as the signed-in person and returns only what they can see in the app. Data is live by default; pass dataset: "sample" only when asked for the sample set. Start with list_queue or get_project to find a show and its version ids, then get_summary for money, get_workbook for lines, get_flags for what needs checking. Money is in US dollars to the cent, dates are YYYY-MM-DD, margins and markups are decimals (0.44 is 44%). Queue and capacity tools never return prices. Nothing here changes data.',
+    'Tools for the Exhibit Happy Estimating Hub. Every call runs as the signed-in person, with the same permissions as the app. Data is live by default; pass dataset: "sample" only when asked for the sample set. Reading: start with list_queue or get_project to find a show and its version ids, then get_summary for money, get_workbook for lines, get_flags for what needs checking; trace_price explains one line, diff_versions and compare_to_ballpark explain movement, check_availability and match_items help with inventory. Writing: write tools change draft versions only, and only for the show\'s estimator or an admin. Each one is two steps: call it first as a dry run (the default), show the person exactly what it would change and what it does to the total, and only when they agree call it again with the same arguments, dry_run false and the preview_id. A preview lasts 15 minutes. Lines a person entered or edited are never overwritten; they come back as skipped. Every line written shows "Filled by Claude" in the app until a person accepts it there; accepting, issuing, publishing and signing are done by people in the app, never here. Each saved change returns a batch_id that undo_batch can reverse. Money is in US dollars to the cent, dates are YYYY-MM-DD, margins and markups are decimals (0.44 is 44%). Queue and capacity tools never return prices.',
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
@@ -43,5 +56,17 @@ export default defineMcp({
     getRateCard,
     findComparables,
     getTime,
+    checkAvailability,
+    matchItems,
+    tracePrice,
+    compareToBallpark,
+    diffVersions,
+    importPreEstimator,
+    upsertLines,
+    setJobDetails,
+    setBoothSections,
+    importFastLane,
+    saveMeetingNotes,
+    undoBatch,
   ],
 });

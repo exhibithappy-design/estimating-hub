@@ -21,6 +21,7 @@ export type Database = {
           actor_name: string | null
           after: Json | null
           at: string
+          batch_id: string | null
           before: Json | null
           dataset: string | null
           id: number
@@ -35,6 +36,7 @@ export type Database = {
           actor_name?: string | null
           after?: Json | null
           at?: string
+          batch_id?: string | null
           before?: Json | null
           dataset?: string | null
           id?: never
@@ -48,6 +50,7 @@ export type Database = {
           actor_name?: string | null
           after?: Json | null
           at?: string
+          batch_id?: string | null
           before?: Json | null
           dataset?: string | null
           id?: never
@@ -218,6 +221,64 @@ export type Database = {
           id?: string
           seq?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      mcp_changes: {
+        Row: {
+          actor_name: string | null
+          applied_at: string | null
+          args_hash: string
+          base_updated_at: string
+          created_at: string
+          dataset: string
+          id: string
+          patch: NonNullable<Json>
+          patch_del: NonNullable<Json>
+          report: NonNullable<Json>
+          target_id: string
+          target_table: string
+          tool: string
+          undo: NonNullable<Json>
+          undoes: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string | null
+          applied_at?: string | null
+          args_hash: string
+          base_updated_at: string
+          created_at?: string
+          dataset: string
+          id?: string
+          patch: NonNullable<Json>
+          patch_del?: NonNullable<Json>
+          report?: NonNullable<Json>
+          target_id: string
+          target_table: string
+          tool: string
+          undo?: NonNullable<Json>
+          undoes?: string | null
+          user_id?: string
+        }
+        Update: {
+          actor_name?: string | null
+          applied_at?: string | null
+          args_hash?: string
+          base_updated_at?: string
+          created_at?: string
+          dataset?: string
+          id?: string
+          patch?: NonNullable<Json>
+          patch_del?: NonNullable<Json>
+          report?: NonNullable<Json>
+          target_id?: string
+          target_table?: string
+          tool?: string
+          undo?: NonNullable<Json>
+          undoes?: string | null
+          user_id?: string
         }
         Relationships: []
       }

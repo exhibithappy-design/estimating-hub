@@ -2777,3 +2777,12 @@ html.ehtouring .side{max-height:calc(100dvh - 24px - var(--ehtbh,104px))}
 .setupb{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .setupd{padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--eh-ink) 5%,transparent);font-size:13px;margin-bottom:10px}
 
+/* Lines filled by Claude: the mark, Accept on the line, Accept all in the step's header, the count in the sidebar */
+.src.ai{background:var(--eh-pink-soft);color:var(--eh-pink-dark)}
+.aifill{display:inline-flex;align-items:center;gap:6px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+.aifill .aiok{font-weight:600}
+tr.aiopen>td:first-child,.nbcard.aiopen{box-shadow:inset 3px 0 0 var(--eh-pink)}
+.aibar{display:inline-flex;align-items:center;gap:8px}
+.ailoose{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;padding:12px 14px;border:1px solid var(--eh-border);border-radius:12px;background:var(--eh-surface)}
+.ailoose .airow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nav .c.ai{color:var(--eh-pink-dark);background:var(--eh-pink-soft);border-radius:999px;padding:1px 7px}

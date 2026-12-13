@@ -26,6 +26,23 @@ export interface HubEngine {
   rateCard(filter: Json): Json;
   comparables(filter: Json): Json;
   time(filter: Json): Json;
+  // Step 9: new reads, and write plans (a plan saves nothing).
+  availability(filter: Json): Json;
+  matchItems(filter: Json): Json;
+  vsBallpark(ref: WorkbookRef): Json | null;
+  diff(a: WorkbookRef, b: WorkbookRef): Json | null;
+  trace(ref: WorkbookRef, lineId: string): Json | null;
+  mayWrite(ref: WorkbookRef): string | null;
+  planLines(ref: WorkbookRef, meta: PlanMeta, step: string, lines: Json[]): Plan | null;
+  planJob(ref: WorkbookRef, meta: PlanMeta, fields: Json): Plan | null;
+  planSections(ref: WorkbookRef, meta: PlanMeta, sections: Json[]): Plan | null;
+  planMeeting(ref: WorkbookRef, meta: PlanMeta, meeting: Json): Plan | null;
+  planPre(ref: WorkbookRef, meta: PlanMeta, parsed: unknown): Plan | null;
+  planFastLane(project: string, meta: PlanMeta, ballpark: Json): Plan;
+  planUndo(table: string, id: string, meta: PlanMeta, records: unknown[]): Plan;
+  aiOpen(ref: WorkbookRef): string[];
+  acceptStep(ref: WorkbookRef, step: string): void;
+  doc(id: string): Json | null;
   // The prototype's own functions, for the parity tests.
   compute(w: unknown, rc?: unknown): Json;
   makeW(p: Json, o?: Json): Json;
@@ -34,6 +51,24 @@ export interface HubEngine {
   gv(rc: unknown, key: string): number;
   rcReminders(tab: string): string;
 }
+export interface PlanMeta {
+  tool: string;
+  batch: string;
+  at: string;
+  src?: string;
+}
+export type Plan =
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      target: { table: "workbooks" | "projects"; id: string };
+      /** Top-level parts of the record that changed, as they are after the change. */
+      patch: Json;
+      /** Top-level parts the change removed. */
+      gone: string[];
+      undo: unknown[];
+      report: Json;
+    };
 export interface WorkbookRef {
   workbook?: string | undefined;
   project?: string | undefined;

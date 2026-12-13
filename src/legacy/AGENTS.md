@@ -72,3 +72,9 @@
 - Rules in `src/lib/app-email-rules.ts`, tested: company addresses only, each person's switch (`profiles.notify`, the prototype's `ME.np`, saved through `set_my_notify`), and `EMAIL_ONLY_TO` (Alex only until he says so).
 - Each event is written once to `audit_log` (`table_name` `email`, `record_id` the event key) with who was sent and who was held; a key already there is not sent again. Why: one email per event, and a trace without a new table.
 - All eleven emails share `EmailLayout` in `src/lib/email-templates/brand.tsx`; the logo is the prototype's PNG set on white, the heading font `public/fonts/natom-pro-bold.otf` (assets/02-font.otf, byte for byte).
+
+## Lines filled by Claude (Step 9, Dec 12)
+
+- The marks, the Accept controls, the sidebar count and the block on issuing are in `public/legacy/hub-app.js` (`aiLine`, `aiOpen`, `aiAccept`, `aiAcceptStep`, `aiNav`, `aiPaint`; guards in `issue` and `issueNow`), styled in `hub-2.css`. Why: the MCP engine runs the same file, so the app and the tools agree on what a line is.
+- `aiPaint()` runs after every draw and finds a line by the `data-k` of its inputs; a marked line with no input on the step is listed under the step's heading with its own Accept. Why: every marked line must have an Accept control.
+- Accepting is done only in the app. Why: Alex's decision; the connector has no accept tool.

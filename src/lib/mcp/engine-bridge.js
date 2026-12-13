@@ -1,8 +1,8 @@
-// Appended inside the same scope as the prototype's script by engine-plugin.ts. It only reads:
+// Appended inside the same scope as the prototype's script by engine-plugin.ts. The read half only reads:
 // every number here comes from the prototype's own functions (compute, qRows, qPlan, qLoad,
 // oooHrs, tlRows, areaSplit, dealWindow, exceptions, psRowLines), never from a formula written
 // again. It returns plain values: money to the cent, dates as YYYY-MM-DD, people by name and
-// work email. Nothing in it saves.
+// work email. Nothing in it saves: the write half (Step 9, below) only plans a change.
 /* eslint-disable */
 const __emails = {};
 const __cent = v => (v == null || v === '' || !isFinite(+v)) ? null : Math.round(+v * 100) / 100;
@@ -100,7 +100,7 @@ function __rowLines(R, row) { const L = psRowLines(R, row);
   let secs = []; try { secs = areaLines(R, row.n).filter(x => !x.labor && x.p > 0.004).map(x => x.sec); } catch (e) {}
   const plain = L.filter(x => !x.calc), tails = {'Rental: Misc': R.misc.odcP > 0.5 ? 1 : 0, 'Furniture': R.furn.fee > 0.5 ? 1 : 0, 'Graphics': (R.gfx.fees || []).filter(f => f.price > 0.5).length}[row.n] || 0;
   const ok = row.n !== 'Rental: Labor' && secs.length === plain.length - tails;
-  return L.map((x, i) => ({name: x.n, qty: x.q == null ? null : __num(x.q, 2), cost: __cent(x.c), markup: x.mu === 'List' ? 'List' : __num(x.mu, 3), price: __cent(x.p), price_after_discount: __cent(x.adjp),
+  return L.map((x, i) => ({line_id: row.n + '#' + i, name: x.n, qty: x.q == null ? null : __num(x.q, 2), cost: __cent(x.c), markup: x.mu === 'List' ? 'List' : __num(x.mu, 3), price: __cent(x.p), price_after_discount: __cent(x.adjp),
     section: ok && !x.calc && i < secs.length && secs[i] ? secName(secs[i]) : null, source: x.calc ? 'Calculated in the step' : null})); }
 function __workbook(w, steps) { return withW(w, () => { const R = compute(W), J = W.job || {};
   const want = (steps || []).map(s => String(s).trim().toLowerCase()).filter(Boolean);
@@ -113,7 +113,7 @@ function __workbook(w, steps) { return withW(w, () => { const R = compute(W), J 
   if (has('gc')) out.push({step: 'gc', name: 'GC', in_total: false, cost: null, price: __cent(R.gc.total),
     rows: [{row: 'GC', price: __cent(R.gc.total), lines: (R.gc.rows || []).filter(x => n0(x.total) > 0.004).map(x => ({name: x.cat, qty: __num(x.qty, 2), cost: __cent(x.rate), markup: __num(x.mu == null || x.mu === '' ? 1 : x.mu, 3), price: __cent(x.total), section: __str(x.group), source: null}))}]});
   if (has('creative') && R.creative && R.creative.fee > 0) out.push({step: 'creative', name: 'Creative Services', in_total: false, cost: null, price: __cent(R.creative.fee), rows: []});
-  const res = {...__wbHead(W), steps: out, steps_available: tabs.concat(['gc', 'creative', 'client-info'])};
+  const res = {...__wbHead(W), steps: out, steps_available: tabs.concat(['gc', 'creative', 'client-info']), filled_by_claude: __stampsOf(W).filter(s => has(s.step))};
   if (has('client-info')) res.job = {client: __str(J.client), show: __str(J.show), city: __str(J.city), venue: __str(J.venue), hall: __str(J.hall), booth_no: __str(J.boothNo), width: J.w, depth: J.d, sq_ft: n0(J.w) * n0(J.d),
     install_start: __day(J.installStart), show_open: __day(J.showOpen), show_close: __day(J.showClose), budget: __cent(J.budget), deposit_percent: __num(J.deposit, 2), las_vegas_tax: !!R.lv,
     booth_sections: secList(W).map(s => s.name || 'Section')};
@@ -143,7 +143,8 @@ function __summary(w) { return withW(w, () => { const R = compute(W), M = R.main
   return res; }); }
 function __flags(w) { return withW(w, () => { const R = compute(W), EX = exceptions(R, W), by = {};
   EX.forEach(e => { (by[e.tab] = by[e.tab] || []).push({flag: e.kind, detail: e.detail}); });
-  return {...__wbHead(W), open_flags: EX.length, steps: Object.entries(by).map(([tab, flags]) => ({step: tab, name: __tabName(tab), flags}))}; }); }
+  const AI = __stampsOf(W).filter(s => !s.accepted);
+  return {...__wbHead(W), open_flags: EX.length, filled_by_claude_to_accept: AI.length, filled_by_claude: AI, steps: Object.entries(by).map(([tab, flags]) => ({step: tab, name: __tabName(tab), flags}))}; }); }
 
 // ---------- proposal room ----------
 function __room(ref) { const p = __findProject(ref); if (!p) return null; const key = __mayKey(p);
@@ -201,6 +202,287 @@ function __time(f) { f = f || {}; const from = f.from || isoOf(addDays(TODAY, -3
     by_project: Object.entries(byJ).sort((a, b) => b[1] - a[1]).map(([id, s]) => { const p = PROJ.find(x => x.id === id); return {project_id: id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show), hours: h(s)}; }),
     by_step: Object.entries(byS).sort((a, b) => b[1] - a[1]).map(([tab, s]) => ({step: tab || null, name: tab ? __tabName(tab) : 'Not tied to a step', hours: h(s)}))}; }
 
+// =====================================================================
+// Step 9. Write tools: these only plan. Each returns what would change and the changed parts
+// of the record; the tool decides whether that is shown (dry run) or saved. Marks and line
+// lookups are the app's own (aiLine, aiOpen), so the app and the tools agree on every line.
+// =====================================================================
+const __eq = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+const __aid = () => 'a' + Math.random().toString(36).slice(2, 10);
+const __strip = o => { const c = clone(o); delete c.aid; return c; };
+const __iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const WRITE_STEPS = ['steelhead-items', 'rental-misc', 'new-build', 'client-purchase', 'flooring', 'av', 'furniture', 'graphics', 'logos', 'random-item', 'gc'];
+function __mayWrite(w) { const pj = projOf(w); if (!pj) return 'That version has no show.';
+  if (w.signedAt) return `v${w.vno} is signed. Signed versions are read only.`;
+  if (w.version.status !== 'Draft') return `v${w.vno} is issued. Issued versions are read only. Start the next version in the app, then write to that draft.`;
+  if (!__admin() && pj.est !== ME.name) return `This show is ${pj.est && pj.est !== 'Unassigned' ? 'assigned to ' + pj.est : 'not assigned to anyone'}. You can change only shows assigned to you.`;
+  if (withW(w, () => lock())) return 'This version is read only: its show is closed, or another concept was picked.';
+  return null; }
+function __stampsOf(w) { const A0 = w.ai || {}; return Object.keys(A0).filter(k => A0[k] && aiLine(k, w)).map(k => ({line_id: k, step: A0[k].tab, name: A0[k].n || null, tool: A0[k].tool, source: A0[k].src || null, filled_on: __day(A0[k].at), batch_id: A0[k].batch,
+  accepted: !!A0[k].ok, accepted_by: A0[k].ok ? __str(A0[k].ok.by) : null, accepted_on: A0[k].ok ? __day(A0[k].ok.at) : null})); }
+function __run(w, meta, fn) { return withW(w, () => { const no = __mayWrite(W); if (no) return {ok: false, error: no};
+  const t0 = compute(W).main, before = clone(W), ctx = {...meta, changes: [], skipped: [], unchanged: 0, undo: [], notes: [], extra: {}};
+  const err = fn(ctx); if (err) return {ok: false, error: err};
+  PC.clear(); const t1 = compute(W).main, patch = {}, gone = [];
+  new Set(Object.keys(before).concat(Object.keys(W))).forEach(k => { if (__eq(before[k], W[k])) return; if (W[k] === undefined) gone.push(k); else patch[k] = clone(W[k]); });
+  if (Object.keys(patch).length && Array.isArray(W.secs)) patch.secs = clone(W.secs);
+  return {ok: true, target: {table: 'workbooks', id: W.id}, patch, gone, undo: ctx.undo,
+    report: {...__wbHead(W), changes: ctx.changes, skipped: ctx.skipped, unchanged: ctx.unchanged, notes: ctx.notes, ...ctx.extra,
+      total: {price_before: __cent(t0.sub), price_after: __cent(t1.sub), change: __cent(t1.sub - t0.sub), price_with_tax_before: __cent(t0.withTax), price_with_tax_after: __cent(t1.withTax)}}}; }); }
+function __mark(ctx, key, tab, name, v) { W.ai = W.ai || {}; W.ai[key] = {tab, tool: ctx.tool, at: ctx.at, batch: ctx.batch, src: ctx.src || null, n: name, v: clone(v)}; }
+// A line in a list. `find` picks the line this call means; a line a person entered or edited is left alone.
+function __putList(ctx, list, tab, name, find, vals, opt) { opt = opt || {}; let L = getPath(W, list); if (!Array.isArray(L)) { setPath(W, list, []); L = getPath(W, list); }
+  const o = L.find(x => x && find(x)), keys = Object.keys(vals);
+  if (!o) { const n = {...(opt.tpl || {}), ...vals, aid: __aid()}; L.push(n); const key = `l:${list}:${n.aid}`; __mark(ctx, key, tab, name, __strip(n));
+    ctx.undo.push({key, name, before: null, after: __strip(n)}); ctx.changes.push({line_id: key, step: tab, action: 'add', name, old: null, new: vals}); return n; }
+  const key0 = o.aid ? `l:${list}:${o.aid}` : null, st = key0 && (W.ai || {})[key0];
+  if (keys.every(k => __eq(o[k], vals[k]))) { ctx.unchanged++; return o; }
+  const mine = st && Object.keys(st.v).every(k => __eq(o[k], st.v[k])), blank = !st && opt.empty && opt.empty(o);
+  if (!mine && !blank) { const old = {}; keys.forEach(k => { old[k] = o[k] === undefined ? null : o[k]; });
+    ctx.skipped.push({line_id: key0, step: tab, name, reason: st ? 'A person edited this line after Claude wrote it.' : 'A person entered this line.', current: old, wanted: vals}); return null; }
+  const was = __strip(o), old = {}; keys.forEach(k => { old[k] = o[k] === undefined ? null : clone(o[k]); });
+  const had = !!o.aid; Object.assign(o, clone(vals)); if (!o.aid) o.aid = __aid(); const key = `l:${list}:${o.aid}`;
+  ctx.undo.push({key, name, before: {obj: was, aid: had, stamp: st ? clone(st) : null}, after: __strip(o)}); __mark(ctx, key, tab, name, __strip(o));
+  ctx.changes.push({line_id: key, step: tab, action: 'change', name, old, new: vals}); return o; }
+// A quantity on a rate-card row (Rental Misc, Flooring, AV). A quantity someone typed is left alone.
+function __putMap(ctx, map, tab, desc, qty) { const M = W[map] = W[map] || {}, key = `m:${map}:${desc}`, st = (W.ai || {})[key], cur = n0(M[desc]);
+  if (cur === qty) { ctx.unchanged++; return; }
+  if (cur !== 0 && !(st && n0(st.v) === cur)) { ctx.skipped.push({line_id: key, step: tab, name: desc, reason: st ? 'A person changed this quantity after Claude wrote it.' : 'A person entered this quantity.', current: {qty: cur}, wanted: {qty}}); return; }
+  ctx.undo.push({key, name: desc, before: {has: desc in M, v: desc in M ? M[desc] : null, stamp: st ? clone(st) : null}, after: qty}); M[desc] = qty; __mark(ctx, key, tab, desc, qty);
+  ctx.changes.push({line_id: key, step: tab, action: st ? 'change' : 'add', name: desc, old: {qty: cur}, new: {qty}}); }
+// One field. `person` says whether a person set the value that is there now.
+function __putField(ctx, path, tab, name, val, person) { const cur = getPath(W, path), key = 'f:' + path, st = (W.ai || {})[key];
+  if (__eq(cur, val)) { ctx.unchanged++; return; }
+  if (!(st && __eq(st.v, cur)) && (st || (person && person(cur)))) { ctx.skipped.push({line_id: key, step: tab, name, reason: st ? 'A person changed this after Claude wrote it.' : 'A person set this.', current: cur === undefined ? null : cur, wanted: val}); return; }
+  const job = path.startsWith('job.') ? path.slice(4) : null;
+  ctx.undo.push({key, name, before: {v: cur === undefined ? null : clone(cur), undef: cur === undefined, edited: job ? !!(W.job.edited || {})[job] : null, stamp: st ? clone(st) : null}, after: clone(val)});
+  setPath(W, path, clone(val)); if (job) { W.job.edited = W.job.edited || {}; W.job.edited[job] = true; } __mark(ctx, key, tab, name, val);
+  ctx.changes.push({line_id: key, step: tab, action: 'change', name, old: cur === undefined ? null : cur, new: val}); }
+const __rcRow = (rows, f, name) => { const q = String(name || '').trim().toLowerCase(); return (rows || []).find(r => String(r[f]).toLowerCase() === q) || null; };
+const __byId = (list, id) => id ? (o => !!o.aid && `l:${list}:${o.aid}` === id) : null;
+
+// ---------- upsert_lines ----------
+function __upsert(ctx, step, l) { const RC = rcData(W.rcv), q = l.qty == null || !isFinite(+l.qty) ? null : +l.qty, nm = __str(l.name) || __str(l.sku), sec = l.section ? secEnsure(l.section) : null, k = l.key ? String(l.key) : null;
+  const skip = reason => { ctx.skipped.push({line_id: l.line_id || null, step, name: nm || '(no name)', reason, current: null, wanted: l}); };
+  if (!nm) return skip('The line has no name or sku.');
+  if (q != null && q < 0) return skip('A quantity cannot be negative.');
+  const cost = l.cost == null ? null : +l.cost, mu = l.markup == null ? null : +l.markup;
+  const same = (a, b) => __same(a, b), keyed = list => __byId(list, l.line_id) || (k ? (o => o.ik === k) : null);
+  const withKey = v => { if (k) v.ik = k; if (sec) v.sec = sec; return v; };
+  if (step === 'steelhead-items') { if (q == null) return skip('A Steelhead item needs a quantity.'); const sku = String(l.sku || l.name).trim(), n = normSku(sku);
+    const mineK = keyed('items'), hit = mineK && W.items.some(mineK); return void __putList(ctx, 'items', step, sku, hit ? mineK : (o => !o.ik && normSku(o.sku) === n && (!sec || o.sec === sec)), withKey({sku, qty: q, src: ctx.itemSrc || 'typed'})); }
+  if (step === 'rental-misc') { const r = __rcRow(RC.misc, 'desc', nm); if (q == null) return skip('A line needs a quantity.');
+    if (r) return void __putMap(ctx, 'misc', step, r.desc, q);
+    return void __putList(ctx, 'miscCustom', step, nm, keyed('miscCustom') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? 1.5 : mu})); }
+  if (step === 'flooring') { const r = __rcRow(RC.flooring, 'desc', nm), pad = (RC.flooring.find(f => /1\/2" - Pad/.test(f.desc)) || {}).desc; if (q == null) return skip('A line needs a quantity.');
+    if (r && r.desc === pad) return void __putField(ctx, 'padOvr', step, 'Pad rolls', q);
+    if (r && (r.rate || FLOOR_CALC.has(r.desc) || FLOOR_FLAG[r.desc])) return skip('The Hub works this row out itself; it takes no quantity.');
+    if (r) return void __putMap(ctx, 'floor', step, r.desc, q);
+    return void __putList(ctx, 'floorCx', step, nm, keyed('floorCx') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? '' : mu}), {tpl: {id: 'c' + __aid().slice(1, 7)}}); }
+  if (step === 'av') { const r = __rcRow(RC.av, 'desc', nm); if (q == null) return skip('A line needs a quantity.');
+    if (r && /^(AV Tech|AV Prestage|Delivery Fee)/.test(r.desc)) return skip('The Hub works this row out from the AV tech days; it takes no quantity.');
+    if (r) return void __putMap(ctx, 'av', step, r.desc, q);
+    return void __putList(ctx, 'avCx', step, nm, keyed('avCx') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? '' : mu, quote: l.quote !== false}), {tpl: {id: 'c' + __aid().slice(1, 7)}}); }
+  if (step === 'furniture') { if (q == null) return skip('A line needs a quantity.'); const prov = __str(l.vendor) || 'AFR';
+    return void __putList(ctx, 'furn', step, nm, keyed('furn') || (o => same(o.desc, nm) && same(o.provider, prov)), withKey({desc: nm, provider: prov, qty: q, cost: n0(cost), afr: /afr/i.test(prov)})); }
+  if (step === 'random-item') { if (q == null) return skip('A line needs a quantity.');
+    return void __putList(ctx, 'rand', step, nm, keyed('rand') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? 1.5 : mu})); }
+  if (step === 'graphics') { if (l.kind === 'hanging') return void __putList(ctx, 'hanging', step, nm, keyed('hanging') || (o => same(o.desc, nm)), withKey({desc: nm, l: n0(l.length_ft), w: n0(l.width_ft), hgt: n0(l.height_ft), sides: n0(l.sides) || 4, double: l.double_sided !== false}));
+    const sub = gfxSub(l.substrate); if (!sub) return skip(`No substrate on rate card ${W.rcv} matches "${l.substrate || ''}". Use get_rate_card with table "substrates".`);
+    if (!(n0(l.width_in) > 0 && n0(l.height_in) > 0)) return skip('A graphic needs width_in and height_in.');
+    return void __putList(ctx, 'gfx', step, nm, keyed('gfx') || (o => same(o.desc, nm) && (!sec || o.sec === sec)), withKey({desc: nm, sub, w: +l.width_in, h: +l.height_in, qty: q == null ? 1 : q, sides: n0(l.sides) || 1})); }
+  if (step === 'logos') { const lt = __rcRow(RC.letters, 'name', l.letter_type) || __rcRow(RC.letters, 'name', TPL.logo.letter); if (l.letter_type && !__rcRow(RC.letters, 'name', l.letter_type)) ctx.notes.push(`"${l.letter_type}" is not a letter type on rate card ${W.rcv}; ${lt.name} was used for ${nm}.`);
+    const h = n0(l.height_in), band = h > 36 ? 'b48' : h > 18 ? 'b36' : 'b18';
+    return void __putList(ctx, 'logos', step, nm, keyed('logos') || (o => same(o.text, nm)), withKey({text: nm, letter: lt.name, band, letters: n0(l.letters), omc: l.omc !== false})); }
+  if (step === 'gc') { if (q == null) return skip('A line needs a quantity.'); const grp = __str(l.group), hit = W.gc.find(o => same(o.cat, nm) && (!grp || same(o.group, grp)));
+    const v = hit && !hit.custom ? {qty: q} : withKey({group: grp || 'Other', cat: nm, notes: __str(l.notes) || '', qty: q, rate: n0(l.rate), mu: mu == null ? 1 : mu, custom: true});
+    if (hit && !hit.custom) { if (l.rate != null) v.rate = n0(l.rate); if (l.notes != null) v.notes = String(l.notes); if (mu != null) v.mu = mu; }
+    return void __putList(ctx, 'gc', step, nm, keyed('gc') && W.gc.some(keyed('gc')) ? keyed('gc') : (o => o === hit), v, {empty: o => !n0(o.qty)}); }
+  if (step === 'new-build' || step === 'client-purchase') { const list = step === 'new-build' ? 'nb' : 'cp';
+    const v = l.kind === 'buyout' && list === 'nb' ? {kind: 'buyout', name: nm, link: __str(l.link) || '', qty: q == null ? 1 : q, cost: n0(cost), mu: mu, src: 'typed'}
+      : {name: nm, built: q == null ? 1 : q, L: l.length_in == null ? '' : +l.length_in, W: l.width_in == null ? '' : +l.width_in, H: l.height_in == null ? '' : +l.height_in,
+        mats: (l.materials || []).map(m => ({mat: String(m.name || ''), qty: n0(m.qty) || 1})), misc: (l.other_costs || []).map(m => ({desc: String(m.name || ''), cost: n0(m.cost), qty: n0(m.qty) || 1})), prod: n0(l.production_hours), det: n0(l.detailing_hours), src: 'typed'};
+    const bad = (v.mats || []).filter(m => !(RC.materials || []).some(x => (x.name || x.mat || x.desc) === m.mat)).map(m => m.mat); if (bad.length) ctx.notes.push(`${nm}: not on the rate card's materials, so they price at zero until fixed: ${bad.join(', ')}.`);
+    return void __putList(ctx, list, step, nm, keyed(list) || (o => same(o.name, nm)), withKey(v), {tpl: list === 'nb' ? {id: 'nb' + __aid().slice(1, 7)} : {}}); }
+  skip(`upsert_lines does not write to "${step}".`); }
+function __upsertLines(w, meta, step, lines) { const id = (TABS.find(t => t[0] === step || t[1].toLowerCase() === String(step).toLowerCase()) || [])[0];
+  if (!WRITE_STEPS.includes(id)) return {ok: false, error: `upsert_lines writes to these steps: ${WRITE_STEPS.join(', ')}. For job details use set_job_details; for booth sections use set_booth_sections.`};
+  return __run(w, meta, ctx => { (lines || []).forEach(l => __upsert(ctx, id, l || {})); }); }
+
+// ---------- set_job_details, set_booth_sections, save_meeting_notes ----------
+const JOB_FIELDS = {width_ft: ['w', 'Booth width', 'n'], depth_ft: ['d', 'Booth depth', 'n'], booth_no: ['boothNo', 'Booth number', 't'], city: ['city', 'Show city', 't'], venue: ['venue', 'Venue', 't'], hall: ['hall', 'Hall', 't'],
+  install_start: ['installStart', 'Install starts', 'd'], show_open: ['showOpen', 'Show opens', 'd'], show_close: ['showClose', 'Show closes', 'd']};
+function __setJob(w, meta, f) { return __run(w, meta, ctx => { for (const [k, v] of Object.entries(f || {})) { const d = JOB_FIELDS[k]; if (!d || v == null) continue;
+    if (d[2] === 'd' && !__iso(v)) return `${d[1]} must be a date as YYYY-MM-DD.`; if (d[2] === 'n' && !(+v > 0)) return `${d[1]} must be a number of feet above zero.`;
+    __putField(ctx, 'job.' + d[0], 'client-info', d[1], d[2] === 'n' ? +v : String(v).trim(), () => !!(W.job.edited || {})[d[0]]); } }); }
+function __setSections(w, meta, secs) { return __run(w, meta, ctx => { const L = secList(), before = clone(L), out = [], used = new Set();
+  for (const s of secs || []) { const n = String((s && s.name) || '').trim(); if (!n) continue; const from = s.rename_from ? String(s.rename_from).trim() : '';
+    let hit = L.find(x => __same(x.name, from || n)); if (from && !hit) { ctx.skipped.push({line_id: null, step: 'client-info', name: n, reason: `No booth section is named "${from}".`, current: null, wanted: s}); continue; }
+    if (hit && used.has(hit.id)) continue;
+    if (!hit) { hit = {id: secNew(), name: n}; ctx.changes.push({line_id: 'sec:' + hit.id, step: 'client-info', action: 'add', name: n, old: null, new: {name: n}}); }
+    else if (hit.name !== n) { ctx.changes.push({line_id: 'sec:' + hit.id, step: 'client-info', action: 'rename', name: n, old: {name: hit.name}, new: {name: n}}); hit.name = n; }
+    used.add(hit.id); out.push(hit); }
+  L.filter(x => !used.has(x.id)).forEach(x => out.push(x));
+  const order = a => a.map(x => x.id).join(','); if (before.length && order(out.filter(x => before.some(b => b.id === x.id))) !== order(before)) ctx.changes.push({line_id: 'sec:order', step: 'client-info', action: 'reorder', name: 'Booth sections', old: before.map(x => x.name), new: out.map(x => x.name)});
+  L.splice(0, L.length, ...out); if (ctx.changes.length) ctx.undo.push({key: 's:secs', name: 'Booth sections', before, after: clone(L)}); }); }
+function __saveMeeting(w, meta, a) { return __run(w, meta, ctx => { const p = projOf(W); if (!__iso(a.date)) return 'The meeting date must be YYYY-MM-DD.';
+  const kt = String(a.kind || ''), kind = /p2e|put/i.test(kt) ? 'P2E' : /design|review/i.test(kt) ? 'Design review' : /client/i.test(kt) ? 'Client call' : 'Internal';
+  const bullets = t => Array.isArray(t) ? t.map(x => String(x).trim()).filter(Boolean) : String(t || '').split(/\n+/).map(x => x.replace(/^\s*[-*\u2022]\s*/, '').trim()).filter(Boolean);
+  const lines = parseTranscript(a.transcript || ''), last = lines[lines.length - 1], title = __str(a.title) || `${p.client} | ${p.show} | ${mkName(kind)}`;
+  const people = (a.attendees || []).map(x => String(x).trim()).filter(Boolean), ik = 'meet:' + (__str(a.meeting_id) || `${kind}:${a.date}:${title}`.toLowerCase());
+  const v = {ik, kind, title, date: a.date, mins: last && last.t ? Math.max(1, Math.round(last.t / 60)) : 0, source: 'claude', file: '', link: __str(a.source_link) || '', attendees: people.length ? people : [...new Set(lines.map(l => l.who).filter(Boolean))].slice(0, 12),
+    by: 'Claude', summary: bullets(a.summary), decisions: bullets(a.decisions), actions: bullets(a.actions), lines};
+  if (!v.summary.length) return 'A meeting note needs a summary.';
+  __putList(ctx, 'meetings', 'p2e', `${mkName(kind)}, ${a.date}`, o => o.ik === ik, v, {tpl: {id: 'm' + __aid().slice(1)}}); }); }
+
+// ---------- import_pre_estimator ----------
+// Export names to rate-card rows. `ask` marks a match the estimator should confirm.
+const PRE_MISC = {'acrylic panels': ['#Clear - 1/4" - 4x8 - Acrylic', 1], 'wood backers': ['Backers - Plywood - Shop Maple - 1/2" - 4x8', 0], 'vinyl end caps': ['2.44 ENDCAPS (linear ft)', 1], 'lit end caps': ['2.55 Lit Endcaps - Aluvision (linear ft)', 1],
+  'constru': ['Constru (linear ft)', 0], 'constru connectors': ['Constru Connectors (QTY)', 0], 'constru lighting strip': ['Constru Lighting premium strip', 0], 'constru misc': ['Constu Misc', 0], 'ceiling panels': ['# of Ceiling Panels', 0], 'wood cladding': ['Per sqft of cladding', 0]};
+const PRE_GFX = [[/^blseg|backlit/i, 'Dye Sublimation - Backlit Fabric', 0], [/^stkseg|stock/i, 'Blank - Stock Color - Blank Block Out Fabric', 1], [/#ff|hanging fabric/i, 'Dye Sublimation - Opaque (SEG)', 1], [/^seg/i, 'Dye Sublimation - Opaque (SEG)', 0], [/vinyl/i, 'PMS Match - Vinyl - Adhesive', 1], [/sintra|pvc/i, 'Direct Print - 1/4" PVC', 0]];
+const PRE_FLOOR = [[/carpet/i, FLOOR.carpet], [/turf/i, FLOOR.turf], [/vinyl/i, FLOOR.vinyl]];
+const PRE_CATS = {'Steelhead Items': ['Rental: SH Items'], 'New Build Items': ['Rental: New Build'], 'Rental Labor - Total': ['Rental: Labor'], 'Rental MISC': ['Rental: Misc'], 'Flooring': ['Flooring'], 'AV': ['AV'], 'Furniture': ['Furniture'], 'Transportation': ['Transportation'], 'I&D': ['I&D'], 'Random Item': ['Random Item']};
+function __preAv(RC, name) { const t = String(name).replace(/_/g, ' ').toLowerCase(), size = (t.match(/(\d{2,3})\s*("|inch|in\b)/) || [])[1], touch = /touch/.test(t);
+  if (/media player/.test(t)) return __rcRow(RC.av, 'desc', '4K Media Player');
+  if (!size) return RC.av.find(r => t.startsWith(String(r.desc).toLowerCase())) || null;
+  return RC.av.find(r => new RegExp('(^|\\D)' + size + '"').test(r.desc) && /touch/i.test(r.desc) === touch && /TV|Monitor|Touchscreen/i.test(r.desc)) || null; }
+function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ctx => { const RC = rcData(W.rcv), ask = [], needCost = [], S9 = 'Pre-estimator export';
+  const imp = (step, l) => __upsert(ctx, step, l);
+  // Assumptions
+  if (P.city) __putField(ctx, 'job.city', 'client-info', 'Show city', P.city, () => !!(W.job.edited || {}).city);
+  if (P.complexity) { const cx = !/simple|standard|basic|none/i.test(P.complexity); __putField(ctx, 'idd.complex', 'i-and-d', 'Complex build', cx); ask.push(`Build complexity "${P.complexity}" was read as ${cx ? 'a complex build' : 'not a complex build'} on I&D.`); }
+  if (P.doubleDeck) ctx.notes.push(`Double deck: ${P.doubleDeck}. The Hub has no double deck field; check I&D complexity and trucks.`);
+  if (P.avTechDays != null) { const lv = /las vegas/i.test(W.job.city || ''); __putField(ctx, lv ? 'avTech.lv' : 'avTech.out', 'av', 'AV tech', true); __putField(ctx, lv ? 'avTech.lvDays' : 'avTech.outDays', 'av', 'AV tech days', P.avTechDays); }
+  if (P.trucks != null) __putField(ctx, 'freight.trucks', 'transportation', 'Trucks', P.trucks);
+  if (P.pickPoints) imp('gc', {key: 'pre:gc:pick-points', name: 'Pick points', group: 'Hanging Sign/Rigging', qty: P.pickPoints, rate: 0, notes: 'From the pre-estimator. Rate from the show kit.'});
+  // Lines
+  P.items.forEach(i => imp('steelhead-items', {key: i.key, sku: i.sku, qty: i.qty}));
+  P.av.forEach(a => { const r = __preAv(RC, a.name); if (r) return imp('av', {key: a.key, name: r.desc, qty: a.qty}); const n = a.name.replace(/_/g, ' '); needCost.push({step: 'av', name: n}); imp('av', {key: a.key, name: n, qty: a.qty, cost: 0, quote: true}); });
+  P.misc.forEach(m => { const hit = PRE_MISC[m.name.toLowerCase()]; if (hit && __rcRow(RC.misc, 'desc', hit[0])) { if (hit[1]) ask.push(`Rental Misc "${m.name}" went to "${hit[0]}". Change the row if the profile or sheet differs.`); return imp('rental-misc', {key: m.key, name: hit[0], qty: m.qty}); }
+    needCost.push({step: 'rental-misc', name: m.name}); imp('rental-misc', {key: m.key, name: m.name, qty: m.qty, cost: 0}); });
+  P.graphics.forEach(g => { const hit = PRE_GFX.find(x => x[0].test(g.type)); if (!hit) { ctx.skipped.push({line_id: null, step: 'graphics', name: g.type, reason: 'No substrate is mapped for this graphic type.', current: null, wanted: g}); return; }
+    if (hit[2]) ask.push(`Graphics "${g.type}" went to "${hit[1]}". Check the substrate.`);
+    imp('graphics', {key: g.key, name: `${g.type}, ${g.sqFt} sq ft (area only)`, substrate: hit[1], width_in: +(g.sqFt * 12).toFixed(2), height_in: 12, qty: 1, sides: 1}); });
+  if (P.graphics.length) ctx.notes.push('Graphics came as square feet by substrate. Each line is one strip of that area (12 in high); replace it with graphic-by-graphic sizes.');
+  for (let i = 1; i <= P.letters; i++) imp('logos', {key: 'pre:logos:' + i, name: `Dimensional letters ${i}`, letters: 0});
+  if (P.letters) ctx.notes.push(`${P.letters} dimensional letter object${P.letters === 1 ? '' : 's'} added on 3D Logos with no letter count. They price at zero until the text, type and height are set.`);
+  P.flooring.forEach(f => { const hit = PRE_FLOOR.find(x => x[0].test(f.material)); if (!hit) { ctx.skipped.push({line_id: null, step: 'flooring', name: f.material, reason: 'No flooring row is mapped for this material.', current: null, wanted: f}); return; }
+    imp('flooring', {key: f.key, name: hit[1], qty: f.sqFt}); if (f.padRolls != null && hit[1] === FLOOR.carpet) { const calc = tier(RC.pads, f.sqFt, 'rolls'); if (calc !== f.padRolls) __putField(ctx, 'padOvr', 'flooring', 'Pad rolls', f.padRolls); } });
+  P.furniture.forEach(f => { needCost.push({step: 'furniture', name: `${f.vendor} ${f.name}`}); imp('furniture', {key: f.key, name: f.name, vendor: f.vendor, qty: f.qty, cost: 0}); });
+  if (P.days.length) { const days = P.days.map(d => { const ppl = Math.max(1, Math.ceil(d.hours / 8)), h = +(d.hours / ppl).toFixed(2), ot = d.rate !== 'standard';
+      return {kind: d.kind, date: d.date, stP: ot ? 0 : ppl, stH: ot ? 8 : h, otP: ot ? ppl : 0, otH: ot ? h : 0}; });
+    __putField(ctx, 'idd.days', 'i-and-d', 'I&D days', days, cur => Array.isArray(cur));
+    ctx.notes.push('I&D hours by day were split into crews of up to 8 hours each. Check crew size by day.' + (P.days.some(d => d.rate === 'doubletime') ? ' Double time was entered as overtime: the rate card has straight time and overtime only.' : '')); }
+  // What the Hub makes of it
+  PC.clear(); const R = compute(W), row = n => (R.main.rows.find(x => x.n === n) || {disc: 0}).disc, hubOf = c => c === 'Graphics' ? R.main.rows.filter(x => x.gr === 'graphics').reduce((a, x) => a + x.disc, 0) : (PRE_CATS[c] || []).reduce((a, n) => a + row(n), 0);
+  const cats = P.summary.filter(s => s.category === 'Graphics' || PRE_CATS[s.category]).map(s => ({category: s.category, export_planning: __cent(s.price), hub_price: __cent(hubOf(s.category)), gap: __cent(hubOf(s.category) - s.price)})).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+  const exp = n => (P.summary.find(s => s.category === n) || {}).price;
+  ctx.extra.gap_report = {note: 'The export numbers are a planning reference only. Nothing from them is written as a price.', by_category: cats,
+    subtotal: {export_planning: __cent(exp('Pre-GC Subtotal')), hub_price: __cent(R.main.sub), gap: exp('Pre-GC Subtotal') == null ? null : __cent(R.main.sub - exp('Pre-GC Subtotal'))},
+    gc: {export_planning: __cent(exp('GC Services')), hub_estimate_not_in_total: __cent(R.gc.total)}, export_planning_total_with_tax_and_gc: __cent(P.planningTotal), hub_price_with_tax: __cent(R.main.withTax)};
+  const mine = new Set(P.items.map(i => normSku(i.sku)));
+  ctx.extra.not_in_inventory = R.items.lines.filter(l => !l.hdr && l.missing && mine.has(normSku(l.sku))).map(l => ({sku: l.sku, qty: +l.qty}));
+  const short = {}; R.items.lines.filter(l => !l.hdr && !l.missing && mine.has(normSku(l.sku)) && (l.short || l.ob)).forEach(l => { short[normSku(l.sku)] = {sku: l.sku, need: +l.qty, owned: l.i.owned, held_on_other_shows: l.ob ? l.ob.q : 0, short_in_export: 0}; });
+  P.items.filter(i => i.shortage > 0).forEach(i => { const o = short[normSku(i.sku)] = short[normSku(i.sku)] || {sku: i.sku, need: i.qty, owned: (invMap(RC)[normSku(i.sku)] || {}).owned == null ? null : +invMap(RC)[normSku(i.sku)].owned, held_on_other_shows: 0, short_in_export: 0}; o.short_in_export += i.shortage; });
+  ctx.extra.shortages = Object.values(short);
+  ctx.extra.needs_a_cost = needCost; ctx.extra.confirm = ask;
+  ctx.undo.push({key: 'x:preRef', name: 'Export reference', before: W.preRef ? clone(W.preRef) : null, after: null});
+  W.preRef = {at: ctx.at, total: P.planningTotal, cats: Object.fromEntries(P.summary.map(s => [s.category, s.price]))}; }); }
+
+// ---------- import_fast_lane (the project, never workbook lines) ----------
+const __flKey = n => /^(rental|cp|graphics|floor|av|furn|freight|id|rand)$/.test(n) ? n : /client purchase/i.test(n) ? 'cp' : /graphic|logo|hanging/i.test(n) ? 'graphics' : /floor/i.test(n) ? 'floor' : /\bav\b|audio/i.test(n) ? 'av' : /furn/i.test(n) ? 'furn' : /transport|freight|ship/i.test(n) ? 'freight' : /i&d|install|dismantle/i.test(n) ? 'id' : /\bgc\b|tax/i.test(n) ? null : /random|other/i.test(n) ? 'rand' : 'rental';
+function __mayWriteProject(p) { if (!__admin() && p.est !== ME.name) return `This show is ${p.est && p.est !== 'Unassigned' ? 'assigned to ' + p.est : 'not assigned to anyone'}. You can change only shows assigned to you.`; if (!isOpen(p)) return 'This show is closed.'; return null; }
+function __fastLane(ref, meta, a) { const p = __findProject(ref); if (!p) return {ok: false, error: 'No project matches that id or job number in this data set.'}; const no = __mayWriteProject(p); if (no) return {ok: false, error: no};
+  const lo = +a.low, hi = +a.high; if (!(lo > 0) || !(hi >= lo)) return {ok: false, error: 'The ballpark needs a low above zero and a high at or above the low.'};
+  const cats = {}, left = []; Object.entries(a.by_category || {}).forEach(([n, v]) => { const k = __flKey(n); if (k && +v) cats[k] = (cats[k] || 0) + +v; else if (+v) left.push(n); });
+  const sum = Object.values(cats).reduce((x, y) => x + y, 0), was = p.bigIdea ? clone(p.bigIdea) : null, req = p.req ? clone(p.req) : null;
+  p.bigIdea = {kind: 'fastlane', low: lo, high: hi, total: +a.total || Math.round(sum) || Math.round((lo + hi) / 2), cats: sum ? cats : null, date: TODAY, note: __str(a.note) || 'Fast Lane ballpark.', mins: +a.minutes || null, pdf: __str(a.pdf_name), by: 'Claude', tool: meta.tool, batch: meta.batch};
+  if (p.req && p.req.style === 'fastlane') delete p.req;
+  const patch = {bigIdea: clone(p.bigIdea)}, gone = req && !p.req ? ['req'] : [];
+  return {ok: true, target: {table: 'projects', id: p.id}, patch, gone, undo: [{key: 'p:bigIdea', name: 'Fast Lane ballpark', before: {bigIdea: was, req}, after: clone(p.bigIdea)}],
+    report: {project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show),
+      changes: [{line_id: 'p:bigIdea', step: 'project', action: was && was.kind === 'fastlane' ? 'change' : 'add', name: 'Fast Lane ballpark', old: was && was.kind === 'fastlane' ? {low: __cent(was.low), high: __cent(was.high), total: __cent(was.total)} : null, new: {low: __cent(lo), high: __cent(hi), total: __cent(p.bigIdea.total), by_category: p.bigIdea.cats}}],
+      skipped: [], unchanged: 0, notes: ['The ballpark shows on the queue, the project page and the Compare step. No workbook lines were made.'].concat(left.length ? [`Left out of the split (the Hub's total has no GC or tax): ${left.join(', ')}.`] : []), total: null}}; }
+
+// ---------- undo_batch ----------
+function __undoWorkbook(w, meta, recs) { return __run(w, meta, ctx => { const bad = [];
+  recs.forEach(r => { if (r.key.startsWith('x:')) return; if (r.key === 's:secs') { if (!__eq(secList(), r.after)) bad.push('Booth sections'); return; }
+    const ln = aiLine(r.key); if (!ln) { bad.push(`${r.name || r.key} (no longer there)`); return; }
+    const ok = r.key[0] === 'l' ? Object.keys(r.after).every(k => __eq(ln.v[k], r.after[k])) : r.key[0] === 'm' ? n0(ln.v) === n0(r.after) : __eq(ln.v, r.after);
+    if (!ok) bad.push(r.name || r.key); });
+  if (bad.length) return `Nothing was undone. These were changed after the batch: ${bad.join('; ')}. Fix them by hand, or leave the batch as it is.`;
+  recs.slice().reverse().forEach(r => { const p = r.key.split(':'), b = r.before;
+    if (p[0] === 'x') { if (b == null) delete W[p[1]]; else W[p[1]] = clone(b); return; }
+    if (r.key === 's:secs') { const L = secList(); L.splice(0, L.length, ...clone(b)); ctx.changes.push({line_id: r.key, step: 'client-info', action: 'restore', name: 'Booth sections', old: r.after.map(x => x.name), new: b.map(x => x.name)}); return; }
+    const ln = aiLine(r.key), tab = ((W.ai || {})[r.key] || {}).tab || null;
+    if (p[0] === 'l') { const L = getPath(W, p[1]); if (!b) L.splice(ln.i, 1); else { const o = L[ln.i], aid = o.aid; Object.keys(o).forEach(k => delete o[k]); Object.assign(o, clone(b.obj)); if (b.aid) o.aid = aid; }
+      ctx.changes.push({line_id: r.key, step: tab, action: b ? 'restore' : 'remove', name: r.name, old: r.after, new: b ? b.obj : null}); }
+    else if (p[0] === 'm') { const M = W[p[1]], d = p.slice(2).join(':'); if (b.has) M[d] = b.v; else delete M[d]; ctx.changes.push({line_id: r.key, step: tab, action: 'restore', name: r.name, old: {qty: r.after}, new: {qty: n0(b.v)}}); }
+    else { const path = p.slice(1).join(':'); if (b.undef) { const ks = path.split('.'), last = ks.pop(), host = ks.length ? getPath(W, ks.join('.')) : W; if (host) delete host[last]; } else setPath(W, path, clone(b.v));
+      if (b.edited != null) { if (b.edited) W.job.edited[path.slice(4)] = true; else delete W.job.edited[path.slice(4)]; }
+      ctx.changes.push({line_id: r.key, step: tab, action: 'restore', name: r.name, old: r.after, new: b.undef ? null : b.v}); }
+    if (b && b.stamp) W.ai[r.key] = clone(b.stamp); else if (W.ai) delete W.ai[r.key]; });
+  if (W.ai && !Object.keys(W.ai).length) delete W.ai; }); }
+function __undoProject(id, meta, recs) { const p = PROJ.find(x => x.id === id); if (!p) return {ok: false, error: 'That show is no longer there.'}; const no = __mayWriteProject(p); if (no) return {ok: false, error: no};
+  const r = recs.find(x => x.key === 'p:bigIdea'); if (!r) return {ok: false, error: 'That batch has nothing to undo.'};
+  if (!__eq(p.bigIdea, r.after)) return {ok: false, error: 'Nothing was undone. The ballpark was changed after the batch.'};
+  const patch = {}, gone = []; if (r.before.bigIdea) patch.bigIdea = r.before.bigIdea; else gone.push('bigIdea'); if (r.before.req) patch.req = r.before.req;
+  return {ok: true, target: {table: 'projects', id: p.id}, patch, gone, undo: [], report: {project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show),
+    changes: [{line_id: 'p:bigIdea', step: 'project', action: r.before.bigIdea ? 'restore' : 'remove', name: 'Fast Lane ballpark', old: {low: __cent(r.after.low), high: __cent(r.after.high)}, new: r.before.bigIdea && r.before.bigIdea.low ? {low: __cent(r.before.bigIdea.low), high: __cent(r.before.bigIdea.high)} : null}], skipped: [], unchanged: 0, notes: ['An attached PDF stays in storage; it is no longer linked.'], total: null}}; }
+
+// =====================================================================
+// Step 9. New read tools.
+// =====================================================================
+function __availability(a) { a = a || {}; const w = a.workbook || a.project ? __findWorkbook(a) : null, RC = rcData(w ? w.rcv : undefined), inv = invMap(RC), show = __iso(a.show_open) ? a.show_open : (w && w.job.showOpen) || null;
+  if (!show) return {error: 'Give show_open (YYYY-MM-DD), or a version whose show date is set.'};
+  const OB = bookedElsewhere({pid: w ? w.pid : '', job: {showOpen: show}}), held = {}; Object.keys(OB).forEach(k => { const n = normSku(k); held[n] = held[n] || {q: 0, jobs: []}; held[n].q += OB[k].q; held[n].jobs.push(...OB[k].jobs); });
+  return {show_open: show, window_days: OB_DAYS, note: `Held means on an issued or signed version of another show opening within ${OB_DAYS} days of this date.`, excluded_project_id: w ? w.pid : null,
+    items: (a.items || []).map(x => { const n = normSku(x.sku), i = inv[n], h = held[n] || {q: 0, jobs: []}, need = n0(x.qty), owned = i && i.owned != null ? +i.owned : null, free = owned == null ? null : Math.max(0, owned - h.q);
+      return {sku: x.sku, in_inventory: !!i, name: i ? i.name : null, need, owned, held_on_other_shows: h.q, held_by: [...new Set(h.jobs)], free, short: free == null ? null : Math.max(0, need - free)}; })}; }
+function __matchItems(a) { a = a || {}; const RC = rcData(a.version), inv = RC.inventory || [], lim = Math.max(1, Math.min(20, +a.limit || 5)), raw = String(a.sku || a.description || '').trim(); if (!raw) return {error: 'Give a sku or a description.'};
+  const exact = a.sku ? invMap(RC)[normSku(a.sku)] : null, item = i => ({sku: i.sku, name: i.name, category: __str(i.cat), owned: i.owned == null ? null : +i.owned, retail: __cent(i.retail), install_hours: i.hrs == null ? null : +i.hrs});
+  if (exact) return {query: raw, in_inventory: true, item: item(exact), matches: []};
+  const nums = s => (String(s).match(/\d+(\.\d+)?/g) || []).map(Number), fam = s => (normSku(s).match(/^#?[A-Z]+(-[A-Z]+)*/) || [''])[0], words = s => String(s).toLowerCase().split(/[^a-z0-9.]+/).filter(x => x.length > 1);
+  const qn = nums(raw), qf = a.sku ? fam(raw) : '', qw = new Set(words(a.description || raw.replace(/[#_-]/g, ' ')));
+  const scored = inv.map(i => { let s = 0; const why = []; const f = fam(i.sku);
+    if (qf && f === qf) { s += 6; why.push(`same item family ${qf}`); } else if (qf && f && (f.startsWith(qf.split('-')[0]) )) { s += 2; why.push(`same prefix ${qf.split('-')[0]}`); }
+    const inums = nums(i.sku), hit = qn.filter(n => inums.includes(n)); if (hit.length) { s += 2 * hit.length; why.push(`same size ${hit.join(' x ')}`); }
+    const near = qn.filter(n => !inums.includes(n)).map(n => { const c = inums.slice().sort((x, y) => Math.abs(x - n) - Math.abs(y - n))[0]; return c != null && n && Math.abs(c - n) / n <= 0.15 ? `${c} for ${n}` : null; }).filter(Boolean); if (near.length && hit.length + near.length === qn.length) { s += near.length; why.push(`close size ${near.join(', ')}`); }
+    const iw = words(`${i.name} ${i.cat || ''}`), common = iw.filter(x => qw.has(x)); if (common.length) { s += Math.min(4, common.length * 1.5); why.push(`name has ${[...new Set(common)].slice(0, 4).join(', ')}`); }
+    return {i, s, why}; }).filter(x => x.s >= 2).sort((x, y) => y.s - x.s).slice(0, lim);
+  return {query: raw, in_inventory: false, item: null, matches: scored.map(x => ({...item(x.i), reason: x.why.join('; ')}))}; }
+const __TRACE_RC = {'Rental: SH Items': ['inventory', 'name'], 'Rental: Misc': ['misc', 'desc'], 'Flooring': ['flooring', 'desc'], 'AV': ['av', 'desc'], 'Rental: Labor': ['labor', 'role']};
+function __trace(w, id) { return withW(w, () => { const R = compute(W), m = /^(.*)#(\d+)$/.exec(String(id || '')), row = m && R.main.rows.find(r => r.n === m[1]); if (!row) return {error: 'No line has that id. Take line_id from get_workbook.'};
+  const L = psRowLines(R, row), x = L[+m[2]]; if (!x) return {error: 'No line has that id. Take line_id from get_workbook.'};
+  const RC = R.RC, t = __TRACE_RC[row.n], rc = t ? (RC[t[0]] || []).find(r => r[t[1]] === x.n) : null, dp = n0(W.disc[row.gr]), q = x.q == null ? null : +x.q;
+  const edits = Object.entries(W.edits || {}).filter(([k]) => k.slice(k.indexOf(':') + 1) === x.n).map(([k, v]) => ({key: k, value: v}));
+  const jobRates = Object.entries(W.gOv || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => ({rate: k, value: +v, rate_card_value: gv(rcData(W.rcv), k)}));
+  return {...__wbHead(W), line_id: id, step: row.tab, row: row.n, name: x.n, calculated_in_step: !!x.calc,
+    quantity: q == null ? null : __num(q, 2), unit_cost: q ? __cent(x.c / q) : null, cost: __cent(x.c), markup: x.mu === 'List' ? 'List' : __num(x.mu, 3), list_price: __cent(x.p),
+    discount_percent: __num(dp, 2), discount_group: row.gr, price_after_discount: __cent(x.adjp), taxed: !!row.tax, tax_rate: row.tax && row.disc ? __num((row.taxed - row.disc) / row.disc, 4) : 0, price_with_tax: row.tax && row.disc ? __cent(x.adjp * row.taxed / row.disc) : __cent(x.adjp),
+    rate_card: {version: W.rcv, table: t ? t[0] : null, row: rc ? (t[0] === 'inventory' ? {sku: rc.sku, name: rc.name, cost: __cent(rc.cost), retail: __cent(rc.retail), owned: rc.owned == null ? null : +rc.owned, install_hours: rc.hrs == null ? null : +rc.hrs} : rc) : null,
+      note: rc ? null : t ? 'No rate-card row has this exact name: the line is typed, a quote, or worked out in the step.' : 'This step prices from typed costs or its own worksheet, not one rate-card row.'},
+    manual_overrides: {line_edits: edits, rates_changed_on_this_job: jobRates, tax_set_by_hand: (W.taxOv || {})[row.n] != null},
+    how: x.mu === 'List' ? 'Price is the inventory retail (list) times quantity.' : 'Price = cost x markup; the discount is the Deal step\'s percent for this group; tax applies to the whole row when it is taxed.'}; }); }
+function __vsBallpark(a) { const w = __findWorkbook(a || {}); if (!w) return null; return withW(w, () => { const pj = projOf(W), fl = flOf(pj); if (!fl) return {...__wbHead(W), has_ballpark: false, note: 'No Fast Lane ballpark is logged on this show.'};
+  const R = compute(W), c = catsOf(R), sub = R.main.sub;
+  const rows = FLG.filter(([k]) => (fl.cats && fl.cats[k]) || c[k]).map(([k, l]) => { const x = fl.cats ? (fl.cats[k] || 0) : null, b = c[k] || 0; return {category: l, ballpark: x == null ? null : __cent(x), priced: __cent(b), gap: x == null ? null : __cent(b - x), gap_percent: x ? __num((b - x) / x * 100, 1) : null, flagged: x != null && Math.abs(b - x) > 2000 && Math.abs(pctCh(b, x)) > 10}; })
+    .sort((p, q) => Math.abs(q.gap || 0) - Math.abs(p.gap || 0));
+  return {...__wbHead(W), has_ballpark: true, ballpark: {low: __cent(fl.low), high: __cent(fl.high), total: __cent(fl.total), date: __day(fl.date), note: __str(fl.note), split_by_category: !!fl.cats},
+    priced: __cent(sub), gap: __cent(sub - fl.total), gap_percent: fl.total ? __num((sub - fl.total) / fl.total * 100, 1) : null, landed: sub < fl.low ? 'Under the low' : sub > fl.high ? 'Over the high' : 'Inside the range',
+    by_category: rows, flag_rule: 'Flagged when a category moved more than 10% and $2,000.'}; }); }
+function __diff(a, b) { const A = __findWorkbook(a || {}), B = __findWorkbook(b || {}); if (!A || !B) return null;
+  const read = w => withW(w, () => { const R = compute(W), m = {}; R.main.rows.forEach(r => psRowLines(R, r).forEach(x => { const k = r.n + '|' + x.n, o = m[k] = m[k] || {row: r.n, step: r.tab, name: x.n, qty: 0, price: 0}; o.qty += n0(x.q); o.price += n0(x.adjp); })); return {R, m, head: __wbHead(W)}; });
+  const X = read(A), Y = read(B), added = [], removed = [], repriced = [];
+  Object.keys(Y.m).forEach(k => { const y = Y.m[k], x = X.m[k]; if (!x) added.push({step: y.step, row: y.row, name: y.name, qty: __num(y.qty, 2), price: __cent(y.price)});
+    else if (Math.abs(y.price - x.price) > 0.005 || Math.abs(y.qty - x.qty) > 0.005) repriced.push({step: y.step, row: y.row, name: y.name, qty_a: __num(x.qty, 2), qty_b: __num(y.qty, 2), price_a: __cent(x.price), price_b: __cent(y.price), change: __cent(y.price - x.price)}); });
+  Object.keys(X.m).forEach(k => { if (!Y.m[k]) { const x = X.m[k]; removed.push({step: x.step, row: x.row, name: x.name, qty: __num(x.qty, 2), price: __cent(x.price)}); } });
+  const big = (p, q) => Math.abs(q.change != null ? q.change : q.price) - Math.abs(p.change != null ? p.change : p.price);
+  return {version_a: X.head, version_b: Y.head, same_project: A.pid === B.pid,
+    total: {price_a: __cent(X.R.main.sub), price_b: __cent(Y.R.main.sub), change: __cent(Y.R.main.sub - X.R.main.sub), margin_a: __num(X.R.main.margin, 4), margin_b: __num(Y.R.main.margin, 4)},
+    by_row: Y.R.main.rows.map(r => { const o = (X.R.main.rows.find(z => z.n === r.n) || {disc: 0}).disc; return {row: r.n, step: r.tab, price_a: __cent(o), price_b: __cent(r.disc), change: __cent(r.disc - o)}; }).filter(r => Math.abs(r.change) > 0.005),
+    added: added.sort(big), removed: removed.sort(big), repriced: repriced.sort(big)}; }
+
 return {
   today: TODAY, me: () => ({name: ME.name, email: ME.email, role: ME.role}), setEmails: m => { Object.assign(__emails, m || {}); },
   counts: () => ({projects: PROJ.length, workbooks: Object.keys(WBK).length}),
@@ -212,4 +494,18 @@ return {
   flags: a => { const w = __findWorkbook(a); return w ? __flags(w) : null; },
   timeline: a => { const w = __findWorkbook(a); return w ? {...__wbHead(w), ...__timelineOf(w)} : null; },
   room: __room, inventory: __inventory, rateCard: __rateCard, comparables: __comparables, time: __time,
+  // Step 9
+  availability: __availability, matchItems: __matchItems, vsBallpark: __vsBallpark, diff: __diff,
+  trace: (a, id) => { const w = __findWorkbook(a); return w ? __trace(w, id) : null; },
+  mayWrite: a => { const w = __findWorkbook(a); return w ? __mayWrite(w) : 'none'; },
+  planLines: (a, meta, step, lines) => { const w = __findWorkbook(a); return w ? __upsertLines(w, meta, step, lines) : null; },
+  planJob: (a, meta, f) => { const w = __findWorkbook(a); return w ? __setJob(w, meta, f) : null; },
+  planSections: (a, meta, secs) => { const w = __findWorkbook(a); return w ? __setSections(w, meta, secs) : null; },
+  planMeeting: (a, meta, m) => { const w = __findWorkbook(a); return w ? __saveMeeting(w, meta, m) : null; },
+  planPre: (a, meta, P) => { const w = __findWorkbook(a); return w ? __importPre(w, meta, P) : null; },
+  planFastLane: __fastLane,
+  planUndo: (table, id, meta, recs) => table === 'projects' ? __undoProject(id, meta, recs) : (WBK[id] ? __undoWorkbook(WBK[id], meta, recs) : {ok: false, error: 'That version is no longer there.'}),
+  aiOpen: a => { const w = __findWorkbook(a); return w ? aiOpen(w).map(s => s.key) : []; },
+  acceptStep: (a, tab) => { const w = __findWorkbook(a); if (w) withW(w, () => aiOpen().filter(s => s.tab === tab).forEach(s => { W.ai[s.key].ok = {by: ME.name, at: new Date().toISOString()}; })); },
+  doc: id => WBK[id] || null,
 };

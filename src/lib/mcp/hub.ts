@@ -27,6 +27,10 @@ export interface Hub {
   dataset: Dataset;
   me: HubUser;
   db: ReturnType<typeof supabaseForUser>;
+  /** Days the sample set is shown moved forward; 0 for live data. */
+  days: number;
+  /** When each show and version was last saved, as read for this call. */
+  savedAt: { projects: Map<string, string>; workbooks: Map<string, string> };
 }
 
 export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Promise<Hub> {
@@ -49,8 +53,8 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
   ] = await Promise.all([
     db.from("profiles").select("user_id,name,email"),
     db.from("user_roles").select("user_id,role"),
-    db.from("projects").select("id,doc").eq("dataset", dataset).order("seq"),
-    db.from("workbooks").select("id,doc").eq("dataset", dataset).order("seq"),
+    db.from("projects").select("id,doc,updated_at").eq("dataset", dataset).order("seq"),
+    db.from("workbooks").select("id,doc,updated_at").eq("dataset", dataset).order("seq"),
     db
       .from("rate_cards")
       .select("version,status,published_at,published_by,note,doc,meta")
@@ -162,7 +166,12 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
   for (const p of (profiles.data ?? []) as { name: string; email: string }[])
     emails[p.name] = p.email;
   engine.setEmails(emails);
-  return { engine, dataset, me: state.self, db };
+  const savedAt = { projects: new Map<string, string>(), workbooks: new Map<string, string>() };
+  for (const r of (projects.data ?? []) as { id: string; updated_at: string }[])
+    savedAt.projects.set(r.id, r.updated_at);
+  for (const r of (workbooks.data ?? []) as { id: string; updated_at: string }[])
+    savedAt.workbooks.set(r.id, r.updated_at);
+  return { engine, dataset, me: state.self, db, days, savedAt };
 }
 
 /** A link to a version's design deck PDF that works for one hour, or null when there is none. */

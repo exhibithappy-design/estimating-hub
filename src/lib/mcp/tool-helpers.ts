@@ -61,3 +61,26 @@ export const NO_VERSION =
 export const NO_PROJECT =
   "No project matches that id or job number in this data set. Use list_queue to find it.";
 export const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
+export const WRITES = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+export const writeArgs = {
+  dry_run: z
+    .boolean()
+    .optional()
+    .describe(
+      "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+    ),
+  preview_id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(
+      "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+    ),
+};
+export const TWO_STEP =
+  " Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.";

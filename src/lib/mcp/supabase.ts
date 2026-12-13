@@ -33,11 +33,11 @@ function supabasePublishableKey(): string {
   return key;
 }
 
-export function supabaseForUser(ctx: ToolContext) {
+export function supabaseForUser(ctx: ToolContext, headers: Record<string, string> = {}) {
   const token = ctx.getToken();
   if (!token) throw new Error("supabaseForUser requires a verified OAuth token");
   return createClient(supabaseProjectUrl(), supabasePublishableKey(), {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { headers: { ...headers, Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
