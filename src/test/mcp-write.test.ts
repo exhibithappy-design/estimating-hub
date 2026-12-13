@@ -190,29 +190,33 @@ describe("lines the rate card cannot price, and double time", () => {
     const plan = good(e.planPre(ref(), META, parsePreEstimator(CSV)));
     return { e, plan };
   };
-  it("flags six lines of job 10809 as Needs a price, each with at most three suggestions", async () => {
+  it("flags nine lines of job 10809 as Needs a price, each with at most three suggestions", async () => {
     const { e, plan } = await run();
     const need = plan.report["needs_a_price"] as Doc[];
     expect(need.map((n) => [n["step"], n["name"], n["qty"]])).toEqual([
+      ["gc", "Pick points", 7],
       ["av", "100inch Monitor", 1],
       ["av", "43 inch touchscreen", 1],
       ["rental-misc", "Puck Lights", 12],
+      ["logos", "Dimensional letters 1", 0],
+      ["logos", "Dimensional letters 2", 0],
       ["furniture", "AFR Barstool", 12],
       ["furniture", "AFR Sofa", 7],
       ["furniture", "AFR Tables", 2],
     ]);
     const rows = (n: Doc) => (n["suggestions"] as Doc[]).map((s) => s["rate_card_row"]);
-    expect(rows(need[0] as Doc)).toEqual([
+    expect(rows(need[1] as Doc)).toEqual([
       '85" HD LED Monitor',
       '75" 4K LED Monitor',
       '70" 4K LED Monitor',
     ]);
-    expect(rows(need[1] as Doc)[0]).toBe('55" Touchscreen');
-    expect(rows(need[1] as Doc)).toContain('43" 4K LED TV');
+    expect(rows(need[2] as Doc)[0]).toBe('55" Touchscreen');
+    expect(rows(need[2] as Doc)).toContain('43" 4K LED TV');
     for (const n of need) expect(rows(n).length).toBeLessThanOrEqual(3);
     // Furniture has no rows on the rate card, so nothing is suggested for it.
-    for (const n of need.slice(3)) expect(rows(n)).toEqual([]);
-    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(6);
+    // Nor for pick points (rate from the show kit) or the 3D logo objects (no letter count).
+    for (const n of [need[0] as Doc, ...need.slice(3)]) expect(rows(n)).toEqual([]);
+    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(9);
     // Nothing was priced from a suggestion: the six lines still have no cost.
     const doc = e.doc(lizDraft) as Doc;
     const unpriced = [doc["avCx"], doc["miscCustom"], doc["furn"]]
@@ -236,18 +240,32 @@ describe("lines the rate card cannot price, and double time", () => {
   });
   it("blocks issuing, and accepting every step does not clear them", async () => {
     const { e } = await run();
-    for (const step of ["av", "rental-misc", "furniture", "i-and-d"]) e.acceptStep(ref(), step);
-    expect(e.needs(ref())).toHaveLength(7);
-    expect(e.issueBlock(ref())).toMatch(/6 lines need a price, 1 double-time line needs a rate/);
+    for (const step of ["av", "rental-misc", "furniture", "i-and-d", "gc", "logos"]) e.acceptStep(ref(), step);
+    expect(e.needs(ref())).toHaveLength(10);
+    expect(e.issueBlock(ref())).toMatch(/9 lines need a price, 1 double-time line needs a rate/);
   });
   it("is cleared by a cost a person enters, and the line can then be accepted", async () => {
     const { e } = await run();
     const sofa = ((e.doc(lizDraft) as Doc)["furn"] as Doc[]).find((f) => f["desc"] === "Sofa");
     (sofa as Doc)["cost"] = 400;
-    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(5);
+    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(8);
     const open0 = e.aiOpen(ref()).length;
     e.acceptStep(ref(), "furniture");
     expect(e.aiOpen(ref())).toHaveLength(open0 - 1);
+  });
+  it("pick points clear with a rate and a 3D logo object with a letter count", async () => {
+    const { e } = await run();
+    const doc = e.doc(lizDraft) as Doc;
+    const pick = (doc["gc"] as Doc[]).find((g) => g["ik"] === "pre:gc:pick-points") as Doc;
+    const logo = (doc["logos"] as Doc[]).find((l) => l["ik"] === "pre:logos:1") as Doc;
+    expect([pick["rate"], logo["letters"]]).toEqual([0, 0]);
+    // Other material cost is off, so the object adds nothing to the price until it is filled in.
+    expect(logo["omc"]).toBe(false);
+    pick["rate"] = 150;
+    expect(e.needs(ref()).filter((n) => n.step === "gc")).toEqual([]);
+    logo["letters"] = 8;
+    expect(e.needs(ref()).filter((n) => n.step === "logos")).toHaveLength(1);
+    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(7);
   });
   it("a picked suggestion prices the line from the rate card, still marked until accepted", async () => {
     const { e } = await run();
@@ -259,13 +277,13 @@ describe("lines the rate card cannot price, and double time", () => {
     expect((doc["avCx"] as Doc[]).some((l) => l["ik"] === "pre:av:43-inch-touchscreen")).toBe(
       false,
     );
-    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(5);
+    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(8);
     expect(e.aiOpen(ref())).toContain('m:av:55" Touchscreen');
     expect(e.aiOpen(ref())).toHaveLength(before);
     // A second import does not bring the unpriced line back.
     const again = good(e.planPre(ref(), { ...META, batch: "b2" }, parsePreEstimator(CSV)));
     expect(changes(again)).toEqual([]);
-    expect((again.report["needs_a_price"] as Doc[]).length).toBe(5);
+    expect((again.report["needs_a_price"] as Doc[]).length).toBe(8);
   });
 });
 

@@ -984,9 +984,9 @@ function aiLine(key, w = W){ const p = String(key).split(':'), rest = p.slice(2)
   if (p[0]==='f') { const path = p.slice(1).join(':'); return {v:getPath(w, path), dk:path, exact:true, field:true}; }
   return null; }
 function aiOpen(w = W){ const A0 = (w && w.ai) || {}; return Object.keys(A0).filter(k=>A0[k] && !A0[k].ok && aiLine(k, w)).map(k=>({key:k, ...A0[k]})); }
-// A line Claude could not price stays flagged whatever is accepted. 'price': a line with no rate-card row, until it has a unit cost. 'dt': double-time hours on an I&D day, until that day has priced hours.
+// A line Claude could not price stays flagged whatever is accepted. 'price': a line with no rate-card row, until it has a unit cost (a GC line until it has a rate, a 3D logo until it has a letter count). 'dt': double-time hours on an I&D day, until that day has priced hours.
 function aiNeed(s, w = W){ if (!s || !s.need) return ''; const ln = aiLine(s.key, w); if (!ln || !ln.v) return '';
-  if (s.need==='price') return n0(ln.v.cost) > 0 ? '' : 'price';
+  if (s.need==='price') return n0(ln.list==='gc' ? ln.v.rate : ln.list==='logos' ? ln.v.letters : ln.v.cost) > 0 ? '' : 'price';
   if (s.need==='dt') return ln.v.dt && !(n0(ln.v.stP)*n0(ln.v.stH) + n0(ln.v.otP)*n0(ln.v.otH) > 0) ? 'dt' : '';
   return ''; }
 // Up to three rate-card rows of the same step that sit closest to a line that needs a price. Only a person picks one.
@@ -1018,7 +1018,7 @@ function aiPaint(){ if (S.layer!=='wb' || !W) return; const main = document.getE
     if (!ro && !nd) { const b = mk('button', 'linkbtn sm aiok', 'Accept'); b.type = 'button'; b.title = 'Accept this line'; b.setAttribute('aria-label', 'Accept ' + (s.n || 'this line')); b.onclick = ev => { ev.stopPropagation(); aiAccept(s.key); }; box.appendChild(b); } return box; };
   const sug = s => { const nd = aiNeed(s); if (!nd) return null; const box = mk('div', 'aisug'), G = nd==='price' ? aiSuggest(s) : [];
     if (nd==='dt') box.appendChild(mk('span', 'mut sm', `${n0(aiLine(s.key).v.dtH)} double-time hours from the export, with no price. Enter the crew and hours once the rate is set, or remove the day.`));
-    else if (!G.length) box.appendChild(mk('span', 'mut sm', 'No close row on the rate card for this step. Enter a unit cost, or remove the line.'));
+    else if (!G.length) box.appendChild(mk('span', 'mut sm', (aiLine(s.key)||{}).list==='gc' ? 'The export gives no rate for this line. Enter the rate from the show kit, or remove the line.' : (aiLine(s.key)||{}).list==='logos' ? 'The export gives no letter count. Enter the text, type, height and number of letters, or remove the line.' : 'No close row on the rate card for this step. Enter a unit cost, or remove the line.'));
     else { box.appendChild(mk('span', 'mut sm', 'Suggested from the rate card:')); G.forEach((g, i)=>{ const b = mk('button', 'btn sm aipick', `${g.desc}, ${money(g.cost)}`); b.type = 'button'; b.title = `Price this line from the rate card row ${g.desc}`; b.disabled = ro; b.onclick = ev => { ev.stopPropagation(); aiPick(s.key, i); }; box.appendChild(b); }); }
     return box; };
   const loose = [];

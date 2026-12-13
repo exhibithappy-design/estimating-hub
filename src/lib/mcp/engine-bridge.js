@@ -352,16 +352,17 @@ function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ct
   const imp = (step, l) => __upsert(ctx, step, l);
   // A line the rate card cannot price: written with no price and flagged, never left as a plain $0 line. One a person already priced from a suggestion is not added again.
   const picked = key => Object.keys(W.ai || {}).some(k => W.ai[k] && W.ai[k].ik === key && aiLine(k));
-  const need = (step, list, l, label) => { if (picked(l.key)) { ctx.unchanged++; return; } imp(step, {...l, cost: 0});
-    const o = (getPath(W, list) || []).find(x => x && x.ik === l.key), k = o && o.aid ? `l:${list}:${o.aid}` : null, s = k && (W.ai || {})[k]; if (!s || s.ok || n0(o.cost) > 0) return;
-    s.need = 'price'; needKeys.push([k, label]); const c = ctx.changes.find(x => x.line_id === k); if (c) c.new = {...c.new, cost: null, needs: 'Needs a price'}; };
+  // `field` is what a person fills in to clear the flag: a unit cost, a GC rate, a letter count.
+  const flag = (list, key, label, field) => { const o = (getPath(W, list) || []).find(x => x && x.ik === key), k = o && o.aid ? `l:${list}:${o.aid}` : null, s = k && (W.ai || {})[k]; if (!s || s.ok || n0(o[field]) > 0) return;
+    s.need = 'price'; needKeys.push([k, label]); const c = ctx.changes.find(x => x.line_id === k); if (c) c.new = {...c.new, [field]: null, needs: 'Needs a price'}; };
+  const need = (step, list, l, label) => { if (picked(l.key)) { ctx.unchanged++; return; } imp(step, {...l, cost: 0}); flag(list, l.key, label, 'cost'); };
   // Assumptions
   if (P.city) __putField(ctx, 'job.city', 'client-info', 'Show city', P.city, () => !!(W.job.edited || {}).city);
   if (P.complexity) { const cx = !/simple|standard|basic|none/i.test(P.complexity); __putField(ctx, 'idd.complex', 'i-and-d', 'Complex build', cx); ask.push(`Build complexity "${P.complexity}" was read as ${cx ? 'a complex build' : 'not a complex build'} on I&D.`); }
   if (P.doubleDeck) ctx.notes.push(`Double deck: ${P.doubleDeck}. The Hub has no double deck field; check I&D complexity and trucks.`);
   if (P.avTechDays != null) { const lv = /las vegas/i.test(W.job.city || ''); __putField(ctx, lv ? 'avTech.lv' : 'avTech.out', 'av', 'AV tech', true); __putField(ctx, lv ? 'avTech.lvDays' : 'avTech.outDays', 'av', 'AV tech days', P.avTechDays); }
   if (P.trucks != null) __putField(ctx, 'freight.trucks', 'transportation', 'Trucks', P.trucks);
-  if (P.pickPoints) imp('gc', {key: 'pre:gc:pick-points', name: 'Pick points', group: 'Hanging Sign/Rigging', qty: P.pickPoints, rate: 0, notes: 'From the pre-estimator. Rate from the show kit.'});
+  if (P.pickPoints) { imp('gc', {key: 'pre:gc:pick-points', name: 'Pick points', group: 'Hanging Sign/Rigging', qty: P.pickPoints, rate: 0, notes: 'From the pre-estimator. Rate from the show kit.'}); flag('gc', 'pre:gc:pick-points', 'Pick points', 'rate'); }
   // Lines
   P.items.forEach(i => imp('steelhead-items', {key: i.key, sku: i.sku, qty: i.qty}));
   P.av.forEach(a => { const r = __preAv(RC, a.name); if (r) return imp('av', {key: a.key, name: r.desc, qty: a.qty}); const n = a.name.replace(/_/g, ' '); need('av', 'avCx', {key: a.key, name: n, qty: a.qty, quote: false}, n); });
@@ -371,8 +372,8 @@ function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ct
     if (hit[2]) ask.push(`Graphics "${g.type}" went to "${hit[1]}". Check the substrate.`);
     imp('graphics', {key: g.key, name: `${g.type}, ${g.sqFt} sq ft (area only)`, substrate: hit[1], width_in: +(g.sqFt * 12).toFixed(2), height_in: 12, qty: 1, sides: 1}); });
   if (P.graphics.length) ctx.notes.push('Graphics came as square feet by substrate. Each line is one strip of that area (12 in high); replace it with graphic-by-graphic sizes.');
-  for (let i = 1; i <= P.letters; i++) imp('logos', {key: 'pre:logos:' + i, name: `Dimensional letters ${i}`, letters: 0});
-  if (P.letters) ctx.notes.push(`${P.letters} dimensional letter object${P.letters === 1 ? '' : 's'} added on 3D Logos with no letter count. They price at zero until the text, type and height are set.`);
+  for (let i = 1; i <= P.letters; i++) { imp('logos', {key: 'pre:logos:' + i, name: `Dimensional letters ${i}`, letters: 0, omc: false}); flag('logos', 'pre:logos:' + i, `Dimensional letters ${i}`, 'letters'); }
+  if (P.letters) ctx.notes.push(`${P.letters} dimensional letter object${P.letters === 1 ? '' : 's'} added on 3D Logos with no letter count. They are marked Needs a price until the text, type, height and letter count are set.`);
   P.flooring.forEach(f => { const hit = PRE_FLOOR.find(x => x[0].test(f.material)); if (!hit) { ctx.skipped.push({line_id: null, step: 'flooring', name: f.material, reason: 'No flooring row is mapped for this material.', current: null, wanted: f}); return; }
     imp('flooring', {key: f.key, name: hit[1], qty: f.sqFt}); if (f.padRolls != null && hit[1] === FLOOR.carpet) { const calc = tier(RC.pads, f.sqFt, 'rolls'); if (calc !== f.padRolls) __putField(ctx, 'padOvr', 'flooring', 'Pad rolls', f.padRolls); } });
   P.furniture.forEach(f => need('furniture', 'furn', {key: f.key, name: f.name, vendor: f.vendor, qty: f.qty}, `${f.vendor} ${f.name}`));
