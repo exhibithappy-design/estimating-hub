@@ -1,3 +1,9 @@
+# Dec 13: appropriately sized Chip icons
+
+- [x] Resize the supplied drawing proportionally: 64 px favicon, 180 px Apple, 192/512 px desktop/mobile PWA, and safe-circle maskable copies; actual square dimensions declared.
+- [x] Six preview icon URLs match the sized files; Chrome reports zero installability errors with the updated manifest/icons loaded on the estimating host. 170 tests pass. No push notification implementation.
+- [ ] Publish sized icons (waits on Alex requesting publish); the installed-device toolbar itself was not checked.
+
 # Dec 13: exact supplied Chip icons
 
 - [x] Replace favicon and all installed icon files byte for byte; version links to avoid the old cached drawing.
