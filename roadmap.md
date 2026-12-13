@@ -127,3 +127,14 @@
 - [x] Supplied JPEG copied unchanged to public/; app-only OG/Twitter image URL updated, title/description/favicon preserved.
 - [x] Logo subtotal difference traced: automatic Deal discounts recalculate across categories after letter count changes.
 - [x] Old card asset deleted; published and confirmed live HTTP 200, image/jpeg, exact supplied SHA-256 and both image tags.
+
+# Dec 13: install, phone and tablet, load speed, motion
+
+- [x] Installable on estimating.exhibithappy.com only (manifest, Chip icons, worker by vite-plugin-pwa); proposal domain has no manifest and no worker (checked live).
+- [x] Pictures out of hub-app.js (2.86 MB to 1.42 MB); sign-in slides load first photo first, none on phones. Logos stay inline.
+- [x] Phone and tablet section in hub-4.css (tools/phone_css.py + tools/phone_hand.css): 14 px text, 40 px targets, Gantt, calendar and tables scroll in their own box. Desktop compared pixel by pixel at 1440, light and dark: same apart from the running timer.
+- [x] Motion in CSS, under 250 ms, off for reduced motion and during a tour.
+- [x] As Liz on sample: 60-step tour, edit, lock, no writes; all 131 sample totals unchanged; 163 tests. As Alex on sample: one save, reload, put back.
+- [x] Published; load numbers in tools/browser/load-*.json.
+- [ ] Not checked: the "New version available" toast on a real second publish, Chrome's install button and Lighthouse by hand, a real iPhone.
+- [ ] Left small on purpose: Gantt and calendar labels, drag grips, timeline dots, the scaled proposal document preview.
