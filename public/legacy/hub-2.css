@@ -660,10 +660,10 @@ mark{background:#ffe08a;color:#241f21;border-radius:3px;padding:0 2px}
 .pav img{width:100%;height:100%;object-fit:cover} .pav em{position:absolute;inset:auto 0 0 0;height:30px;display:grid;place-items:center;background:rgba(0,0,0,.45);opacity:0;transition:opacity .15s}
 .pav em svg{width:15px;height:15px} .pav:hover em{opacity:1} .pav input{position:absolute;inset:0;opacity:0;cursor:pointer}
 /* assistant */
-#agent{position:fixed;right:20px;bottom:20px;z-index:65}
+#agent{position:fixed;right:20px;bottom:20px;z-index:65;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
 .agfab{width:52px;height:52px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--eh-pink);color:#fff;box-shadow:0 10px 28px rgba(255,0,105,.35);cursor:pointer}
 .agfab svg{width:22px;height:22px} .agfab:hover{transform:translateY(-1px)}
-.agpanel{width:min(400px,calc(100vw - 32px));height:min(600px,calc(100dvh - 40px));display:flex;flex-direction:column;background:var(--eh-surface);color:var(--eh-ink);border:1px solid var(--eh-border);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.28);overflow:hidden}
+.agpanel{width:min(400px,calc(100vw - 32px));height:min(600px,calc(100dvh - 104px));display:flex;flex-direction:column;background:var(--eh-surface);color:var(--eh-ink);border:1px solid var(--eh-border);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.28);overflow:hidden}
 .agpanel.over{outline:3px solid var(--eh-pink)}
 .agpanel header{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-bottom:1px solid var(--eh-border)}
 .agpanel header>div{flex:1;min-width:0;display:grid} .agpanel header b{font-size:14px} .agpanel header small{font-size:11.5px;color:var(--eh-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1408,6 +1408,22 @@ table.shtb{table-layout:fixed;min-width:880px}
 .agfab.chipfab{background:var(--eh-surface);border:1px solid var(--eh-border);padding:7px;box-shadow:0 8px 24px rgba(0,0,0,.16)} .agfab.chipfab img{width:100%;height:100%;object-fit:contain}
 :root[data-eh="dark"] .agfab.chipfab{background:#2a2a2a}
 .agicon.chipav{background:transparent;padding:0} .agicon.chipav img{width:30px;height:30px;object-fit:contain}
+/* Chip (Dec 13 2026): the panel opens above the icon, which stays in the corner and closes it; saved conversations */
+.agfab{flex:none}
+.agpanel header{gap:4px} .agpanel header>.agicon,.agpanel header>.agback{margin-right:6px}
+.agpanel .icon-btn{flex:none;cursor:pointer} .agpanel header .icon-btn:hover:not(:disabled),.agpanel header .icon-btn.on{background:var(--eh-surface-2);color:var(--eh-ink)}
+.agpanel header .icon-btn.agback svg{transform:none}
+.aghist{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 6px 8px 12px}
+.aghq{display:flex;align-items:center;gap:8px;flex:none;height:36px;margin-right:6px;padding:0 10px;border:1px solid var(--eh-border-strong);border-radius:10px;color:var(--eh-muted)} .aghq:focus-within{border-color:var(--eh-ink)}
+.aghq svg{width:15px;height:15px;flex:none} .aghq input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--eh-ink);font:inherit;font-size:13.5px}
+.aghl{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;padding-right:6px;scrollbar-width:thin;display:grid;gap:2px;align-content:start}
+.aghg{margin:10px 4px 2px;font-family:var(--body);font-size:11.5px;font-weight:600;color:var(--eh-muted)} .aghg:first-child{margin-top:0}
+.aghr{display:flex;align-items:center;gap:2px;min-width:0;padding-right:4px;border-radius:10px} .aghr:hover,.aghr.on{background:var(--eh-surface-2)}
+.aghb{flex:1;min-width:0;display:grid;gap:2px;padding:8px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.aghb b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .aghb small{font-size:11.5px;color:var(--eh-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aghr .icon-btn:hover:not(:disabled){background:var(--eh-surface-3);color:var(--eh-ink)}
+.aghr.ren,.aghr.aghask{flex-wrap:wrap;gap:6px;padding:8px;background:var(--eh-surface-2)} .aghr.ren .in{flex:1;min-width:0;height:32px;padding:0 10px;font-size:13px} .aghr.aghask span{flex:1 1 100%;font-size:12.5px}
+.aghn{padding:24px 12px;color:var(--eh-muted);font-size:13px;text-align:center}
 .npanel header{display:flex;align-items:center;gap:10px;flex-wrap:wrap} .npanel header .nacts{margin-left:auto;display:inline-flex;gap:6px}
 .npanel header .btn.sm{padding:5px 9px;font-size:12px} .npanel header .btn.sm svg{width:13px;height:13px}
 /* Descriptions fill their column; typed name fields never get squeezed */

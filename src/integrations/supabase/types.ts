@@ -85,6 +85,97 @@ export type Database = {
         }
         Relationships: []
       }
+      chip_conversations: {
+        Row: {
+          about_show: string | null
+          about_version: string | null
+          created_at: string
+          dataset: string | null
+          id: string
+          is_current: boolean
+          project_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          workbook_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          about_show?: string | null
+          about_version?: string | null
+          created_at?: string
+          dataset?: string | null
+          id?: string
+          is_current?: boolean
+          project_id?: string | null
+          title: string
+          updated_at?: string
+          user_id?: string
+          workbook_id?: string | null
+        }
+        Update: {
+          about_show?: string | null
+          about_version?: string | null
+          created_at?: string
+          dataset?: string | null
+          id?: string
+          is_current?: boolean
+          project_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+          workbook_id?: string | null
+        }
+        Relationships: []
+      }
+      chip_messages: {
+        Row: {
+          body: string
+          changes: Json | null
+          conversation_id: string
+          created_at: string
+          files: NonNullable<Json>
+          id: string
+          position: number
+          role: string
+          steps: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          changes?: Json | null
+          conversation_id: string
+          created_at?: string
+          files?: NonNullable<Json>
+          id?: string
+          position: number
+          role: string
+          steps?: NonNullable<Json>
+          user_id?: string
+        }
+        Update: {
+          body?: string
+          changes?: Json | null
+          conversation_id?: string
+          created_at?: string
+          files?: NonNullable<Json>
+          id?: string
+          position?: number
+          role?: string
+          steps?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chip_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "chip_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chip_usage: {
         Row: {
           created_at: string
@@ -937,6 +1028,7 @@ export type Database = {
         Returns: boolean
       }
       room_deck_visible: { Args: { _name: string }; Returns: boolean }
+      set_chip_current: { Args: { _id: string }; Returns: undefined }
       set_my_avatar_path: { Args: { _path: string }; Returns: undefined }
       set_my_notify: { Args: { _notify: Json }; Returns: undefined }
       upsert_hub_client: {

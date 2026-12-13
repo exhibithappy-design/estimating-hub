@@ -108,3 +108,13 @@
 
 - `push.ts` supplies `EH_push` to the legacy Settings > Notifications card; device permission is requested only on a click, the own-device subscription is revoked before sign-out, and separate choices persist in `push_preferences`. Why: browser permission and app preferences are different controls.
 - `setDataMode` keeps S.page, tab, detail ids and the URL; a missing show/version draws an unavailable notice without replacing the route. Why: switching back must return to the same location rather than Dashboard.
+
+## Chip panel, saved conversations and the Sample data transition (Dec 13, night)
+
+- The class `render()` puts on `#agent` when the panel opens is `agopen`, never a name a stylesheet already uses (`agin` is the message box and drew its border around the whole widget). Why: Alex saw an outline around Chip.
+- Open, `#agent` holds the panel and under it the same Chip button, which closes it; the button never moves. Why: Chip is the one place to click to open and to dismiss.
+- Conversations live in `chip_conversations` and `chip_messages`, read and written only by their owner (no admin policy, no audit trigger, no doorbell); `chip_usage` still holds no text. Why: nobody else may read them, admins included.
+- The panel (`agKeep`, `agNew`, `agOpen`, `agHist*` in `hub-app.js`) asks `window.EH_chipHistory` (`chip-history.ts`); what is kept, titles and groups are in `src/lib/chip-history-rules.ts`, tested. A message is saved once, at its index in the conversation; a file is saved as name and kind only; a reopened answer is `old` and shows its changes without Undo.
+- The open conversation is the row with `is_current` (`set_chip_current`); `installChipHistory` hands it to `agResume` after the first draw, and New chat clears it.
+- The Sample data switch calls `dataSwap`: `#main.dsout` for 120 ms, a line under `.tbar` (`html.dswap`), then `setDataMode` and a draw with `.pgin`. Straight away during a tour and with reduced motion. Why: Alex asked for a lead-in instead of a jump cut; each part stays under 250 ms.
+

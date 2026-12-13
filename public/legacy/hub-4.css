@@ -78,7 +78,11 @@ html:not(.ehtouring) #main.pgin>*:nth-child(4){animation-delay:55ms} html:not(.e
 html:not(.ehtouring) .npanel,html:not(.ehtouring) .pop,html:not(.ehtouring) .umenu{animation:ehup 150ms cubic-bezier(.16,1,.3,1)}
 html:not(.ehtouring) .scrim,html:not(.ehtouring) .popscrim,html:not(.ehtouring) .fsm{animation:ehfade 150ms ease-out}
 .toast{animation:ehtoast 180ms cubic-bezier(.16,1,.3,1)}
-#agent.agin .agpanel{animation:ehup 180ms cubic-bezier(.16,1,.3,1)}
+#agent.agopen .agpanel{animation:ehup 180ms cubic-bezier(.16,1,.3,1)}
+/* Switching Sample data: the page fades out, a thin line runs under the header, the other set draws in (.pgin) */
+@keyframes ehbar{from{transform:scaleX(0);opacity:.5}70%{opacity:.5}to{transform:scaleX(1);opacity:0}}
+#main.dsout>*{opacity:0;transform:translateY(-4px);transition:opacity 110ms ease-out,transform 110ms ease-out}
+html.dswap .tbar{position:relative} html.dswap .tbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--eh-ink);transform-origin:left;animation:ehbar 240ms ease-out both;pointer-events:none}
 .shell.mopen .side{animation:ehside 200ms cubic-bezier(.16,1,.3,1)}
 .btn,.wbt,.icon-btn,.nav button,.setnav button,.seg button,.tag,.qcd,.nitem{transition:background-color 140ms ease-out,border-color 140ms ease-out,color 140ms ease-out,box-shadow 140ms ease-out}
 }
@@ -314,6 +318,13 @@ pre.code{font-size:14px}
 .dstat{font-size:14px}
 .back.two .bk2 b{font-size:14px}
 .back.two .bk2 small{font-size:14px}
+.aghq input{font-size:14px}
+.aghg{font-size:14px}
+.aghb b{font-size:14px}
+.aghb small{font-size:14px}
+.aghr.ren .in{font-size:14px}
+.aghr.aghask span{font-size:14px}
+.aghn{font-size:14px}
 .npanel header .btn.sm{font-size:14px}
 .whyin .sel button,.whyin select{font-size:14px}
 .shtb td .skuc .cell{font-size:14px}

@@ -5,6 +5,7 @@
 
 import { hasSession, installAuthHooks, prepareSession } from "./auth";
 import { installFeedbackShots } from "./feedback-shots";
+import { installChipHistory } from "./chip-history";
 import { installPush } from "./push";
 import { LEGACY_SCRIPTS, LEGACY_STYLES, legacyUrl } from "./files";
 import { installStorage } from "./storage";
@@ -155,6 +156,8 @@ async function start(): Promise<void> {
     return true;
   });
   if (hasSession()) installPush();
+  // Chip's saved conversations, and the one this person left open.
+  if (hasSession()) installChipHistory();
   // After the first draw: the first sign-in tour card, once per person.
   if (hasSession()) void offerTourOnce().catch((error: unknown) => console.error(error));
 }

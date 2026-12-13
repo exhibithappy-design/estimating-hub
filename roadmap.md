@@ -167,3 +167,12 @@
 - [x] Share box: 36 px buttons, 18 px icons, tooltips, confirm before a new link; switches keep their shape on phones.
 - [ ] Live data has no shows yet, so the public page was checked for prices and the names switch with sample shows fed to it, not with live ones.
 - [x] "New version available": the site pins a browser to the version it loaded for a day, so the notice never fired on a real publish. Fixed (compares the worker file with and without the pin); checked on the live site with a browser held on the previous version. People with the app open before this fix see it from the next publish on.
+
+# Dec 13 (night): Chip panel, saved conversations, Sample data lead-in
+
+- [x] Outline around Chip gone (the open panel had picked up the message box's border); panel sits above the Chip icon, which closes it. Light, dark, 390 px.
+- [x] Sample data on and off fades the page out, runs a line under the header and draws the other set in; stays on the page.
+- [x] Chip history: private per person in Lovable Cloud, History inside the panel (search, groups, rename, delete), open conversation follows reloads and devices.
+- [x] Checked as Liz (two conversations, reload, reopen and follow-up, rename, delete, second browser at 390 px) and as Alex (cannot see or read Liz's, in the app or straight from the database). Test conversations removed by id.
+- [ ] Not checked: History with a conversation that holds a rate card change (needs an admin to let Chip change the draft rate card).
+
