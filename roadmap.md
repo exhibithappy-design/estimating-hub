@@ -185,5 +185,5 @@
 - [x] Published Dec 13; the live app file matches the repository.
 
 ## Capacity page refreshed by the server (Dec 13)
-- [ ] Check with a temporary live show "Capacity test, ignore" (unassigned, no real client): due date change shows on the public page with a new "Updated" time; delete by id; gone from page and queue; both in the audit log
-- [ ] Every-minute schedule created after publishing; hourly sync refreshes the page
+- [x] Check with a temporary live show "Capacity test, ignore" (unassigned, no real client): due date change shows on the public page with a new "Updated" time; delete by id; gone from page and queue; both in the audit log
+- [x] Every-minute schedule created after publishing; hourly sync refreshes the page
