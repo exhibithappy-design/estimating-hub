@@ -515,6 +515,14 @@ function __diff(a, b) { const A = __findWorkbook(a || {}), B = __findWorkbook(b 
     by_row: Y.R.main.rows.map(r => { const o = (X.R.main.rows.find(z => z.n === r.n) || {disc: 0}).disc; return {row: r.n, step: r.tab, price_a: __cent(o), price_b: __cent(r.disc), change: __cent(r.disc - o)}; }).filter(r => Math.abs(r.change) > 0.005),
     added: added.sort(big), removed: removed.sort(big), repriced: repriced.sort(big)}; }
 
+// ---------- data health (the app's own counts: dhLists, dhHits, dhSuggest) ----------
+const __DH_KEY = {hrs: 'no_install_hours', price: 'no_cost_or_retail', freight: 'stale_freight_lanes', letters: 'letters_to_verify', noname: 'no_proposal_name', orphan: 'glossary_without_item'};
+function __dataHealth(a) { a = a || {}; const L = dhLists(), H = dhHits(L), lim = Math.max(1, Math.min(50, +a.limit || 10));
+  const counts = DH_COUNTS.map(([k, area, label, note]) => { const o = {key: __DH_KEY[k], label, what_it_counts: note, owner_area: area, count: L[k].length, job_lines_hit: Object.values(H[k]).reduce((x, y) => x + y, 0)};
+    if (k === 'hrs') { o.by_category = {}; L.hrs.forEach(x => { const c = x.cat || 'No category'; o.by_category[c] = (o.by_category[c] || 0) + 1; }); } return o; });
+  const top = DH_COUNTS.flatMap(([k, , label]) => L[k].map(x => ({gap: __DH_KEY[k], label, item: __str(x.id), name: __str(x.name), category: __str(x.cat), missing: __str(x.detail), job_lines_hit: dhHit(H, k, x.id)}))).filter(t => t.job_lines_hit > 0).sort((x, y) => y.job_lines_hit - x.job_lines_hit).slice(0, lim);
+  return {rate_card: latest().v, published: __day(latest().date), window_days: DH_STALE, counts, top_gaps: top}; }
+
 return {
   today: TODAY, me: () => ({name: ME.name, email: ME.email, role: ME.role}), setEmails: m => { Object.assign(__emails, m || {}); },
   counts: () => ({projects: PROJ.length, workbooks: Object.keys(WBK).length}),
@@ -544,4 +552,7 @@ return {
   needs: a => { const w = __findWorkbook(a); return w ? aiOpen(w).filter(s => aiNeed(s, w)).map(s => ({line_id: s.key, step: s.tab, needs: aiNeed(s, w), suggestions: aiSuggest(s, w).map(g => g.desc)})) : []; },
   issueBlock: a => { const w = __findWorkbook(a); return w ? withW(w, () => aiBlock()) : ''; },
   doc: id => WBK[id] || null,
+  // Data health
+  dataHealth: __dataHealth, suggestFixes: (kinds, limit) => dhSuggest(kinds, Math.max(1, Math.min(25, +limit || 10))),
+  dhLists: (rc, today) => dhLists(rc || latest().data, today || TODAY), dhPlan, draft: () => RCS.draft, published: () => latest().data,
 };

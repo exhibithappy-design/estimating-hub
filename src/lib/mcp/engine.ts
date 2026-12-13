@@ -48,6 +48,19 @@ export interface HubEngine {
   needs(ref: WorkbookRef): { line_id: string; step: string; needs: string; suggestions: string[] }[];
   issueBlock(ref: WorkbookRef): string;
   doc(id: string): Json | null;
+  // Data health: the same counts the app's page shows.
+  dataHealth(filter: Json): Json;
+  suggestFixes(kinds: string[] | undefined, limit: number | undefined): {
+    rate_card: string;
+    suggestions: DataFix[];
+    more: number;
+    no_close_item: number;
+  };
+  dhLists(rc?: unknown, today?: string): Record<string, { id: string; name: string; cat: string; detail: string }[]>;
+  /** What accepting a report would write to the draft rate card; `write` does it in memory. */
+  dhPlan(report: Json, value: unknown): { error?: string; applied?: Json; write?: () => void };
+  draft(): Json;
+  published(): Json;
   // The prototype's own functions, for the parity tests.
   compute(w: unknown, rc?: unknown): Json;
   makeW(p: Json, o?: Json): Json;
@@ -55,6 +68,18 @@ export interface HubEngine {
   RC0: Json;
   gv(rc: unknown, key: string): number;
   rcReminders(tab: string): string;
+}
+export interface DataFix {
+  gap: string;
+  area: string;
+  rc_table: string;
+  item: string;
+  item_name: string;
+  field: string;
+  value: number | string;
+  reason: string;
+  problem: string;
+  lines_hit: number;
 }
 export interface PlanMeta {
   tool: string;

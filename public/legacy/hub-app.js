@@ -904,14 +904,15 @@ function exceptions(R, Wb = W){
     if (l.hdr) return;
     // A reason on the line clears the check: priced as a build or buyout, an inventory increase, or built but not in EF yet
     if (l.missing && (l.why==='build' && l.nb || (l.why==='increase' || l.why==='notyet') && l.ur!=null && l.ur!=='')) return;
-    if (l.missing) ex.push({key:'m'+l.sku, ix, kind:'Item number not in inventory', detail:`${l.sku} (qty ${l.qty})`, act:'build', tab:'steelhead-items'});
+    if (l.missing) ex.push({key:'m'+l.sku, ix, kind:'Item number not in inventory', detail:`${l.sku} (qty ${l.qty})`, act:'build', tab:'steelhead-items', gap:{area:'inventory', gap:'missing', rc_table:'inventory', item:l.sku, item_name:l.desc||'', field:'retail', value:l.ur||'', fields:['retail','cost','hrs','name']}});
     else if (l.ob) ex.push({key:'ob'+l.sku+'.'+l.ob.q, ix, kind:'Overbooked', detail:`${l.sku}: need ${+l.qty}, ${l.ob.q} held on ${l.ob.jobs.length} other show${l.ob.jobs.length===1?'':'s'} the same weeks, own ${l.i.owned}.`, act:'review', tab:'steelhead-items'});
     else if (l.short) ex.push({key:'s'+l.sku, ix, kind:'More than we own', detail:`${l.sku}: need ${l.qty}, own ${l.i.owned}`, act:'build', tab:'steelhead-items'});
-    else if (l.hrsReview) ex.push({key:'h'+l.sku, ix, kind:'No install-hour standard', detail:`${l.sku}: counts 0 install hours, the same as 2.5. Add a standard to the inventory master.`, act:'review', tab:'steelhead-items'});
+    else if (l.hrsReview) ex.push({key:'h'+l.sku, ix, kind:'No install-hour standard', detail:`${l.sku}: counts 0 install hours, the same as 2.5. Add a standard to the inventory master.`, act:'review', tab:'steelhead-items', gap:{area:'inventory', gap:'hrs', rc_table:'inventory', item:l.sku, item_name:l.i.name||'', field:'hrs', value:'', fields:['hrs']}});
+    if (!l.missing && l.i && n0(l.qty)>0 && !n0(l.ur) && !/^constru$/i.test(String(l.i.cat||'').trim())) ex.push({key:'z'+l.sku, ix, kind:'Item priced at $0', detail:`${l.sku}: the rate card has no retail price for it. Type a price on the line, or report the gap.`, act:'review', tab:'steelhead-items', gap:{area:'inventory', gap:'price', rc_table:'inventory', item:l.sku, item_name:l.i.name||'', field:'retail', value:'', fields:['retail','cost']}});
   });
   R.nb.rows.concat(R.cp.rows).forEach((r,ix)=>r.mats.forEach(m=>{ if (m.missing) ex.push({key:'nm'+ix+m.mat, kind:'Material not on the rate card', detail:`${m.mat}. 2.5 shows "Not Found" here.`, act:'review', tab: ix < R.nb.rows.length ? 'new-build' : 'client-purchase'}); }));
-  if (!R.freight.local && !R.freight.outRows.some(r=>r.quote && r.each>0)) ex.push({key:'fq0'+(Wb.job.city||''), kind:'No freight quote', detail:`${Wb.job.city} is outside Las Vegas. Add the quote on Transportation.`, act:'review', tab:'transportation'});
-  R.freight.outRows.filter(r=>r.quote && r.each>0).forEach(r=>{ const age = daysSince(r.q.at); if (age==null || age > gv(R.RC,'stale_days')) ex.push({key:'fq'+r.q.id+(r.q.at||''), kind:'Freight quote may be stale', detail:`${r.q.city||'Quote line'}: ${age==null?'no quote date':'quoted '+age+' days ago'}. Re-quote, then update the line.`, act:'review', tab:'transportation'}); });
+  if (!R.freight.local && !R.freight.outRows.some(r=>r.quote && r.each>0)) ex.push({key:'fq0'+(Wb.job.city||''), kind:'No freight quote', detail:`${Wb.job.city} is outside Las Vegas. Add the quote on Transportation.`, act:'review', tab:'transportation', gap:{area:'freight', gap:'freight', rc_table:'freight_lanes', item:R.city.lane||Wb.job.city||'', item_name:'', field:'used', value:'', fields:['used']}});
+  R.freight.outRows.filter(r=>r.quote && r.each>0).forEach(r=>{ const age = daysSince(r.q.at); if (age==null || age > gv(R.RC,'stale_days')) ex.push({key:'fq'+r.q.id+(r.q.at||''), kind:'Freight quote may be stale', detail:`${r.q.city||'Quote line'}: ${age==null?'no quote date':'quoted '+age+' days ago'}. Re-quote, then update the line.`, act:'review', tab:'transportation', gap:{area:'freight', gap:'freight', rc_table:'freight_lanes', item:r.q.city||R.city.lane||Wb.job.city||'', item_name:'', field:'used', value:r2(r.each*2), fields:['used']}}); });
   if (R.main.margin < R.main.floor) ex.push({key:'mg'+Math.round(R.main.margin*1000), kind:'Below margin floor', detail:`${pct(R.main.margin)} against a ${pct(R.main.floor)} floor. Needs manager approval to issue.`, act:'review', tab:'main'});
   return ex.filter(e=>!Wb.reviewed[e.key]);
 }
@@ -1180,7 +1181,7 @@ function renderWb(){ secList(W);
   const keepOpen = ['p2e','proposal'].includes(T[0]);
   // Client Info manages its own lock so the render and deck stay editable on an issued version.
   document.getElementById('main').innerHTML = (T[0]==='client-info' || T[0]==='value-eng' || T[0]==='timeline' ? V : `<fieldset class="lockset" ${issued&&!keepOpen?'disabled':''}>${V}</fieldset>`) + step;
-  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + drawerWb(R, EX) + conceptModal() + pickModal() + notesModal() + proposalModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + markPop() + npPop() + swPop() + tPop() + rcModal() + cityPop() + dpPop() + gimpPop() + allowModal() + advDrawer() + clientPage() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
+  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + drawerWb(R, EX) + conceptModal() + pickModal() + notesModal() + proposalModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + markPop() + npPop() + swPop() + tPop() + rcModal() + cityPop() + dpPop() + gimpPop() + allowModal() + advDrawer() + clientPage() + gapModal() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
 }
 const nextLabelOf = v => v.phase==='Big Idea' ? 'C&C 1' : v.phase==='C&C' ? 'R&A 1' : 'R&A ' + ((v.round||0)+1);
 const nextRoundLabel = () => nextLabelOf(W.version);
@@ -2285,12 +2286,12 @@ function drawerWb(R, EX){
   if (!S.drawer) return '';
   let body='';
   if (S.drawer==='ex') { const tabName = id => (TABS.find(t=>t[0]===id)||[0,id])[1];
-    const nClr = Object.keys(W.reviewed||{}).length, ro = lock();
+    const nClr = Object.keys(W.reviewed||{}).length, ro = lock(); DH_EX = EX;
     body = `<h2>Flags${EX.length?` <span class="flcount">${EX.length}</span>`:''}</h2><p class="mut" style="margin:0">Things to check before this version goes out. Fix it on its step, or clear the flag when it is fine as it is.</p>
     ${EX.length?`<div class="fllist" role="list">${TABS.map(t=>t[0]).filter(id=>EX.some(e=>e.tab===id)).map(id=>{ const L = EX.filter(e=>e.tab===id);
       return `<section class="flgrp"><header><b>${esc(tabName(id))}</b><span class="flgn">${L.length}</span><button class="linkbtn sm" onclick="S.drawer=null;go('${id}')">Go to step ${ico('next')}</button></header>
         ${L.map(e=>`<div class="flrow" role="listitem"><div class="flm"><b>${e.kind}</b><span class="num">${esc(e.detail)}</span></div>
-          <div class="flacts">${e.act==='build'&&!ro?`<button class="btn sm" onclick="toBuild('${A(e.key)}',${e.ix})">Make it a New Build item</button>`:''}${e.act==='rates'?`<button class="btn sm" onclick="openRc('freight_lanes')">Open freight lanes</button>`:''}${ro?'':`<button class="btn sm flclr" title="It is fine as it is. The flag goes away for this version." onclick="W.reviewed['${A(e.key)}']=1;commit()">${ico('check')} Clear</button>`}</div></div>`).join('')}</section>`; }).join('')}</div>`
+          <div class="flacts">${e.act==='build'&&!ro?`<button class="btn sm" onclick="toBuild('${A(e.key)}',${e.ix})">Make it a New Build item</button>`:''}${e.act==='rates'?`<button class="btn sm" onclick="openRc('freight_lanes')">Open freight lanes</button>`:''}${e.gap?`<button class="btn sm icb flgap" aria-label="Report data gap" data-tip="Report data gap" onclick="dhOpen(${EX.indexOf(e)})">${ico('gap')}</button>`:''}${ro?'':`<button class="btn sm flclr" title="It is fine as it is. The flag goes away for this version." onclick="W.reviewed['${A(e.key)}']=1;commit()">${ico('check')} Clear</button>`}</div></div>`).join('')}</section>`; }).join('')}</div>`
       :`<div class="flempty">${ico('check')}<span><b>No flags.</b> Nothing to check on this version.</span></div>`}
     ${nClr && !ro ? `<p class="flfoot mut sm">${nClr} flag${nClr===1?'':'s'} cleared on this version. <button class="linkbtn sm" onclick="W.reviewed={};commit()">Bring them back</button></p>` : ''}`; }
   if (S.drawer==='item') body = itemDrawer(R);
@@ -5188,7 +5189,7 @@ function seedNotes(){ const out = [];
   return out.sort((a,b)=>b.at.localeCompare(a.at)).map((n,i)=>({...n, id:'s'+i, read:i>2})); }
 const NICON = {rates:'rates', issued:'check', signed:'check', assistant:'spark', team:'h-team'};
 function openNote(id){ const n = NOTES.find(x=>x.id===id); if (!n) return; n.read = true; S.npanel = false; scheduleSave();
-  if (n.link && n.link.wb && WBK[n.link.wb]) openWb(n.link.wb); else if (n.link && n.link.proj) openProj(n.link.proj); else if (n.link && n.link.rates) { S.rtab = n.link.rates; home('rates'); } else render(); }
+  if (n.link && n.link.wb && WBK[n.link.wb]) openWb(n.link.wb); else if (n.link && n.link.proj) openProj(n.link.proj); else if (n.link && n.link.rates) { S.rtab = n.link.rates; home('rates'); } else if (n.link && n.link.health) { S.dhtab = 'open'; home('health'); } else render(); }
 function notePanel(){ if (!S.npanel) return ''; const unread = NOTES.filter(n=>!n.read).length;
   const when = iso => { const d = /T(16|18|15):00:00Z$/.test(iso) ? daysSince(iso.slice(0,10)) : Math.round((Date.now() - new Date(iso))/864e5); return d<=0 ? new Date(iso).toLocaleTimeString('en-US',{hour:'numeric', minute:'2-digit'}) : d===1 ? 'Yesterday' : dshort(iso.slice(0,10)); };
   // A pop-up above the bell: anchored to it, opening upward, kept on screen.
@@ -6629,8 +6630,8 @@ document.addEventListener('keydown', e=>{
 // =====================================================================
 // Outer layer: active work, client directory, insight, library (rate card editor)
 // =====================================================================
-const HOME_PAGES = [['dash','Dashboard'],['queue','Queue'],['projects','Active projects'],['output','Team output'],['time','Time'],['manage','Manage team'],['clients','Clients'],['comparables','Comparables'],['actuals','Estimates vs actuals'],['rates','Rate cards'],['inventory','Inventory'],['labor','Labor standards'],['ratecard','Master rate card'],['project','Project'],['client','Client']];
-const HOME_GROUPS = [['','',['dash']],['Work','Work',['queue','projects']],['Admin','Admin',['output','time','manage']],['Directory','Dir.',['clients']],['Insight','Insight',['comparables','actuals']],['Library','Library',['inventory','labor','ratecard']]];
+const HOME_PAGES = [['dash','Dashboard'],['queue','Queue'],['projects','Active projects'],['output','Team output'],['time','Time'],['manage','Manage team'],['health','Data health'],['clients','Clients'],['comparables','Comparables'],['actuals','Estimates vs actuals'],['rates','Rate cards'],['inventory','Inventory'],['labor','Labor standards'],['ratecard','Master rate card'],['project','Project'],['client','Client']];
+const HOME_GROUPS = [['','',['dash']],['Work','Work',['queue','projects']],['Admin','Admin',['output','time','manage','health']],['Directory','Dir.',['clients']],['Insight','Insight',['comparables','actuals']],['Library','Library',['inventory','labor','ratecard']]];
 const PAST0 = [
   {id:'p1', client:'Client A', booth:'30x40', sqft:1200, city:'Las Vegas, NV', q:'Q3 2026', est:{cost:67400, idh:104, lab:310, frt:4200}, act:{cost:72300, idh:121, lab:334, frt:4150}, price:124800, margin:0.46},
   {id:'p2', client:'Client B', booth:'30x30', sqft:900, city:'Las Vegas, NV', q:'Q3 2026', est:{cost:46700, idh:66, lab:240, frt:3600}, act:{cost:46000, idh:62, lab:251, frt:3600}, price:88200, margin:0.47},
@@ -6795,7 +6796,7 @@ function rcDel(t, i){ const r = RCS.draft[t][i]; RCS.draft[t].splice(i,1); RCS.l
 function useLowest(i){ const r = RCS.draft.freight_lanes[i]; const qs = ['champion','superior','team','ea','asset'].map(k=>r[k]).filter(x=>x>0); if (!qs.length) return; rcSet('freight_lanes', i, 'used', Math.min(...qs), 'n'); }
 function nextVersion(){ const base = TODAY.slice(0,7).replace('-','.'); let v = base, n = 1; while (RCS.versions.some(x=>x.v===v)) { n++; v = base+'.'+n; } return v; }
 function publish(){ const n = rcDiffCount(); if (!n) { toast('No changes to publish'); return; } const note = S.pubNote.trim(); if (!note) { toast('Add a short note on what changed'); return; }
-  const v = nextVersion(); notify('rates', `${esc(ME.name)} published rate card ${v}: ${esc(note)}`, {rates:'global:general'}); RCS.versions.push({v, date:TODAY, by:ME.name, note, changes:RCS.log.length, data:clone(RCS.draft)}); RCS.log = []; S.pubNote=''; scheduleSave(); render(); toast(`Published rate card ${v}. Open workbooks can re-price on it.`); }
+  const v = nextVersion(); notify('rates', `${esc(ME.name)} published rate card ${v}: ${esc(note)}`, {rates:'global:general'}); RCS.versions.push({v, date:TODAY, by:ME.name, note, changes:RCS.log.length, data:clone(RCS.draft)}); RCS.log = []; S.pubNote=''; scheduleSave(); dhTrendSync(); render(); toast(`Published rate card ${v}. Open workbooks can re-price on it.`); }
 function discardDraft(){ RCS.draft = clone(latest().data); RCS.log = []; scheduleSave(); render(); toast('Draft changes discarded'); }
 
 
@@ -6875,8 +6876,160 @@ function profileEditor(){ const ini = ME.name.split(' ').map(w=>w[0]).join('').s
         ${ME.avatar?`<button class="linkbtn" style="justify-self:start" onclick="setMe('avatar','')">Remove photo</button>`:''}
       </div></div></div>`; }
 
+// =====================================================================
+// Data health (Dec 13 2026): gaps in the published rate card, the jobs they hit, who owns
+// each, and the reports estimators send from a flag. The counts come from dhLists(), which
+// the MCP server calls too, so the page and the tools always agree. A report an admin
+// accepts is written to the DRAFT rate card only (dhPlan), never to a published one.
+// =====================================================================
+IC['h-health'] = '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>';
+IC['gap'] = '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/><path d="M12 16v5"/><path d="M9.5 18.5h5"/>';
+const DH_STALE = 90;
+const DH_AREAS = [['inventory','Inventory'],['letters','Letters'],['glossary','Glossary'],['freight','Freight'],['publishing','Publishing']];
+const DH_COUNTS = [
+  ['hrs','inventory','Owned, priced items with 0 install hours','Rental items we own and price that count no install hours.'],
+  ['price','inventory','Items with no cost or retail','Inventory items missing a cost or a retail price. Constru is left out, because the Hub prices it itself.'],
+  ['freight','freight','Freight lanes with no recent quote',`Lanes with no quote date, or a quote older than ${DH_STALE} days.`],
+  ['letters','letters','3D letters with a minimum to verify','Letter rows whose detailing minimum is still marked [VERIFY].'],
+  ['noname','glossary','Items with no proposal name','Inventory items the proposal glossary has no name for.'],
+  ['orphan','glossary','Glossary names with no item','Glossary names whose item number is not in the inventory master.']];
+const DH_FIELD = {hrs:'Install hours', cost:'Cost', retail:'Retail price', name:'Name', used:'Round-trip quote', check:'Detailing minimum'};
+const DH_TABLE = {inventory:'Inventory master', glossary:'Proposal glossary', freight_lanes:'Freight lanes', letters:'3D letters'};
+const dhNone = v => v==null || v==='' || +v===0;
+const dhDays = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00'))/864e5);
+function dhLists(RC = latest().data, today = TODAY){
+  const inv = RC.inventory||[], gl = RC.glossary||[], named = new Set(gl.map(g=>normSku(g.sku))), known = new Set(inv.map(i=>normSku(i.sku)));
+  const row = (i, detail) => ({id:i.sku, name:i.name||'', cat:i.cat||'', detail});
+  return {
+    hrs: inv.filter(i=>+i.owned>0 && +i.retail>0 && dhNone(i.hrs)).map(i=>row(i, `Own ${+i.owned}, retail ${money2(+i.retail)}`)),
+    price: inv.filter(i=>!/^constru$/i.test(String(i.cat||'').trim()) && (dhNone(i.cost) || dhNone(i.retail))).map(i=>row(i, dhNone(i.cost) && dhNone(i.retail) ? 'No cost and no retail' : dhNone(i.cost) ? 'No cost' : 'No retail')),
+    freight: (RC.freight_lanes||[]).filter(l=>!l.updated || dhDays(l.updated, today) > DH_STALE).map(l=>({id:l.city, name:l.city, cat:'', detail: l.updated ? `Quoted ${dhDays(l.updated, today)} days ago` : 'No quote date'})),
+    letters: (RC.letters||[]).filter(l=>/\[VERIFY/i.test(String(l.check||''))).map(l=>({id:l.name, name:l.name, cat:l.group||'', detail:String(l.check||'')})),
+    noname: inv.filter(i=>!named.has(normSku(i.sku))).map(i=>row(i, 'Not in the glossary')),
+    orphan: gl.filter(g=>!known.has(normSku(g.sku))).map(g=>({id:g.sku, name:g.name||'', cat:g.tab||'', detail:'Item number not in the inventory master'})),
+  };
+}
+// A version counts when it was started, issued, signed or worked on in the last 90 days.
+function dhRecent(w, today = TODAY){ const t = (w.time||[]).length ? String(w.time[w.time.length-1].s||'').slice(0,10) : '';
+  const last = [w.created, w.issuedAt, w.signedAt, t].filter(x=>/^\d{4}-\d{2}-\d{2}/.test(String(x||''))).map(x=>String(x).slice(0,10)).sort().pop(); return !!last && dhDays(last, today) <= DH_STALE; }
+const dhKey = (k, id) => k==='freight' || k==='letters' ? String(id) : normSku(id);
+// How many lines on this data set's recent versions each gap sits under.
+function dhHits(L = dhLists(), today = TODAY){
+  const H = {}, S2 = {}; DH_COUNTS.forEach(([k])=>{ H[k] = {}; S2[k] = new Set(L[k].map(x=>dhKey(k, x.id))); });
+  const add = (k, id) => { H[k][id] = (H[k][id]||0) + 1; }, typed = v => v!=null && v!=='';
+  Object.values(WBK).forEach(w=>{ if (!w || !dhRecent(w, today)) return;
+    (w.items||[]).forEach(l=>{ if (!l || l.hdr || !l.sku) return; const s = normSku(l.sku);
+      if (S2.hrs.has(s) && !typed(l.uh)) add('hrs', s); if (S2.price.has(s)) add('price', s); if (S2.noname.has(s)) add('noname', s); if (S2.orphan.has(s)) add('orphan', s); });
+    (w.logos||[]).forEach(l=>{ if (l && S2.letters.has(String(l.letter))) add('letters', String(l.letter)); });
+    const cities = new Set([w.job && w.job.city, ...(((w.freight||{}).quotes)||[]).map(q=>q && q.city)].filter(Boolean).map(String));
+    cities.forEach(c=>{ if (S2.freight.has(c)) add('freight', c); }); });
+  return H;
+}
+const dhHit = (H, k, id) => H[k][dhKey(k, id)] || 0;
+function dhPoint(v){ const L = dhLists(v.data, v.date||TODAY), counts = {}; DH_COUNTS.forEach(([k])=>counts[k] = L[k].length); return {version:v.v, published_at:/^\d{4}-\d{2}-\d{2}$/.test(String(v.date||'')) ? v.date : null, counts}; }
+
+// ---- suggestions (MCP): the closest items in the same family, and a drafted proposal name
+const dhNums = s => (String(s).match(/\d+(?:\.\d+)?/g)||[]).map(Number);
+const dhFam = i => String(i.name||'').split(' - ')[0].trim().toLowerCase();
+const dhWords = s => String(s||'').toLowerCase().split(/[^a-z0-9.]+/).filter(x=>x.length>1);
+function dhNear(RC, item, want){ const fam = dhFam(item), nums = dhNums(item.name), sum = nums.reduce((a,x)=>a+x,0), words = new Set(dhWords(item.name));
+  return (RC.inventory||[]).filter(i=>i!==item && want(i) && String(i.cat||'')===String(item.cat||'') && dhFam(i)===fam).map(i=>{ const w2 = dhWords(i.name), share = w2.filter(x=>words.has(x)).length / Math.max(1, words.size, w2.length), n2 = dhNums(i.name);
+    const size = nums.length && n2.length ? 1/(1 + Math.abs(sum - n2.reduce((a,x)=>a+x,0))/Math.max(1, sum)) : 0.5; return {i, s:share*0.6 + size*0.4}; }).sort((a,b)=>b.s-a.s || String(a.i.sku).localeCompare(String(b.i.sku))).slice(0,3); }
+const dhMed = a => { const s = a.slice().sort((x,y)=>x-y), m = s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; };
+function dhName(name){ const P = String(name||'').split(' - ').map(x=>x.trim()).filter(Boolean); if (P.length < 2) return P[0]||''; const size = P.slice(1).filter(x=>/\d/.test(x)), desc = P.slice(1).filter(x=>!/\d/.test(x)); return [...desc, P[0]].join(' ') + (size.length ? ', ' + size.join(', ') : ''); }
+function dhSuggest(kinds, limit){ const RC = latest().data, L = dhLists(RC), H = dhHits(L), inv = {}; (RC.inventory||[]).forEach(i=>{ inv[normSku(i.sku)] = i; });
+  const want = k => !kinds || !kinds.length || kinds.includes(k), top = k => L[k].slice().sort((a,b)=>dhHit(H,k,b.id)-dhHit(H,k,a.id) || String(a.id).localeCompare(String(b.id))), out = [], skipped = [];
+  const push = (k, it, field, value, reason, problem) => out.push({gap:k, area:k==='noname'?'glossary':'inventory', rc_table:k==='noname'?'glossary':'inventory', item:it.sku, item_name:it.name||'', field, value, reason, problem, lines_hit:dhHit(H, k, it.sku)});
+  const near = (it, f) => { const N = dhNear(RC, it, i=>+i[f]>0); return N.length ? {v:r2(dhMed(N.map(n=>+n.i[f]))), why:`Closest items in the same family and size: ${N.map(n=>`${n.i.sku} (${f==='hrs' ? r2(+n.i[f])+' hrs' : money2(+n.i[f])})`).join(', ')}.`} : null; };
+  if (want('install_hours')) top('hrs').forEach(x=>{ const it = inv[normSku(x.id)], s = near(it, 'hrs'); if (s) push('hrs', it, 'hrs', s.v, s.why, 'No install-hour standard on the rate card.'); else skipped.push({item:it.sku, missing:'install hours'}); });
+  if (want('cost')) top('price').forEach(x=>{ const it = inv[normSku(x.id)]; ['cost','retail'].filter(f=>dhNone(it[f])).forEach(f=>{ const s = near(it, f); if (s) push('price', it, f, s.v, s.why, `No ${f==='cost'?'cost':'retail price'} on the rate card.`); else skipped.push({item:it.sku, missing:f}); }); });
+  if (want('proposal_name')) top('noname').forEach(x=>{ const it = inv[normSku(x.id)], nm2 = dhName(it.name); if (nm2) push('noname', it, 'name', nm2, 'Drafted from the inventory name. Check the wording before accepting.', 'No proposal name in the glossary.'); });
+  out.sort((a,b)=>b.lines_hit-a.lines_hit); return {rate_card:latest().v, suggestions:out.slice(0, limit), more:Math.max(0, out.length-limit), no_close_item:skipped.length}; }
+
+// ---- what an accepted report writes: the draft rate card, one cell or one new row
+function dhPlan(g, raw){ const D = RCS.draft, t = g.rc_table, f = g.field, txt = String(raw==null?'':raw).trim(); if (!txt) return {error:'Enter the value to write to the draft.'};
+  const isNum = ['hrs','cost','retail','used'].includes(f), v = isNum ? num(txt) : txt; if (isNum && !(v > 0)) return {error:'Enter a number above zero.'};
+  const done = (row, from, write, added) => ({applied:{table:t, row, field:f, from:from==null?null:from, to:v, added:!!added}, write:()=>{ write(); RCS.log.unshift({when:new Date().toISOString(), table:t, row, field:added?'':f, from:added?null:from, to:added?`added from a data gap report (${DH_FIELD[f]} ${v})`:v}); }});
+  if (t==='inventory' && ['hrs','cost','retail','name'].includes(f)) { const r = (D.inventory||[]).find(x=>normSku(x.sku)===normSku(g.item)); if (r) return done(r.sku, r[f], ()=>{ r[f] = v; });
+    return done(g.item, null, ()=>{ D.inventory.push({sku:g.item, name:g.item_name||'', cat:'', cost:0, retail:0, owned:0, hrs:null, [f]:v}); }, true); }
+  if (t==='glossary' && f==='name') { D.glossary = D.glossary || []; const r = D.glossary.find(x=>normSku(x.sku)===normSku(g.item)); if (r) return done(r.sku, r.name, ()=>{ r.name = v; });
+    return done(g.item, null, ()=>{ D.glossary.push({sku:g.item, name:v, tab:'Rental'}); }, true); }
+  if (t==='freight_lanes' && f==='used') { const r = (D.freight_lanes||[]).find(x=>String(x.city).toLowerCase()===String(g.item).toLowerCase()); if (r) return done(r.city, r.used, ()=>{ r.used = v; r.updated = TODAY; });
+    return done(g.item, null, ()=>{ D.freight_lanes.push({city:g.item, champion:null, superior:null, team:null, ea:null, asset:null, used:v, updated:TODAY}); }, true); }
+  if (t==='letters' && f==='check') { const r = (D.letters||[]).find(x=>x.name===g.item); if (!r) return {error:'That letter row is no longer on the draft rate card.'}; return done(r.name, r.check, ()=>{ r.check = v; }); }
+  return {error:'This report cannot be written to the rate card. Reject it with a note, or change the rate card by hand.'}; }
+function dhDefault(g){ if (g.field!=='check') return g.used_value||''; const r = (RCS.draft.letters||[]).find(x=>x.name===g.item), base = String(r && r.check || '').replace(/\s*\[VERIFY[^\]]*\]/i, '').trim(); return g.used_value ? `${base} Minimum: ${g.used_value}`.trim() : base; }
+
+// ---- the page's data: owners, trend and reports live in Lovable Cloud (window.EH_gaps)
+const DH = {owners:{}, trend:[], gaps:[], ready:false, busy:false, err:'', mode:null};
+const dhApi = () => (typeof window!=='undefined' && window.EH_gaps) || null;
+const dhSet = () => DMODE==='sample' ? 'sample' : 'live';
+async function dhLoad(){ const api = dhApi(); if (!api || DH.busy) return; DH.busy = true; DH.err = '';
+  try { const d = await api.load(dhSet()); DH.owners = d.owners; DH.trend = d.trend; DH.gaps = d.gaps; DH.ready = true; DH.mode = DMODE; await dhTrendSync(); } catch(e){ DH.err = 'The reports did not load. Check the connection and try again.'; }
+  DH.busy = false; render(); }
+async function dhTrendSync(){ const api = dhApi(); if (!api || ME.role!=='Admin') return; const have = new Set(DH.trend.map(t=>t.version)), miss = RCS.versions.filter(v=>!have.has(v.v)).map(dhPoint); if (!miss.length) return; try { DH.trend = await api.trend(miss); } catch(e){} }
+async function dhOwner(area, raw){ const v = String(raw||'').trim(); if ((DH.owners[area]||'')===v) return; try { await dhApi().owner(area, v); DH.owners[area] = v; toast(v ? 'Owner saved' : 'Owner cleared'); } catch(e){ toast('That did not save. Reload and try again.'); } }
+function dhAct(id, kind){ const g = DH.gaps.find(x=>x.id===id); if (!g) return; S.dhact = {id, kind, val:kind==='accepted' ? dhDefault(g) : '', note:''}; render(); }
+async function dhDecide(){ const a = S.dhact, g = a && DH.gaps.find(x=>x.id===a.id); if (!g || S.dhbusy || ME.role!=='Admin') return; const note = String(a.note||'').trim();
+  if (a.kind==='rejected' && !note) { toast('Add a note on why it is rejected'); return; }
+  const plan = a.kind==='accepted' ? dhPlan(g, a.val) : null; if (plan && plan.error) { toast(plan.error); return; }
+  S.dhbusy = true; render(); let msg = '';
+  try { const row = await dhApi().decide(g.id, a.kind, note, plan ? plan.applied : null); Object.assign(g, row); if (plan) { plan.write(); scheduleSave(); } S.dhact = null;
+    msg = a.kind==='accepted' ? 'Written to the draft rate card. It goes live when the draft is published.' : a.kind==='rejected' ? 'Report rejected' : 'Marked as a duplicate'; }
+  catch(e){ msg = e && e.message==='decided' ? 'Someone has already decided this report.' : 'That did not save. Reload and try again.'; if (e && e.message==='decided') { S.dhact = null; dhLoad(); } }
+  S.dhbusy = false; toast(msg); }
+// The report form, opened from a flag
+let DH_EX = [];
+function dhOpen(i){ const e = DH_EX[i]; if (!e || !e.gap) return; const j = W.job||{}; S.gap = {...e.gap, problem:e.kind + '. ', value:e.gap.value==null ? '' : String(e.gap.value), job:`${j.jobno?j.jobno+' · ':''}${j.client||''}, ${j.show||''} · v${W.vno}`, project_id:W.pid, workbook_id:W.id}; S.drawer = null; S.modal = 'gap'; render(); }
+function gapModal(){ if (S.modal!=='gap' || !S.gap) return ''; const G = S.gap;
+  return modalShell('Report data gap', `<p class="mut" style="margin:0 0 14px">This goes to the admins in Data health. The rate card changes only when one of them accepts it, and then only the draft.</p>
+    <div class="gapmeta"><div><span class="lbl">Item</span><b>${esc(G.item)}</b>${G.item_name?`<span class="mut sm">${esc(G.item_name)}</span>`:''}</div><div><span class="lbl">Job</span><span>${esc(G.job)}</span></div></div>
+    <label class="fbl"><span class="lbl">What is wrong</span><textarea class="in" data-k="gap.problem" rows="3" placeholder="What is missing or out of date on the rate card?" oninput="S.gap.problem=this.value">${esc(G.problem)}</textarea></label>
+    <div class="fbf2"><label><span class="lbl">Value you used</span><input class="in" data-k="gap.value" value="${esc(G.value)}" placeholder="${G.field==='name'?'The name you used':'For example 0.5'}" oninput="S.gap.value=this.value"></label><label><span class="lbl">That value is the</span>${selIn('gap.field', G.field, G.fields.map(f=>[f, DH_FIELD[f]]), `S.gap.field=this.value;render()`)}</label></div>
+    <div class="row-a" style="margin-top:16px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.modal=null;S.gap=null;render()">Cancel</button><button class="btn primary" ${S.gapBusy?'disabled':''} onclick="dhSend()">${ico('send')} ${S.gapBusy?'Sending':'Send report'}</button></div>`); }
+async function dhSend(){ const G = S.gap, api = dhApi(); if (!G || S.gapBusy) return; const problem = String(G.problem||'').trim(); if (!problem) { toast('Say what is wrong first'); return; } if (!api) { toast('Reports are not available here.'); return; }
+  S.gapBusy = true; render(); let msg = 'Reported. The admins will see it in Data health.';
+  try { const row = await api.report({dataset:dhSet(), area:G.area, gap:G.gap, rc_table:G.field==='name' && G.gap!=='missing' ? 'glossary' : G.rc_table, item:G.item, item_name:G.item_name||null, field:G.field, problem, used_value:String(G.value||'').trim()||null, job:G.job, project_id:G.project_id, workbook_id:G.workbook_id}); if (DH.ready) DH.gaps.unshift(row); S.modal = null; S.gap = null; }
+  catch(e){ msg = 'The report did not send. Check the connection and try again.'; }
+  S.gapBusy = false; toast(msg); }
+async function dhExport(k){ let X; try { X = await loadXLSX(); } catch(e){ toast('Could not load the spreadsheet writer. Check the connection and try again.'); return; }
+  let rows, name;
+  if (k==='queue') { name = 'Data gaps'; rows = [['Status','Item','Name','Rate card table','Field','What is wrong','Value used','Job','Reported by','Reported','Decided by','Decided','Note','Written to draft'], ...DH.gaps.map(g=>[g.status, g.item, g.item_name||'', DH_TABLE[g.rc_table], DH_FIELD[g.field], g.problem, g.used_value||'', g.job||'', g.reporter_name, String(g.created_at||'').slice(0,10), g.decider_name||'', String(g.decided_at||'').slice(0,10), g.decision_note||'', g.applied ? `${g.applied.from==null?'blank':g.applied.from} to ${g.applied.to}` : ''])]; }
+  else { const L = dhLists(), H = dhHits(L), c = DH_COUNTS.find(x=>x[0]===k); if (!c) return; name = c[2]; rows = [['Item','Name','Category','What is missing','Job lines hit, last 90 days','Owner'], ...L[k].slice().sort((a,b)=>dhHit(H,k,b.id)-dhHit(H,k,a.id)).map(x=>[x.id, x.name, x.cat, x.detail, dhHit(H,k,x.id), DH.owners[c[1]]||'Unassigned'])]; }
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), name.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31)); X.writeFile(wb, `data-health-${k}-${TODAY}.xlsx`); toast(`Exported ${rows.length-1} row${rows.length===2?'':'s'}`); }
+function dhSpark(k){ const P = DH.trend.map(t=>[t.version, +(t.counts||{})[k]]).filter(p=>isFinite(p[1])); if (P.length < 2) return `<span class="dhspark none">${P.length?'Trend starts at the next publish':''}</span>`;
+  const vs = P.map(p=>p[1]), lo = Math.min(...vs), hi = Math.max(...vs), span = hi-lo || 1, pts = P.map((p,i)=>`${(i/(P.length-1)*96+2).toFixed(1)},${(20 - (p[1]-lo)/span*16).toFixed(1)}`).join(' '), d = vs[vs.length-1] - vs[0];
+  return `<span class="dhspark" title="${esc(P.map(p=>`${p[0]}: ${p[1]}`).join(', '))}"><svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><small>${d===0?'No change':`${d>0?'Up':'Down'} ${Math.abs(d)}`} since ${esc(P[0][0])}</small></span>`; }
+function healthView(hh){ if (ME.role!=='Admin') return HOME_VIEWS.projects(hh);
+  if (dhApi() && !DH.busy && !DH.err && (!DH.ready || DH.mode!==DMODE)) dhLoad();
+  const L = dhLists(), H = dhHits(L), sel = DH_COUNTS.some(c=>c[0]===S.dh) ? S.dh : 'hrs', C = DH_COUNTS.find(c=>c[0]===sel), own = a => DH.owners[a] ? esc(DH.owners[a]) : 'Unassigned', tot = k => Object.values(H[k]).reduce((a,x)=>a+x,0);
+  const q = String(S.dhq||'').trim().toLowerCase(), cats = sel==='hrs' ? Object.entries(L.hrs.reduce((m,x)=>{ m[x.cat||'No category'] = (m[x.cat||'No category']||0)+1; return m; }, {})).sort((a,b)=>b[1]-a[1]) : [];
+  const cat = cats.some(c=>c[0]===S.dhcat) ? S.dhcat : '', rows = L[sel].filter(x=>(!cat || (x.cat||'No category')===cat) && (!q || `${x.id} ${x.name} ${x.cat}`.toLowerCase().includes(q))).sort((a,b)=>dhHit(H,sel,b.id)-dhHit(H,sel,a.id) || String(a.id).localeCompare(String(b.id))), cap = 150;
+  const top = DH_COUNTS.flatMap(([k,,l])=>L[k].map(x=>({k, l, x, n:dhHit(H,k,x.id)}))).filter(t=>t.n>0).sort((a,b)=>b.n-a.n).slice(0,8);
+  const tab = S.dhtab==='done' ? 'done' : 'open', open = DH.gaps.filter(g=>g.status==='open'), shown = tab==='open' ? open : DH.gaps.filter(g=>g.status!=='open'), a = S.dhact;
+  const when = iso => iso ? new Date(iso).toLocaleDateString('en-US',{month:'short', day:'numeric'}) : '';
+  const gapRow = g => { const on = a && a.id===g.id, st = {accepted:'Accepted', rejected:'Rejected', duplicate:'Duplicate'}[g.status];
+    return `<div class="dhrep${on?' on':''}" role="listitem"><div class="dhrm"><div class="dhrh"><b>${esc(g.item)}</b>${g.item_name?`<span class="mut">${esc(g.item_name)}</span>`:''}${g.source==='claude'?'<span class="src ai">From Claude</span>':''}${st?`<span class="tag dh-${g.status}">${st}</span>`:''}</div>
+      <p>${esc(g.problem)}</p><div class="dhrmeta"><span>${esc(DH_TABLE[g.rc_table])}, ${esc(DH_FIELD[g.field])}${g.used_value?`: used <b>${esc(g.used_value)}</b>`:''}</span>${g.job?`<span>${esc(g.job)}</span>`:''}<span>${esc(g.reporter_name)}, ${when(g.created_at)}</span></div>
+      ${g.reason?`<p class="mut sm">${esc(g.reason)}</p>`:''}${st?`<p class="mut sm">${st} by ${esc(g.decider_name||'')}, ${when(g.decided_at)}${g.decision_note?`. ${esc(g.decision_note)}`:''}${g.applied?`. Draft rate card: ${esc(DH_FIELD[g.applied.field]||g.applied.field)} ${g.applied.added?'added as':`${esc(String(g.applied.from==null?'blank':g.applied.from))} to`} ${esc(String(g.applied.to))}`:''}</p>`:''}
+      ${on?`<div class="dhdec">${a.kind==='accepted'?`<label><span class="lbl">${esc(DH_FIELD[g.field])} to write</span><input class="in" data-k="dh.val" value="${esc(a.val)}" oninput="S.dhact.val=this.value"></label><p class="mut sm">Goes into the draft rate card: ${esc(DH_TABLE[g.rc_table])}, ${esc(g.item)}. The published rate card does not change until the draft is published.</p>`:`<label><span class="lbl">Note${a.kind==='rejected'?'':' (optional)'}</span><input class="in" data-k="dh.note" value="${esc(a.note)}" placeholder="${a.kind==='rejected'?'Why it is rejected':'Which report it repeats'}" oninput="S.dhact.note=this.value"></label>`}
+        <div class="row-a" style="justify-content:flex-end;gap:8px"><button class="btn sm" onclick="S.dhact=null;render()">Cancel</button><button class="btn sm primary" ${S.dhbusy?'disabled':''} onclick="dhDecide()">${a.kind==='accepted'?'Write to the draft':a.kind==='rejected'?'Reject report':'Mark as duplicate'}</button></div></div>`:''}</div>
+      ${!st && !on?`<div class="dhracts"><button class="btn sm primary" onclick="dhAct('${g.id}','accepted')">${ico('check')} Accept</button><button class="btn sm" onclick="dhAct('${g.id}','rejected')">Reject</button><button class="btn sm" onclick="dhAct('${g.id}','duplicate')">Duplicate</button></div>`:''}</div>`; };
+  return hh('Admin', 'Data health', `Gaps in rate card ${esc(latest().v)}, the published one, and how often each has hit a job in the last ${DH_STALE} days${DMODE==='sample'?' in the sample set':''}. Fix them in the draft rate card, then publish.`, `<button class="btn" onclick="S.rtab='inventory';home('rates')">${ico('rates')} Open the rate card</button>`) + `
+    <div class="dhtiles" role="tablist" aria-label="Gap counts">${DH_COUNTS.map(([k,area,label])=>`<button class="dhtile${sel===k?' on':''}" role="tab" aria-selected="${sel===k}" onclick="S.dh='${k}';S.dhq='';S.dhcat='';render()"><span class="dhl">${label}</span><strong>${L[k].length.toLocaleString('en-US')}</strong>${dhSpark(k)}<span class="dhm"><span>Owner: ${own(area)}</span><span>${tot(k)} job line${tot(k)===1?'':'s'} hit</span></span></button>`).join('')}</div>
+    <div class="dhgrid"><div class="card dhlist"><div class="dhhead"><div><h3>${C[2]} <span class="mut">${L[sel].length.toLocaleString('en-US')}</span></h3><p class="mut sm">${C[3]} Owner: ${own(C[1])}.</p></div>
+        <div class="dhtools"><input class="in" data-k="dhq" value="${esc(S.dhq||'')}" placeholder="Filter this list" aria-label="Filter this list" oninput="S.dhq=this.value;render()"><button class="btn sm" ${L[sel].length?'':'disabled'} onclick="dhExport('${sel}')">${ico('export')} Export to Excel</button></div></div>
+      ${cats.length?`<div class="dhcats"><button class="${cat?'':'on'}" onclick="S.dhcat='';render()">All ${L.hrs.length}</button>${cats.map(([c,n])=>`<button class="${cat===c?'on':''}" onclick="S.dhcat='${A(c)}';render()">${esc(c)} ${n}</button>`).join('')}</div>`:''}
+      ${rows.length?`<div class="tw flat"><table class="dhtb"><thead><tr><th>Item</th><th>Name</th><th>Category</th><th>What is missing</th><th class="r" title="Job lines hit in the last 90 days">Hits</th></tr></thead><tbody>${rows.slice(0,cap).map(x=>`<tr><td class="num">${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.cat)}</td><td class="mut">${esc(x.detail)}</td><td class="r num">${dhHit(H,sel,x.id)||'<span class="mut">0</span>'}</td></tr>`).join('')}</tbody></table></div>${rows.length>cap?`<p class="mut sm dhmore">Showing the first ${cap} of ${rows.length.toLocaleString('en-US')}, most-hit first. Export to Excel for the full list.</p>`:''}`:`<div class="flempty">${ico('check')}<span><b>${L[sel].length?'Nothing matches that filter.':'No gaps here.'}</b></span></div>`}</div>
+      <div class="dhside"><div class="card"><h3>Hit on real jobs</h3><p class="mut sm">The gaps that sat under the most job lines in the last ${DH_STALE} days.</p>${top.length?`<ol class="dhtop">${top.map(t=>`<li><button class="linkbtn" onclick="S.dh='${t.k}';S.dhq='${A(String(t.x.id))}';S.dhcat='';render()">${esc(t.x.id)}</button><span class="mut sm">${t.l}</span><b class="num">${t.n}</b></li>`).join('')}</ol>`:'<p class="mut dhnone">No gap has hit a job in this window.</p>'}</div>
+        <div class="card"><h3>Owners</h3><p class="mut sm">Who fixes each kind of gap. Type a name to change it.</p><div class="dhown">${DH_AREAS.map(([k,l])=>`<label><span>${l}</span><input class="in" data-k="dh.own.${k}" value="${esc(DH.owners[k]||'')}" placeholder="Unassigned" aria-label="${l} owner" onchange="dhOwner('${k}', this.value)"></label>`).join('')}</div></div></div></div>
+    <div class="card dhqueue" id="dhqueue"><div class="dhhead"><div><h3>Data gaps <span class="mut">${open.length} open</span></h3><p class="mut sm">Reports from estimators and from Claude. Accepting writes the value into the draft rate card, never the published one.</p></div>
+        <div class="dhtools"><div class="seg"><button class="${tab==='open'?'on':''}" onclick="S.dhtab='open';S.dhact=null;render()">Open</button><button class="${tab==='done'?'on':''}" onclick="S.dhtab='done';S.dhact=null;render()">Decided</button></div><button class="btn sm icb" aria-label="Check for new reports" data-tip="Check for new reports" ${DH.busy?'disabled':''} onclick="dhLoad()">${ico('reset')}</button><button class="btn sm" ${DH.gaps.length?'':'disabled'} onclick="dhExport('queue')">${ico('export')} Export to Excel</button></div></div>
+      ${DH.err?`<div class="notice warnn">${ico('ex')}<span>${DH.err}</span><button class="linkbtn sm" onclick="dhLoad()">Try again</button></div>`:!DH.ready?'<p class="mut dhnone">Loading reports.</p>':shown.length?`<div class="dhreps" role="list">${shown.map(gapRow).join('')}</div>`:`<div class="flempty">${ico('check')}<span><b>${tab==='open'?'No open reports.':'Nothing decided yet.'}</b> ${tab==='open'?'Estimators send one from a flag on a version, with the Report data gap button.':''}</span></div>`}</div>`; }
+
 const HOME_VIEWS = {
   dash: hh => dashView(hh),
+  health: hh => healthView(hh),
   settings: hh => `<div class="page-head"><div><h1>Settings</h1><p class="lead">Your account, the rate card, and the team.</p></div></div>` + settingsView(),
   feedback: hh => feedbackView(hh),
   projects: (hh) => { const all = PROJ.filter(isOpen).map(p=>projSummary(p, false)), drafts = all.filter(x=>x.cur && x.cur.version.status==='Draft'), wait = all.filter(x=>x.p.p2e.status!=='done');
@@ -7095,14 +7248,14 @@ function renderHome(){
   const activePage = S.page==='project' ? (PRJ() && isOpen(PRJ()) ? 'projects' : 'clients') : S.page==='client' ? 'clients' : S.page;
   const nb = (id,label) => `<button class="${activePage===id || (id==='ratecard' && S.rcm)?'active':''}" onclick="${id==='ratecard'?`S.rcm='master';S.mnav=false;render()`:`home('${id}')`}" title="${label}" aria-label="${label}" ${activePage===id?'aria-current="page"':''}>${ico('h-'+id)}<span class="t">${label}</span>${cnt[id]!=null?`<span class="c ${id==='rates'?'hot':''}">${cnt[id]}</span>`:''}</button>`;
   side.innerHTML = `<div class="brand">${brand()}</div><div class="navscroll"><div class="navgroups">
-      ${HOME_GROUPS.filter(([g])=>g!=='Admin' || can('team.output')).map(([g,gs,ids])=>`${g?`<p class="nav-label">${UI.col?gs:g}</p>`:''}<div class="nav${g?'':' navtop'}">${ids.map(id=>nb(id, HOME_PAGES.find(p=>p[0]===id)[1])).join('')}</div>`).join('')}
+      ${HOME_GROUPS.filter(([g])=>g!=='Admin' || can('team.output')).map(([g,gs,ids])=>`${g?`<p class="nav-label">${UI.col?gs:g}</p>`:''}<div class="nav${g?'':' navtop'}">${ids.filter(id=>id!=='health' || ME.role==='Admin').map(id=>nb(id, HOME_PAGES.find(p=>p[0]===id)[1])).join('')}</div>`).join('')}
     </div></div>${sideBottom()}`;
   document.getElementById('hdr').innerHTML = '';
   document.getElementById('top').innerHTML = '';
   const hh = (eyebrow, title, lead, act='') => `<div class="page-head"><div><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div><div class="act">${act}</div></div>`;
   const missing = S.dataMissing || (S.page==='project' && !PRJ()) || (S.page==='client' && !PROJ.some(p=>p.client===S.clientId));
   document.getElementById('main').innerHTML = missing ? hh('', 'Not in this data set', 'This show or version is not in '+(DMODE==='sample'?'sample':'live')+' data. Switch Sample data back to return to it.') : (HOME_VIEWS[S.page]||HOME_VIEWS.projects)(hh);
-  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.layer==='home' ? rcModal() : '') + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + newProjectModal() + conceptModal() + pickModal() + dpPop() + schedPop() + qPop() + qStPop() + flModal() + glossModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
+  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.layer==='home' ? rcModal() : '') + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + newProjectModal() + conceptModal() + pickModal() + dpPop() + schedPop() + qPop() + qStPop() + flModal() + glossModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + gapModal() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
 }
 
 // ---------- render, routing, boot ----------
@@ -7138,7 +7291,7 @@ function route(){ const h=location.hash.slice(1); let m;
   else if ((m = h.match(/^project-(p\d+)$/)) && PROJ.some(p=>p.id===m[1])) { S.layer='home'; S.page='project'; S.projId=m[1]; }
   else if ((m = h.match(/^client-(.+)$/)) && PROJ.some(p=>slug(p.client)===m[1])) { S.layer='home'; S.page='client'; S.clientId=PROJ.find(p=>slug(p.client)===m[1]).client; }
   else if (h==='settings-notifications') { S.layer='home'; S.page='settings'; S.stab='notifications'; }
-  else if (HOME_PAGES.some(p=>p[0]===h) && h!=='project' && h!=='client' && (!['output','manage','time'].includes(h) || can('team.output'))) { S.layer='home'; S.page=h==='team'?'output':h; }
+  else if (HOME_PAGES.some(p=>p[0]===h) && h!=='project' && h!=='client' && (!['output','manage','time'].includes(h) || can('team.output')) && (h!=='health' || ME.role==='Admin')) { S.layer='home'; S.page=h==='team'?'output':h; }
   else { S.layer='home'; S.page='dash'; } }
 window.addEventListener('hashchange', ()=>{ route(); render(); });
 window.addEventListener('beforeunload', flushSave);

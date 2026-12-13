@@ -132,3 +132,13 @@
 - Database triggers stamp `sync_state` key `capacity_stale` on any change to live projects, workbooks, team, settings, time off or profiles; the job compares it with `capacity.at`. A browser's write to `capacity_page` is skipped by a trigger, not refused. Why: an old open tab must neither overwrite the page nor show a save error.
 - The page shows "Updated [time]" from `capacity_page.updated_at` (`S.pubAt`), in the visitor's time zone.
 - "Client and show names" starts on (`capCfg`) and is set on again by "Make a new link" (`capSet('reset')`); an admin's off choice holds for that link only. Tested in `src/test/legacy-rules.test.ts`. Why: Alex wants names shown unless an admin hides them; prices and time-off reasons are left out by `capSnap` whatever the switch says.
+
+## Data health and data gaps (Dec 13, late)
+
+- The counts live in `hub-app.js` (`dhLists`, `dhHits`, `DH_COUNTS`) and read the published rate card (`latest().data`); the page (`healthView`, admins only) and the MCP tools call the same functions. Tested in `src/test/data-health.test.ts`. Why: the page and the tools must never disagree.
+- Hits are lines on versions of the data set on screen that were started, issued, signed or worked on in the last `DH_STALE` days.
+- An accepted report is written by `dhPlan` to `RCS.draft` only, with a line in the draft's change log; nothing may write to `RCS.versions`. The decision is saved first (guarded on `status = open`), then the draft. Why: Alex's rule, and two admins must not both accept.
+- Reports, owners and the trend are `data_gaps`, `data_health_owners`, `data_health_trend`, reached through `window.EH_gaps` (`src/legacy/gaps.ts`). The database fills in the reporter's and decider's names, raises the admin-only notification (kind `rates`, link `{health}`; its text is HTML-escaped because the bell draws it as HTML; a sample notice is stored moved back to `SAMPLE_DAY`), and writes every report and decision to `audit_log`. No email.
+- Reports carry the data set they were sent from, and any staff member may send one from the sample set. Why: a report is not sample data, and the rate card is one for both sets.
+- The trend gets one row per published rate card, added by an admin's browser at publish and when the page opens (`dhTrendSync`); a row already there is never rewritten.
+- "Report data gap" sits on flags that carry a `gap` (`exceptions()`): no install-hour standard, item not in inventory, item priced at $0 (new flag, Constru left out), no or stale freight quote.

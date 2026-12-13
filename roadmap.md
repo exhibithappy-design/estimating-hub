@@ -187,3 +187,15 @@
 ## Capacity page refreshed by the server (Dec 13)
 - [x] Check with a temporary live show "Capacity test, ignore" (unassigned, no real client): due date change shows on the public page with a new "Updated" time; delete by id; gone from page and queue; both in the audit log
 - [x] Every-minute schedule created after publishing; hourly sync refreshes the page
+
+## Capacity names on by default (Dec 13, late)
+- [x] Names on for the current link (same code), logged under Alex; default on for every new link; helper text for both states; test added
+- [x] Checked signed out with a temporary live show (removed by id with its client); new link made by the check: /capacity/sdgync6d1axbk6cw4aqb9z27, old one shows "This link is not available"
+- [x] Published; the live app file matches
+
+## Data health and data gaps (Alex's note, Dec 13)
+- [x] Data Health page (admins): six counts from the published rate card, lists behind each, hits on jobs in 90 days, trend per publish, editable owners, Excel export
+- [x] "Report data gap" on flags (no install hours, not in inventory, $0 item, no or stale freight quote), Data gaps queue (accept into the draft only, reject with note, duplicate), admin notification, audit log
+- [x] MCP: get_data_health, suggest_data_fixes (reports from Claude into the queue only); 27 tools
+- [x] Checked on sample: reported as Liz, accepted as Alex, value in the draft only (published card unchanged), counts match a separate count; draft put back and test reports removed by id; no emails
+- [ ] Not checked: the Excel file opened in Excel, a reject and a duplicate in the browser, the report button on a freight or $0 flag, the tools from Claude itself (run here as Alex without Claude)

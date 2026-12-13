@@ -18,3 +18,4 @@
 - Tool names are fixed by the MCP design doc and the Claude plugins drafted against it; do not rename them.
 - After any change here run the manifest extraction, then tell Alex to publish.
 - OAuth: `/.lovable/oauth/consent` and `/login` are React pages drawn with the sign-in screen's classes (`src/legacy/AuthPage.tsx`); `/login` follows only `oauthReturnPath(next)`. Why: a person must land back on the request they came to answer.
+- `get_data_health` and `suggest_data_fixes` (Alex, Dec 13 2026) call the app's own `dhLists`, `dhHits`, `dhSuggest` through the bridge. `suggest_data_fixes` is the one write that does not go through `runWrite`: `dry_run` false inserts rows into `data_gaps` with `source: "claude"` as the caller, skipping items that already have an open report, 25 at most. Why: it files reports for an admin to decide in the app; no tool may write to a rate card.

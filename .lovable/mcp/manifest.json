@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "exhibit-happy-estimating-hub",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "title": "Exhibit Happy | Estimating Hub"
     },
     "tools": [
@@ -1528,6 +1528,87 @@
           "required": [
             "batch_id"
           ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_data_health",
+        "title": "Get data health",
+        "description": "Gaps in the published rate card and inventory, as the app's Data health page counts them: owned and priced items with 0 install hours (by category), items with no cost or retail (Constru left out), freight lanes with no quote in 90 days, 3D letter rows whose detailing minimum is still to verify, items with no proposal name, and glossary names with no item. Each count comes with its owner and how many job lines it sat under in the last 90 days, plus the top gaps by job lines hit. Use it for \"what is missing on the rate card\" or \"which gaps hurt real jobs most\". Read only.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "limit": {
+              "description": "How many top gaps to return, most job lines hit first. 10 when left out.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "suggest_data_fixes",
+        "title": "Suggest data fixes",
+        "description": "Suggest values for gaps in the published rate card: install hours or a cost or retail price taken from the closest inventory items (same family and size, with the reason), and a proposal name drafted from the inventory name. Items that hit the most job lines come first. Call it first without dry_run to see the suggestions and show them to the person; only after they agree call it again with dry_run false, which files them in the Data gaps queue as reports from Claude. It never writes to the rate card: an admin accepts or rejects each report in the app, and an accepted one goes into the draft rate card only.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "kinds": {
+              "description": "Which gaps to suggest for. All three when left out.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "install_hours",
+                  "cost",
+                  "proposal_name"
+                ]
+              }
+            },
+            "limit": {
+              "description": "How many suggestions, most job lines hit first. 10 when left out, 25 at most.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            },
+            "dry_run": {
+              "description": "Leave out or true: return the suggestions and file nothing. false: file them as reports.",
+              "type": "boolean"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
           "additionalProperties": false
         },
         "outputSchema": null

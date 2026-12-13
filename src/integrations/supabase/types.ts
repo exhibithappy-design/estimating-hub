@@ -287,6 +287,138 @@ export type Database = {
         }
         Relationships: []
       }
+      data_gaps: {
+        Row: {
+          applied: Json | null
+          area: string
+          created_at: string
+          dataset: string
+          decided_at: string | null
+          decided_by: string | null
+          decider_name: string | null
+          decision_note: string | null
+          field: string
+          gap: string
+          id: string
+          item: string
+          item_name: string | null
+          job: string | null
+          problem: string
+          project_id: string | null
+          rc_table: string
+          reason: string | null
+          reported_by: string | null
+          reporter_name: string
+          source: string
+          status: string
+          updated_at: string
+          used_value: string | null
+          workbook_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          applied?: Json | null
+          area: string
+          created_at?: string
+          dataset?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decider_name?: string | null
+          decision_note?: string | null
+          field: string
+          gap: string
+          id?: string
+          item: string
+          item_name?: string | null
+          job?: string | null
+          problem: string
+          project_id?: string | null
+          rc_table: string
+          reason?: string | null
+          reported_by?: string | null
+          reporter_name?: string
+          source?: string
+          status?: string
+          updated_at?: string
+          used_value?: string | null
+          workbook_id?: string | null
+        }
+        Update: {
+          applied?: Json | null
+          area?: string
+          created_at?: string
+          dataset?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decider_name?: string | null
+          decision_note?: string | null
+          field?: string
+          gap?: string
+          id?: string
+          item?: string
+          item_name?: string | null
+          job?: string | null
+          problem?: string
+          project_id?: string | null
+          rc_table?: string
+          reason?: string | null
+          reported_by?: string | null
+          reporter_name?: string
+          source?: string
+          status?: string
+          updated_at?: string
+          used_value?: string | null
+          workbook_id?: string | null
+        }
+        Relationships: []
+      }
+      data_health_owners: {
+        Row: {
+          area: string
+          owner: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          owner?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          area?: string
+          owner?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      data_health_trend: {
+        Row: {
+          counts: NonNullable<Json>
+          published_at: string | null
+          recorded_at: string
+          recorded_by: string | null
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          counts: NonNullable<Json>
+          published_at?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          version: string
+        }
+        Update: {
+          counts?: NonNullable<Json>
+          published_at?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          version?: string
+        }
+        Relationships: []
+      }
       feedback: {
         Row: {
           created_at: string

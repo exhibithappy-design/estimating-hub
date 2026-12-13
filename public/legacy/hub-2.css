@@ -2843,3 +2843,28 @@ tr.aisugrow>td{border-top:0;padding-top:0;box-shadow:inset 3px 0 0 var(--eh-pink
 
 /* Cross-department: the Emails switch on each person */
 label.tgl.ctem{display:inline-block;vertical-align:middle}
+
+/* Data health (Dec 13 2026) */
+.dhtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.dhtile{display:grid;gap:6px;align-content:start;text-align:left;padding:16px;border:1px solid var(--eh-border);border-radius:12px;background:var(--eh-surface);box-shadow:var(--eh-shadow);color:inherit;font:inherit;cursor:pointer;min-width:0}
+.dhtile:hover{border-color:var(--eh-pink-border)} .dhtile.on{border-color:var(--eh-pink);box-shadow:inset 0 0 0 1px var(--eh-pink)}
+.dhtile .dhl{font-size:13px;font-weight:600;color:var(--eh-ink-soft);line-height:1.35} .dhtile strong{font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.dhspark{display:flex;align-items:center;gap:8px;min-height:24px;color:var(--eh-muted)} .dhspark svg{width:96px;height:24px;flex:none;color:var(--eh-ink-soft)} .dhspark small,.dhspark.none{font-size:12px}
+.dhtile .dhm{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--eh-muted);padding-top:8px;border-top:1px solid var(--eh-border)}
+.dhgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:14px;align-items:start;margin-bottom:14px} .dhside{display:grid;gap:14px} .dhlist,.dhqueue,.dhside .card{margin:0}
+.dhhead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:12px} .dhhead h3,.dhside h3{margin:0 0 4px} .dhhead h3 .mut{font-weight:500;font-size:13px;margin-left:4px} .dhhead p,.dhside .card>p{margin:0}
+.dhtools{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .dhtools .in{width:190px;height:32px}
+.dhcats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px} .dhcats button{border:1px solid var(--eh-border);background:var(--eh-surface);color:var(--eh-ink-soft);font:inherit;font-size:12px;font-weight:500;padding:5px 10px;border-radius:999px;cursor:pointer} .dhcats button.on{background:var(--eh-ink);border-color:var(--eh-ink);color:var(--eh-surface)}
+.dhlist .tw{max-height:520px;overflow:auto} table.dhtb{min-width:0;width:100%} table.dhtb td{overflow-wrap:anywhere} table.dhtb td.num{white-space:nowrap;overflow-wrap:normal} table.dhtb th{text-align:left} table.dhtb th.r,table.dhtb td.r{text-align:right} .dhmore{margin:10px 0 0}
+.dhtop{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:0} .dhtop li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--eh-border)} .dhtop li .linkbtn{justify-self:start;text-align:left;white-space:normal;overflow-wrap:anywhere} .dhtop li span{grid-column:1} .dhtop li b{grid-column:2;grid-row:1 / span 2;align-self:center}
+.dhnone{margin:12px 0 0}
+.dhown{display:grid;gap:8px;margin-top:12px} .dhown label{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px;font-size:13px} .dhown .in{height:32px;width:100%}
+.dhreps{display:grid} .dhrep{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:14px 0;border-top:1px solid var(--eh-border)} .dhrep.on{background:var(--eh-surface-2);margin:0 -18px;padding:14px 18px}
+.dhrm{display:grid;gap:6px;min-width:0;flex:1} .dhrm p{margin:0} .dhrh{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .dhrmeta{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--eh-muted)} .dhrmeta b{color:var(--eh-ink)}
+.dhracts{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end} .dhdec{display:grid;gap:8px;margin-top:6px;max-width:560px} .dhdec label{display:grid;gap:6px} .dhdec .in{width:100%}
+.tag.dh-accepted{background:var(--eh-ok-surface);color:var(--eh-ok-ink)} .tag.dh-rejected{background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink)}
+.gapmeta{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;border:1px solid var(--eh-border);border-radius:12px;background:var(--eh-surface-2)} .gapmeta>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere} .gapmeta .lbl{margin:0}
+.modal .fbf2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px} .modal .fbf2 label,.modal .fbl{display:flex;flex-direction:column;gap:6px} .modal .fbl textarea,.modal .fbf2 .in{width:100%;font:inherit}
+.flacts .btn.flgap{width:32px;height:32px;padding:0;flex:none} .flacts .btn.flgap svg{width:16px;height:16px}
+@media (max-width:1100px){.dhgrid{grid-template-columns:1fr} .dhtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.dhtiles{grid-template-columns:1fr} .dhrep{flex-direction:column} .dhracts{justify-content:flex-start} .gapmeta,.modal .fbf2{grid-template-columns:1fr} .dhtools .in{width:100%}}
