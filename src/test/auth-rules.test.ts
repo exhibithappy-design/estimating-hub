@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   accountMenu,
   buildState,
-  bypassAllowed,
   isCompanyEmail,
   mergeMe,
   ownPasswordPending,
@@ -100,37 +99,6 @@ describe("sign-in rules", () => {
       avatar: "",
       avatars: { alex: "alex-photo" },
     });
-  });
-});
-
-describe("Bypass login", () => {
-  it("is never offered on the company's domains or the published address", () => {
-    expect(bypassAllowed("estimating.exhibithappy.com")).toBe(false);
-    expect(bypassAllowed("proposal.exhibithappy.com")).toBe(false);
-    expect(bypassAllowed("ESTIMATING.exhibithappy.com")).toBe(false);
-    expect(bypassAllowed("estimatinghub.lovable.app")).toBe(false);
-    expect(bypassAllowed("project--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f.lovable.app")).toBe(false);
-  });
-
-  it("stays on the Lovable preview addresses", () => {
-    expect(bypassAllowed("id-preview--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f.lovable.app")).toBe(
-      true,
-    );
-    expect(bypassAllowed("id-preview-6--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f.lovable.app")).toBe(
-      true,
-    );
-    expect(bypassAllowed("preview--estimatinghub.lovable.app")).toBe(true);
-    expect(bypassAllowed("project--14c89a6f-decc-48aa-97c0-3d1f2cea8c4f-dev.lovable.app")).toBe(
-      true,
-    );
-    expect(bypassAllowed("localhost")).toBe(true);
-  });
-
-  it("is not fooled by a look-alike address", () => {
-    expect(bypassAllowed("id-preview--x.lovable.app.evil.com")).toBe(false);
-    expect(bypassAllowed("id-preview--x.exhibithappy.com")).toBe(false);
-    expect(bypassAllowed("evil-lovable.app")).toBe(false);
-    expect(bypassAllowed("a.b.c.lovable.app")).toBe(false);
   });
 });
 

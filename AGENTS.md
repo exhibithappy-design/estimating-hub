@@ -48,7 +48,7 @@ use the editor.
 - The prototype's sign-in functions (`authSubmit`, `authForgot`, `authBypass`, `signOut`, `switchUser`, `userCard`) are replaced from outside by `src/legacy/auth.ts`, after both scripts load and before their first render; `USERS` and `ME` are reached through a one-line classic script. Why: sign-in changes without touching `public/legacy/`.
 - `prepareSession()` writes `eh-hub-session` and `eh-pw-me` from the session before `hub-app.js` runs. Why: the script reads the signed-in person from browser storage while it loads.
 - Decisions about roles, company email and the account menu live in `src/legacy/auth-rules.ts` as pure functions with tests in `src/test/auth-rules.test.ts`. Why: an account without a role must get no access, and that must stay tested.
-- "View as" and Bypass login change only what the screens show; access is decided by the database policies. Why: anything in the browser can be edited by the person using it.
+- "View as" changes only what the screens show; access is decided by the database policies. There is no Bypass login. Why: anything in the browser can be edited by the person using it.
 - Sign-ups are off; accounts are created by an admin and get a `profiles` row plus a `user_roles` row. Why: company staff only, and a session without a role is signed out again.
 - `/reset-password` is a public React route styled by the legacy stylesheets and the sign-in screen's classes, never Tailwind. Why: it must look like the sign-in screen.
 

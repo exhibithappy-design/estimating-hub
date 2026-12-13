@@ -2,8 +2,8 @@
 // The prototype keeps everything in one browser entry (eh-pw-v3-state-11) that load() reads
 // and saveNow() writes. Before its scripts run, that entry is written from the database in
 // the same shape; after they run, saveNow() is wrapped so each save also sends the records
-// that changed. Nothing in public/legacy is edited. With no session (Bypass login) none of
-// this is active and the prototype keeps working from the browser alone.
+// that changed. Nothing in public/legacy is edited. With no session none of
+// this is active: the sign-in screen is all there is.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";

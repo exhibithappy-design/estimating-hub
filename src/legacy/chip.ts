@@ -196,8 +196,8 @@ const sample: Sample = Object.assign(
 );
 
 /**
- * Gives the prototype its `window.claude`. Chip needs a real account: under Bypass login
- * there is none, and the prototype then says Chip is not reachable.
+ * Gives the prototype its `window.claude`. Chip needs a real account: without
+ * one the prototype says Chip is not reachable.
  */
 export function installChip(signedIn: () => boolean): void {
   const w = window as unknown as { claude?: { use: (name: string) => Promise<unknown> } };

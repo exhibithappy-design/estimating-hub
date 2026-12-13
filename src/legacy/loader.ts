@@ -126,8 +126,8 @@ function placeShell(shell: string): void {
   }
 }
 
-// The prototype's own link to the public capacity page is /#capacity-<token>. Someone who is
-// not signed in is sent to the public page; staff see the prototype's own view of it.
+// The public capacity page used to be linked as /#capacity-<token>. Old links still open:
+// everyone, signed in or not, is sent on to /capacity/<token>.
 const CAPACITY_HASH = /^#capacity-([a-z0-9]+)$/;
 
 async function start(): Promise<void> {
@@ -141,7 +141,7 @@ async function start(): Promise<void> {
     prepareSession(),
   ]);
   const shared = CAPACITY_HASH.exec(window.location.hash);
-  if (shared?.[1] && !hasSession()) {
+  if (shared?.[1]) {
     window.location.replace(`/capacity/${shared[1]}`);
     return;
   }
