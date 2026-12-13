@@ -1,13 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import shareCard from "../assets/estimating-hub-share-card.png.asset.json";
 import { LegacyShell } from "../legacy/LegacyShell";
 
 const TITLE = "Estimating Hub - Exhibit Happy";
 const DESCRIPTION =
   "Where the Exhibit Happy team prices custom trade show exhibits, runs the estimating queue and sends client proposals. Staff sign-in required.";
-// Link previews need a full address; the card is 1200 x 630 and hosted with the app's assets.
-const SHARE_IMAGE = `https://estimating.exhibithappy.com${shareCard.url}`;
+// Alex's supplied 1200 x 630 JPEG is served unchanged from public/, for the app only.
+const SHARE_IMAGE = "https://estimating.exhibithappy.com/estimating-hub-share-card-2026-12-12.jpg";
 
 // Follows public/legacy/head-meta.html (the title and share tags are Alex's, Dec 13 2026), then
 // links the legacy stylesheets in order. Plain links only: Vite must never process these files.
@@ -26,7 +25,7 @@ export const Route = createFileRoute("/")({
       { property: "og:image:height", content: "630" },
       {
         property: "og:image:alt",
-        content: "Estimating Hub by Exhibit Happy, with Chip, the estimating guide",
+        content: "Estimating Hub by Exhibit Happy: internal estimating and client proposals",
       },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },

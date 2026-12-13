@@ -121,3 +121,9 @@
 - [x] Tab icon is Chip; home title "Estimating Hub - Exhibit Happy"; description and 1200 x 630 share image set.
 - [x] Imported logo object: $0 while empty, $400 other material cost back with a letter count; priced the same as a hand-added line (test).
 - [x] Published Dec 13 and confirmed on estimating.exhibithappy.com (title, share image, tab icon, the live app file matches checksums.json).
+
+# Dec 13: supplied app share card
+
+- [x] Supplied JPEG copied unchanged to public/; app-only OG/Twitter image URL updated, title/description/favicon preserved.
+- [x] Logo subtotal difference traced: automatic Deal discounts recalculate across categories after letter count changes.
+- [ ] Remove old card asset, publish and verify live JPEG bytes and tags.
