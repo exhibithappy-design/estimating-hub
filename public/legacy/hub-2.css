@@ -882,6 +882,7 @@ mark{background:#ffe08a;color:#241f21;border-radius:3px;padding:0 2px}
 .tbar .seedsw{color:var(--eh-ink);font-size:12.5px;font-weight:600;flex:0 0 auto} .tbar .seedsw:hover{color:var(--eh-ink)}
 .tbar .sw{background:var(--eh-border-strong)} .tbar .sw.on{background:#FF0061}
 .seedgrp .linkbtn{font-size:12px;color:var(--eh-muted)}
+.seedrst{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:99px;background:transparent;color:var(--eh-muted);cursor:pointer} .seedrst:hover{color:var(--eh-ink)} .seedrst svg{width:15px;height:15px}
 .tchip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--eh-border);border-radius:99px;background:var(--eh-surface);font-size:12.5px;font-variant-numeric:tabular-nums}
 
 .tchip .tsep{width:1px;height:16px;background:var(--eh-border)}

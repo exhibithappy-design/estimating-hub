@@ -102,6 +102,34 @@ describe("the public capacity link", () => {
   });
 });
 
+describe("Reset next to the Sample data switch", () => {
+  const bar = lineStarting('    <div class="tright">');
+
+  it("has no Clear, and shows nothing beside the switch on live data", () => {
+    expect(source).not.toContain("'Clear'");
+    expect(source).not.toContain("Clear everything on the clean slate");
+    expect(source).not.toContain("Clean slate cleared");
+    expect(bar).toContain("${on?`<button class=\"seedrst\"");
+    expect(bar).toContain("</button>`:''}</span>");
+  });
+
+  it("is an icon with the tooltip, asks first, and only loads the stored set again", () => {
+    expect(bar).toContain('title="Put the practice shows back the way they started"');
+    const reset = lineStarting("function resetAll()");
+    expect(reset).toContain("if (DMODE!=='sample') return;");
+    expect(reset).toContain("title:'Put the practice shows back?'");
+    expect(reset).toContain("<p>Changes you made in sample data will be lost.</p>");
+    const go = lineStarting("function resetGo()");
+    expect(go).toBe("function resetGo(){ clearTimeout(SAVE.t); location.reload(); }");
+    expect(source).not.toContain("RESET_ARMED");
+  });
+
+  it("never stops this browser saving a data set", () => {
+    const adapter = readFileSync("src/legacy/storage.ts", "utf8");
+    expect(adapter).not.toContain("frozen");
+  });
+});
+
 describe("sign-in", () => {
   it("has no Bypass login and no shared prototype password", () => {
     expect(source).not.toContain("authBypass");

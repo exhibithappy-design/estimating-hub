@@ -658,11 +658,11 @@ button,input.cell,input.in{min-width:40px!important}
 /* Kept at their own size: text links and small marks (the area that takes the press grows
    instead, below), marks that are part of a drawing (Gantt bars, timeline dots, slide dots,
    drag grips), and buttons that hold several lines of text. */
-.linkbtn,.seedsw,.auth .afl button,.qbarb,.cpdot,.tlrd,.tlgrip,.msdot,.bdate,.nitem,.ctitle,.capt{min-height:auto!important;min-width:auto!important}
+.linkbtn,.seedsw,.seedrst,.auth .afl button,.qbarb,.cpdot,.tlrd,.tlgrip,.msdot,.bdate,.nitem,.ctitle,.capt{min-height:auto!important;min-width:auto!important}
 .setnav button{flex:none}
 .ask .in{flex:1;min-width:0!important} .ask .btn{flex:none}
-.linkbtn,.auth .afl button,.seedsw,.msdot,.bdate,.cpdot{position:relative}
-.linkbtn::after,.auth .afl button::after,.seedsw::after,.msdot::after,.bdate::after,.nbtn::after,.cpdot::after,.capt::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:40px;transform:translateY(-50%)}
+.linkbtn,.auth .afl button,.seedsw,.seedrst,.msdot,.bdate,.cpdot{position:relative}
+.linkbtn::after,.auth .afl button::after,.seedsw::after,.seedrst::after,.msdot::after,.bdate::after,.nbtn::after,.cpdot::after,.capt::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:40px;transform:translateY(-50%)}
 .nbtn::after,.cpdot::after{left:-8px;right:-8px}
 .auth .afl button::after{top:auto;bottom:-4px;transform:none}
 .qpt>.linkbtn{padding-top:10px;padding-bottom:10px;margin-top:-10px;margin-bottom:-10px}

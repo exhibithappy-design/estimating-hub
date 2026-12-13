@@ -127,7 +127,6 @@ interface Store extends DataSet {
   DECKS: Record<string, { buf: ArrayBuffer } | undefined>;
   PC: Map<string, unknown>;
   AVATARS: Record<string, string>;
-  armed: boolean;
 }
 
 /** One published proposal room, per concept, as the public page reads it. */
@@ -158,7 +157,7 @@ interface LegacyWindow {
   saveNow: () => void;
   scheduleSave: () => void;
   paintSave: () => void;
-  resetAll: () => void;
+  resetGo: () => void;
   setDataMode: (mode: Mode) => void;
   render: () => void;
   home: (page: string) => void;
@@ -213,8 +212,11 @@ const viewExtras = new Map<string, Doc[]>();
 const serverTime = new Map<string, Set<string>>();
 // Records this page stopped saving: someone else has a newer copy, or it is not ours to change.
 const blocked = new Set<string>();
-// A data set that was reset in this browser; the saved copy is left alone.
-const frozen = new Set<Dataset>();
+// Reset is on its way to loading the stored sample set again: nothing more is sent from this
+// page, and the page that follows saves as usual.
+let leaving = false;
+// Set for the page that follows a Reset, so it can say what happened.
+const RESET_KEY = "eh-hub-reset";
 
 let ctx: Ctx | null = null;
 let failed = false;
@@ -658,7 +660,7 @@ function bridge(): Bridge {
     script.textContent =
       "window.__ehStore = {" +
       " get: function () { return { RCS: RCS, PROJ: PROJ, WBK: WBK, TEAM: TEAM, NOTES: NOTES, DIR: DIR, MARKS: MARKS," +
-      " DMODE: DMODE, ALT: ALT, TCFG: TCFG, W: W, S: S, SAVE: SAVE, DECKS: DECKS, PC: PC, AVATARS: AVATARS, armed: RESET_ARMED }; }," +
+      " DMODE: DMODE, ALT: ALT, TCFG: TCFG, W: W, S: S, SAVE: SAVE, DECKS: DECKS, PC: PC, AVATARS: AVATARS }; }," +
       " setW: function (w) { W = w; }," +
       // Everything the prototype makes for itself the first time it is asked: the directory
       // from the shows, timeline and rewards settings, the T&C seed, the capacity link's token.
@@ -716,7 +718,7 @@ function setsOf(st: Store): { dataset: Dataset; set: DataSet }[] {
   return out;
 }
 
-const mayWrite = (d: Dataset): boolean => !!ctx && maySave(d, ctx.admin) && !frozen.has(d);
+const mayWrite = (d: Dataset): boolean => !!ctx && !leaving && maySave(d, ctx.admin);
 /** The sample set in an admin's hands: saved only where the admin made a change. */
 const passive = (d: Dataset): boolean => !!ctx && ctx.admin && d === "sample";
 const blockKey = (table: Table, d: Dataset, id: string): string => `${table}/${d}/${id}`;
@@ -1710,7 +1712,7 @@ function askApproval(): void {
 }
 
 async function sync(): Promise<void> {
-  if (!ctx) return;
+  if (!ctx || leaving) return;
   syncedSeq = editSeq;
   const st = bridge().get();
   // During a guided tour Sample data is on only for the tour: what this browser remembers is
@@ -1727,7 +1729,7 @@ async function sync(): Promise<void> {
   await sendHiddenNotes();
   await syncShared(st);
   // The two public pages are made from the live set, by the prototype's own functions.
-  if (st.DMODE === "clean" && !frozen.has("live")) {
+  if (st.DMODE === "clean") {
     await syncRooms(st);
     askApproval();
   }
@@ -1808,7 +1810,7 @@ const REMOVED = "Someone else removed what you had open.";
 const retries = new Map<string, number>();
 
 async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
-  if (!ctx || frozen.has(d)) return;
+  if (!ctx || leaving) return;
   const b = bridge();
   const st = b.get();
   const target = setsOf(st).find((x) => x.dataset === d);
@@ -2408,21 +2410,26 @@ export function installStorage(): void {
     queueSync();
   };
 
-  // Reset is a walkthrough tool: it must not wipe what the whole team has saved.
-  const resetAll = w.resetAll;
-  w.resetAll = () => {
-    const now = b.get();
-    const armed = now.armed;
-    if (armed) frozen.add(datasetOf(now.DMODE));
-    // What a reset empties in this browser is not a person removing saved work.
-    if (armed) hush++;
-    try {
-      resetAll();
-    } finally {
-      if (armed) hush--;
-    }
-    if (armed) w.toast("Reset in this browser only. Reload to bring back what is saved.");
+  // Reset loads the stored sample set again in this browser. Edits not yet sent are dropped,
+  // nothing is deleted or changed in the database, and the page that follows saves as usual.
+  const resetGo = w.resetGo;
+  w.resetGo = () => {
+    if (b.get().DMODE !== "sample") return;
+    leaving = true;
+    w.saveNow = () => undefined;
+    w.scheduleSave = () => undefined;
+    quiet(() => localStorage.setItem(MODE_KEY, "sample"));
+    quiet(() => sessionStorage.setItem(RESET_KEY, "1"));
+    resetGo();
   };
+  let afterReset = false;
+  quiet(() => {
+    afterReset = sessionStorage.getItem(RESET_KEY) === "1";
+    sessionStorage.removeItem(RESET_KEY);
+  });
+  if (afterReset) {
+    if (ctx.mode === "sample") setTimeout(() => w.toast("Practice shows are back as stored."), 400);
+  }
 
   // Team, settings and the T&C setup belong to one data set each: switching sets swaps them
   // too, so nothing entered in one set can be saved into the other. The cross-department
@@ -2524,7 +2531,7 @@ export function installStorage(): void {
   (ctx.admin ? DATASETS : (["live"] as Dataset[])).forEach(listen);
   // Leaving while a save is still on its way would lose it; the browser asks first.
   window.addEventListener("beforeunload", (event) => {
-    if (working > 0) event.preventDefault();
+    if (working > 0 && !leaving) event.preventDefault();
   });
   // Everything in memory now came from the database or was built at start-up: it is taken
   // as seen, and none of it is a person's edit.

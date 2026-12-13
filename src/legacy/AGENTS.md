@@ -2,7 +2,7 @@
 
 ## Storage adapter (Lovable Cloud)
 
-- `src/legacy/storage.ts` writes `eh-pw-v3-state-11` from the database before `hub-app.js` runs, then wraps `saveNow`, `scheduleSave`, `resetAll`, `setDataMode` and `deckPut`/`deckGet`/`deckDel`; state is reached through `window.__ehStore`. Why: storage moves without touching `public/legacy/`.
+- `src/legacy/storage.ts` writes `eh-pw-v3-state-11` from the database before `hub-app.js` runs, then wraps `saveNow`, `scheduleSave`, `resetGo`, `setDataMode` and `deckPut`/`deckGet`/`deckDel`; state is reached through `window.__ehStore`. Why: storage moves without touching `public/legacy/`.
 - Shapes and decisions live in `src/legacy/storage-rules.ts`, tested in `src/test/storage-rules.test.ts`. Why: the saved shape and "older never overwrites newer" must stay tested.
 - A save sends only changed records; project and version updates are filtered on the `updated_at` the page started from. Why: an older copy must never overwrite a newer one.
 - Inventory refresh uses the shared `settings` row `eh-inv-at`; load it before legacy boot, save through the admin button wrapper, and re-read in visible tabs every 15 seconds. Why: browser-only refresh dates disagree between staff.
@@ -17,7 +17,7 @@
 - A failed, timed-out or mismatched load calls `blockApp()`: a covering notice with Reload, and `saveNow`/`scheduleSave` do nothing. Why: nothing may be saved from a page that did not load from Cloud.
 - `write_audit()` triggers log every insert, update and delete on contacts, team, settings, projects and workbooks to `audit_log` (who, tool, before, after); for projects and workbooks an update logs only the changed top-level keys of `doc`, and time-only changes to a version are skipped. Why: changes must be traceable and undoable without storing every large document twice.
 - Browser checks import `tools/browser/live_guard.py` and run their writes with Sample data on; cleanup removes only the ids the check sent. Why: test scripts must never touch live data.
-- Reset never deletes saved data. Why: it is a walkthrough tool and the database is shared.
+- Reset shows with Sample data on only, asks first (`resetAll`), then `resetGo` reloads the page so the stored sample set is fetched again; the adapter's wrapper stops sends from the leaving page (`leaving`) and nothing else. It never deletes or writes a row and never stops a data set saving; there is no Clear. Tested in `src/test/legacy-rules.test.ts`. Why: it is a practice tool, the database is shared, and a reset that blocked saving lost work.
 - Deck PDFs are stored as `<dataset>/<id>.pdf` in `decks`. Why: ids repeat between the two sets.
 - Everyone reads both data sets and opens on live; the set a browser was left on is kept in `eh-hub-data-mode`, cleared at sign-in. Only admins save the sample set (`maySave`, and the database policies); for others it stays in memory, PDFs included. Why: the sample set is the showcase the tours run on, and must never be changed by practice or reach live data.
 - A save request made while the prototype is drawing is never treated as a person's edit to someone else's record. Why: drawing fills in fields and logs time, and a false "not saved" notice followed.
