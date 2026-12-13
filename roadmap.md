@@ -1,3 +1,8 @@
+# Dec 13: exact supplied Chip icons
+
+- [x] Replace favicon and all installed icon files byte for byte; version links to avoid the old cached drawing.
+- [ ] Verify icon URLs, publish, and confirm the published files match the upload.
+
 # Live data safety (built and checked; waits on Alex)
 
 - [x] Cause checked from the database: the setup never reached Cloud; "Tess" and "Sample Rep" are leftovers of the Step 8 test show.

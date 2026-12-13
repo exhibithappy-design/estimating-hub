@@ -85,7 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Estimating Hub" },
       { name: "description", content: "Estimating Hub" },
     ],
-    links: [{ rel: "icon", type: "image/png", href: "/favicon.png" }],
+    links: [{ rel: "icon", type: "image/png", href: "/favicon.png?v=ef4e7535" }],
   }),
   shellComponent: RootShell,
   component: RootComponent,

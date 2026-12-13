@@ -75,3 +75,4 @@ use the editor.
 ## App sharing
 
 - Keep the app share card as the supplied JPEG in public/ and its absolute URL in the index route only; never inherit it into proposal routes. Why: app and proposal previews are distinct.
+- Icon files are exact copies of the supplied PNG; declare their real dimensions and use a content-version query in icon links, never label them maskable. Why: preserve the drawing and bypass stale icon caches without transforming it.

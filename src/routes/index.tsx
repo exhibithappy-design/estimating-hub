@@ -45,7 +45,7 @@ export const Route = createFileRoute("/")({
       // Our own changes on top of the prototype's look; the legacy files stay as committed.
       { rel: "stylesheet", href: "/hub-overrides.css" },
       ...legacyScriptPreloads(),
-      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png?v=ef4e7535" },
     ],
   }),
   component: LegacyShell,
