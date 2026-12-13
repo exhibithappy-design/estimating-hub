@@ -131,6 +131,12 @@ function placeShell(shell: string): void {
 const CAPACITY_HASH = /^#capacity-([a-z0-9]+)$/;
 
 async function start(): Promise<void> {
+  // Before anything is fetched: an old link goes straight to the public page.
+  const shared = CAPACITY_HASH.exec(window.location.hash);
+  if (shared?.[1]) {
+    window.location.replace(`/capacity/${shared[1]}`);
+    return;
+  }
   const today = todayIn(new Date());
   const [shell] = await Promise.all([
     fetchShell(),
@@ -140,11 +146,6 @@ async function start(): Promise<void> {
     // hub-app.js reads the signed-in person and its data from browser storage as it loads.
     prepareSession(),
   ]);
-  const shared = CAPACITY_HASH.exec(window.location.hash);
-  if (shared?.[1]) {
-    window.location.replace(`/capacity/${shared[1]}`);
-    return;
-  }
   placeShell(shell);
   await runScriptsLikeParser(() => {
     installAuthHooks();

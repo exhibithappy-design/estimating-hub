@@ -138,3 +138,12 @@
 - [x] Published; load numbers in tools/browser/load-*.json.
 - [ ] Not checked: the "New version available" toast on a real second publish, Chrome's install button and Lighthouse by hand, a real iPhone.
 - [ ] Left small on purpose: Gantt and calendar labels, drag grips, timeline dots, the scaled proposal document preview.
+
+# Dec 13 (evening): note labels, New Build boxes, Bypass removal, capacity link
+
+- [x] Note labels show only the line's own name (dropdown's picked option, text box value or placeholder, 80 characters at most); checked on 15 steps, saved notes untouched.
+- [x] The three New Build boxes: white box, outlined fields like the material table, light and dark.
+- [x] Bypass login removed everywhere, with the prototype password and the "nothing saves" bar; signed out, every app address shows only the sign-in screen (preview code and live site).
+- [x] Capacity link is /capacity/<code>; old #capacity- links are sent on; new codes are 24 random characters; the live link was remade once (audit log, Alex) and the old one shows "This link is not available".
+- [x] Share box: 36 px buttons, 18 px icons, tooltips, confirm before a new link; switches keep their shape on phones.
+- [ ] Live data has no shows yet, so the public page was checked for prices and the names switch with sample shows fed to it, not with live ones.
