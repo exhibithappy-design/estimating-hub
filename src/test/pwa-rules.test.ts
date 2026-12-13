@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { installHost, workerAllowed } from "@/legacy/pwa-rules";
+import { installHost, newerVersion, workerAllowed } from "@/legacy/pwa-rules";
 
 const at = { built: true, framed: false, hostname: "estimating.exhibithappy.com", search: "" };
 
@@ -24,5 +24,17 @@ describe("the app installs on estimating.exhibithappy.com only", () => {
     expect(workerAllowed({ ...at, framed: true })).toBe(false);
     expect(workerAllowed({ ...at, built: false })).toBe(false);
     expect(workerAllowed({ ...at, search: "?sw=off" })).toBe(false);
+  });
+});
+
+describe("a newly published version", () => {
+  it("is noticed when the newest worker file differs from this browser's", () => {
+    expect(newerVersion("v1", "v2")).toBe(true);
+  });
+  it("is not announced when they match or either could not be read", () => {
+    expect(newerVersion("v1", "v1")).toBe(false);
+    expect(newerVersion(null, "v2")).toBe(false);
+    expect(newerVersion("v1", null)).toBe(false);
+    expect(newerVersion("", "v2")).toBe(false);
   });
 });

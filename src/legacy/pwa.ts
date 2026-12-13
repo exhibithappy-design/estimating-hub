@@ -1,9 +1,9 @@
 // Install support for the app, on its own domain only (see pwa-rules.ts): the manifest link,
 // the service worker built by vite-plugin-pwa, and the "New version available" notice.
-import { installHost, workerAllowed } from "./pwa-rules";
+import { installHost, newerVersion, PIN_COOKIE, workerAllowed } from "./pwa-rules";
 
 const WORKER = "/sw.js";
-const CHECK_EVERY = 30 * 60 * 1000;
+const CHECK_EVERY = 5 * 60 * 1000;
 
 function linkManifest(): void {
   if (document.querySelector('link[rel="manifest"]')) return;
@@ -32,9 +32,30 @@ function showUpdate(): void {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Reload";
-  button.addEventListener("click", () => window.location.reload());
+  button.addEventListener("click", () => {
+    // Let go of the version this browser was kept on, fetch the new worker, then start again.
+    document.cookie = `${PIN_COOKIE}=; Max-Age=0; Path=/; Secure; SameSite=Lax`;
+    button.disabled = true;
+    void navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => registration?.update())
+      .catch(() => undefined)
+      .finally(() => window.location.reload());
+  });
   notice.append(text, button);
   document.body.appendChild(notice);
+}
+
+async function workerFile(pinned: boolean): Promise<string | null> {
+  try {
+    const response = await fetch(WORKER, {
+      cache: "no-store",
+      credentials: pinned ? "same-origin" : "omit",
+    });
+    return response.ok ? await response.text() : null;
+  } catch {
+    return null;
+  }
 }
 
 async function register(): Promise<void> {
@@ -44,8 +65,14 @@ async function register(): Promise<void> {
     if (hadWorker) showUpdate();
   });
   const registration = await navigator.serviceWorker.register(WORKER, { scope: "/" });
-  const check = () => void registration.update().catch(() => undefined);
+  const check = (): void => {
+    void registration.update().catch(() => undefined);
+    void Promise.all([workerFile(true), workerFile(false)]).then(([mine, latest]) => {
+      if (newerVersion(mine, latest)) showUpdate();
+    });
+  };
   window.setInterval(check, CHECK_EVERY);
+  check();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") check();
   });

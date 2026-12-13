@@ -102,3 +102,4 @@
 - Making a new link asks first (`S.capreset`, "Make a new link? The current link will stop working."); the server checks the code against the live `TCFG` row, so the old link stops as soon as that save lands.
 - A line's note label comes from `nmLabel()`: a dropdown's picked option, a text box's value or placeholder, else the text, at most 80 characters. Tested from the committed file in `src/test/legacy-rules.test.ts`. Why: stripping tags from a dropdown listed every option.
 - On phones `.capt` switches keep their own size and get a 40 px press area (`tools/phone_hand.css`).
+- The site pins a browser to the version it first loaded for a day (`__dpl` cookie), so the worker's own update check never sees a new publish. `pwa.ts` compares the worker file with and without that cookie every 5 minutes and when the tab is shown (`newerVersion`), and the notice's Reload clears the cookie first. Why: found Dec 13 when the notice did not appear after three real publishes.

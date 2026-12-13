@@ -13,3 +13,12 @@ export function workerAllowed(at: {
   if (!at.built || at.framed || !installHost(at.hostname)) return false;
   return new URLSearchParams(at.search).get("sw") !== "off";
 }
+
+// The site keeps a browser on the version it first loaded for a day (the `__dpl` cookie), so the
+// worker's own update check keeps seeing the old files. A newer version is found by comparing
+// the worker file this browser is given with the one a browser without that cookie is given.
+export const PIN_COOKIE = "__dpl";
+
+export function newerVersion(mine: string | null, latest: string | null): boolean {
+  return Boolean(mine) && Boolean(latest) && mine !== latest;
+}
