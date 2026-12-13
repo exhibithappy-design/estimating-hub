@@ -175,4 +175,4 @@
 - [x] Chip history: private per person in Lovable Cloud, History inside the panel (search, groups, rename, delete), open conversation follows reloads and devices.
 - [x] Checked as Liz (two conversations, reload, reopen and follow-up, rename, delete, second browser at 390 px) and as Alex (cannot see or read Liz's, in the app or straight from the database). Test conversations removed by id.
 - [ ] Not checked: History with a conversation that holds a rate card change (needs an admin to let Chip change the draft rate card).
-
+- [x] Published Dec 13; the live app file matches the repository.
