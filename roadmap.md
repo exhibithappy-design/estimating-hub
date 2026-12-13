@@ -1,3 +1,10 @@
+# Dec 13: Standby status, Adam Forbes, Settings header
+
+- [x] Standby status with Bring in / Stand down (server changes the record, the account and the audit log together); Adam added on standby with his photo and account, no email.
+- [x] Checked as Alex: on standby he is in Team members only (live and sample); brought in he is in the queue, Gantt, calendar and capacity load; Stand down refused with a sample show assigned, then done; sign-in refused on standby and accepted while in. 236 tests pass.
+- [x] Settings header button stays top right on all three Cross-department tabs at 1440, 1280 and 820, light and dark.
+- [ ] Not checked: the access menu's "Put on standby" on another person (it would change a real person's account), a team lead using the buttons (nobody has that role), Adam signing in through the sign-in screen itself.
+
 # Dec 13: BambooHR time off sync and tour colours
 
 - [x] Hourly sync (`bamboohr-time-off-sync`) and admin "Sync now" with "Last synced"; approved requests of the Hub team only, dates only; synced entries locked in the app and by the database.

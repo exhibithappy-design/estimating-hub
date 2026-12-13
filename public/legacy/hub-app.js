@@ -138,7 +138,7 @@ document.addEventListener('mousedown', e => { if (MENU && !MENU.el.contains(e.ta
 window.addEventListener('resize', () => closeMenu()); window.addEventListener('scroll', e => { if (MENU && !MENU.el.contains(e.target)) closeMenu(); }, true);
 
 // Estimator headshots, from Alex, matched by name.
-const AVATARS = {"Liz Tran": "/legacy/img/avatar-liz-tran.jpg", "Naomi Maggio": "/legacy/img/avatar-naomi-maggio.jpg", "Melissa Hengst": "/legacy/img/avatar-melissa-hengst.jpg", "Sofia Calderon": "/legacy/img/avatar-sofia-calderon.jpg", "Julieanne Evangelista": "/legacy/img/avatar-julieanne-evangelista.jpg"};
+const AVATARS = {"Liz Tran": "/legacy/img/avatar-liz-tran.jpg", "Naomi Maggio": "/legacy/img/avatar-naomi-maggio.jpg", "Melissa Hengst": "/legacy/img/avatar-melissa-hengst.jpg", "Sofia Calderon": "/legacy/img/avatar-sofia-calderon.jpg", "Julieanne Evangelista": "/legacy/img/avatar-julieanne-evangelista.jpg", "Adam Forbes": "/legacy/img/avatar-adam-forbes.jpg"};
 
 // Chip AI avatars, from Alex's files (Nov 11 2026). Light: outline. Dark: filled.
 const CHIP_L = '/legacy/img/chip-light.png';
@@ -371,7 +371,9 @@ const TEAM0 = [
   {name:'Julieanne Evangelista', role:'Estimator', hub:'julieannee@exhibithappy.com'},
   {name:'Liz Tran', role:'Estimator', hub:'elizabetht@exhibithappy.com'},
   {name:'Naomi Maggio', role:'Senior Estimator', hub:'naomim@exhibithappy.com', sr2:true},
-  {name:'Sofia Calderon', role:'Estimator', hub:'sofiac@exhibithappy.com'}];
+  {name:'Sofia Calderon', role:'Estimator', hub:'sofiac@exhibithappy.com'},
+  // Standby (Alex, Dec 13 2026): steps in when the team is at capacity. On standby he cannot sign in and shows nowhere but Settings > Team members.
+  {name:'Adam Forbes', role:'Business Systems Manager', hub:'adamf@exhibithappy.com', access:'Estimator', active:false, standby:true, pro:'He'}];
 function hubRec(id, takeoff, revAllow=null){ return {projectId:'[Hub project id]', takeoff, inputEnd:null, takeoffEnd:null, revAllow, synced:TODAY}; }
 
 // ---------- persistence (autosave). Every change saves itself; nothing to press. ----------
@@ -5176,6 +5178,8 @@ function switchUser(key){ const u = USERS.find(x=>x.key===key); if (!u) return; 
   try { localStorage.setItem('eh-pw-me', JSON.stringify(ME)); } catch(e){} S.umenu = false;
   if (S.layer==='home' && ['output','manage'].includes(S.page) && !can('team.output')) home('projects'); else render(); toast(`Signed in as ${u.name}, ${u.role}`); }
 const estRank = t => /supervisor|manager|lead/i.test(t.role||'') ? 0 : /senior/i.test(t.role||'') ? 1 : 2;
+// On standby: on the team list in Settings only. Brought in (standby false) they are an estimator like the others.
+const onStandby = n => (TEAM||[]).some(t=>t.name===n && t.standby===true);
 const activeTeam = () => TEAM.map((t,i)=>[t,i]).filter(([t])=>t.active!==false).sort((a,b)=>estRank(a[0])-estRank(b[0]) || a[1]-b[1]).map(([t])=>t);
 
 // ---------- notifications ----------
@@ -5239,7 +5243,7 @@ function deactivate(i){ const t = TEAM[i]; if (!arm('offArm', i)) return; S.offA
   notify('team', `${esc(t.name)} was made inactive. ${moved.length} open show${moved.length===1?'':'s'} moved to ${esc(to)}`, null); commit(); toast(`${t.name} is inactive. ${moved.length} open show${moved.length===1?'':'s'} moved to ${to}. Their history stays.`); }
 function reactivate(i){ TEAM[i].active = true; commit(); }
 function manageView(hh){ if (!can('team.manage')) return HOME_VIEWS.projects(hh);
-  const rows = TEAM.map((t,i)=>({t, i, open:PROJ.filter(p=>isOpen(p) && p.est===t.name).length}));
+  const rows = TEAM.map((t,i)=>({t, i, open:PROJ.filter(p=>isOpen(p) && p.est===t.name).length})).filter(r=>r.t.standby!==true);
   return hh('Admin', 'Manage team', 'Who is on the estimating team, their role, and their Hub account. When someone leaves, hand their open shows to someone else in one step. Their past work stays in the numbers.', `<button class="btn primary" onclick="addPerson()">${ico('plus')} Add person</button>`) + `
   <div class="tw"><table class="mteam"><thead><tr><th>Name</th><th>Role</th><th>Hub account</th><th class="r">Open shows</th><th>Status</th><th></th></tr></thead><tbody>
     ${rows.map(({t,i,open})=>`<tr class="${t.active===false?'off':''}"><td class="tc"><div class="avn">${qAv(t.name)}${cellT('team.'+i+'.name', t.name, `setTeam(${i},'name',this.value)`)}</div></td>
@@ -5561,6 +5565,7 @@ function oooSeed(){ const d = n => isoOf(addDays(TODAY, n)), at = TODAY+'T09:00:
     {id:'o3', name:'Naomi Maggio', from:d(14), to:d(14), half:true, reason:'Personal', src:'manual', by:'Naomi Maggio', at},
     {id:'o4', name:'Julieanne Evangelista', from:d(19), to:d(21), half:false, reason:'PTO', src:'bamboo', by:'BambooHR', at}]; }
 function oooAll(){ if (!Array.isArray(TCFG.ooo)) { if (DMODE==='clean') return []; TCFG.ooo = oooSeed(); } return TCFG.ooo; }
+const oooShown = () => oooAll().filter(e=>!onStandby(e.name));
 const oooOn = (n, iso) => qWd(iso) ? oooAll().find(e=>e.name===n && e.from<=iso && e.to>=iso) || null : null;
 const oooDay = (n, iso) => qWd(iso) ? oooAll().reduce((m, e)=>e.name===n && e.from<=iso && e.to>=iso ? Math.max(m, e.half ? 0.5 : 1) : m, 0) : 0;
 // Hours a person can give between two dates, after time off (weekdays only)
@@ -5585,7 +5590,7 @@ function oooSyncBar(){ const B = window.EH_bamboo; if (!B || DMODE!=='clean') re
 function oooSync(){ const B = window.EH_bamboo, bad = 'BambooHR sync failed. Time off may be out of date.'; if (!B || S.oooBusy || ME.role!=='Admin') return; S.oooBusy = true; render();
   B.sync().then(r=>toast(!r || !r.ok ? bad : r.added || r.changed || r.removed ? `BambooHR synced: ${r.added} added, ${r.changed} changed, ${r.removed} removed.` : 'BambooHR synced. Nothing changed.'), ()=>toast(bad)).then(()=>{ S.oooBusy = false; render(); }); }
 function oooModal(){ const F = S.ooo, P = oooPeople(), one = !F.to || F.from===F.to;
-  const L = oooAll().filter(e=>e.to>=TODAY).sort((a,b)=>a.from.localeCompare(b.from) || a.name.localeCompare(b.name));
+  const L = oooShown().filter(e=>e.to>=TODAY).sort((a,b)=>a.from.localeCompare(b.from) || a.name.localeCompare(b.name));
   return `<div class="mscrim" onclick="if(event.target===this){S.ooo=null;render()}"><div class="modal oomod" role="dialog" aria-modal="true" aria-label="Out of office"><div class="mhead"><div><h2>Out of office</h2><p class="mut sm" style="margin:4px 0 0">Mark days off so capacity counts them.</p></div><button class="xbtn" onclick="S.ooo=null;render()" aria-label="Close">${ico('x')}</button></div>
     <div class="mbody">
       <div class="oof"><span class="lbl">Person</span><div class="ooper">${qAv(F.name,'sm')}${P.length>1 ? selIn('ooo.name', F.name, P, "S.ooo.name=this.value;render()") : `<b>${esc(F.name)}</b>`}</div></div>
@@ -5810,7 +5815,7 @@ function queueView(hh){
   const all = qRows(), base = all.filter(q=>(S.qscope!=='mine' || q.est===S.me) && (!S.qest || S.qest==='All' || q.est===S.qest)), rows = qFiltered();
   const view = S.qview || 'list', un = all.filter(q=>q.est==='Unassigned' && q.state!=='client' && q.state!=='hold').length;
   return hh('Work', 'Estimating queue', `Every show in estimating, who has it, and when it is due. Assignments, P2E, and due dates come from the Hub, and changes here write back to it.`,
-    `<div class="seg">${[['list','List'],['gantt','Gantt'],['calendar','Calendar']].map(([k,l])=>`<button class="${view===k?'on':''}" onclick="S.qview='${k}';render()">${l}</button>`).join('')}</div>${(()=>{ const n = new Set(oooAll().filter(e=>e.to>=TODAY && e.from<=isoOf(addDays(TODAY,13))).map(e=>e.name)).size; return `<button class="btn icb" aria-label="Out of office" data-tip="Out of office${n?`, ${n} out in the next two weeks`:''}" onclick="oooOpen()">${ico('ooo')}${n?`<span class="icbn">${n}</span>`:''}</button>`; })()}${can('team.output')?`<button class="btn icb" aria-label="Share department capacity" data-tip="Share a public, read-only capacity view" onclick="S.cappop=!S.cappop;render()">${ico('share')}</button>`:''}<button class="btn primary" onclick="S.drawer='new';S.newStep=null;render()">${ico('plus')} New project</button>`) + `
+    `<div class="seg">${[['list','List'],['gantt','Gantt'],['calendar','Calendar']].map(([k,l])=>`<button class="${view===k?'on':''}" onclick="S.qview='${k}';render()">${l}</button>`).join('')}</div>${(()=>{ const n = new Set(oooShown().filter(e=>e.to>=TODAY && e.from<=isoOf(addDays(TODAY,13))).map(e=>e.name)).size; return `<button class="btn icb" aria-label="Out of office" data-tip="Out of office${n?`, ${n} out in the next two weeks`:''}" onclick="oooOpen()">${ico('ooo')}${n?`<span class="icbn">${n}</span>`:''}</button>`; })()}${can('team.output')?`<button class="btn icb" aria-label="Share department capacity" data-tip="Share a public, read-only capacity view" onclick="S.cappop=!S.cappop;render()">${ico('share')}</button>`:''}<button class="btn primary" onclick="S.drawer='new';S.newStep=null;render()">${ico('plus')} New project</button>`) + `
     <div class="qstats">${Object.entries(QM).map(([k,[l,f]])=>{ const v = base.filter(f).length, on = (S.qmetric||'active')===k; return `<button class="qtile ${on?'on':''} ${k==='overdue'&&v?'late':''}" aria-pressed="${on}" onclick="S.qmetric=${k==='active'?'null':`S.qmetric==='${k}'?null:'${k}'`};render()"><b class="num">${v}</b><span>${l}</span></button>`; }).join('')}
       <div class="qscope">${S.qscope==='mine'?`<label class="inline"><span class="lbl">Viewing as</span>${fsel('me', teamNames())}</label>`:''}<div class="seg">${[['team','Whole team'],['mine','Mine']].map(([k,l])=>`<button class="${(S.qscope||'team')===k?'on':''}" onclick="S.qscope='${k}';${k==='mine'?"S.me=S.me||activeTeam()[0].name;":''}render()">${l}</button>`).join('')}</div></div></div>
     ${S.qscope==='mine' ? '' : qCards(all)}
@@ -6072,21 +6077,35 @@ function dashRemind(){ if (!isAdminish()) return ''; const s = remindState(); co
   if (s.rcDue) rows.push(`<div class="drow"><span class="dflag">${ico('alert')}</span><div class="drt"><b>Review the master rate card</b><span class="mut sm">${esc(s.L.v)} was published ${dfmt(s.L.date)}, ${s.rcAge} days ago.</span></div><span class="dract"><button class="btn sm" onclick="home('rates')">Open rate cards</button></span></div>`);
   return rows.length ? `<div class="card dcard drev"><div class="dch"><h3>Reminders</h3><span class="mut sm">Admins and the team lead see this</span></div>${rows.join('')}</div>` : ''; }
 // Team members: who can sign in, their role in the hub, and whether they are active
-function setTeamPage(){ const rows = [{name:'Alex Lancuba', email:'alexl@exhibithappy.com', title:'Director of Client Solutions', access:'Admin', fixed:true}, ...TEAM.map((t,i)=>({name:t.name, email:t.hub||'', title:t.role, access:t.access || (t.role==='Estimating Supervisor'?'Admin':'Estimator'), active:t.active!==false, i}))];
+function setTeamPage(){ const rows = [{name:'Alex Lancuba', email:'alexl@exhibithappy.com', title:'Director of Client Solutions', access:'Admin', fixed:true}, ...TEAM.map((t,i)=>({name:t.name, email:t.hub||'', title:t.role, access:t.access || (t.role==='Estimating Supervisor'?'Admin':'Estimator'), active:t.active!==false, sb:t.standby, i}))];
   const A2 = S.addMem; const canEdit = ME.role==='Admin' || ME.role==='Team lead';
   return setHead('Team members', 'Who uses the Estimating Hub, and what they can do. Deactivate someone who leaves: their work stays, their access ends.', canEdit?`<button class="btn dk" onclick="S.addMem=S.addMem?null:{name:'',email:'',title:'Estimator',access:'Estimator'};render()">${ico('plus')} Add a member</button>`:'') + `
     ${A2?`<div class="card addmem"><div class="amgrid"><span class="lbl">Name</span>${cellT('am.name', A2.name, `S.addMem.name=this.value`, 'Full name')}<span class="lbl">Email</span>${cellT('am.email', A2.email, `S.addMem.email=this.value`, 'name@exhibithappy.com')}
       <span class="lbl">Job title</span>${cellT('am.title', A2.title, `S.addMem.title=this.value`, 'Estimator')}<span class="lbl">Access</span>${selIn('am.access', A2.access, ['Estimator','Team lead','Admin'], `S.addMem.access=this.value`)}</div>
       <div class="row-a" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="S.addMem=null;render()">Cancel</button><button class="btn dk" onclick="addMember()">Add to the team</button></div></div>`:''}
     <div class="card" style="padding:0"><div class="tw flat"><table class="settb"><thead><tr><th>Name</th><th>Job title</th><th>Access</th><th>Status</th><th></th></tr></thead><tbody>
-      ${rows.map(r=>`<tr class="${r.active===false?'off':''}"><td><span class="setp"><span class="uav sm">${avSrc(r.name)||ME.avatar&&r.fixed?`<img src="${r.fixed&&ME.avatar?ME.avatar:avSrc(r.name)}" alt="">`:esc(r.name.split(' ').map(w=>w[0]).join('').slice(0,2))}</span><span><b>${esc(r.name)}</b><small class="mut">${esc(r.email)}</small></span></span></td><td>${esc(r.title)}</td>
-        <td class="w180">${r.fixed||!canEdit?`<span class="tag ${r.access==='Admin'?'pk':''}">${r.access}</span>`:selIn('tm.'+r.i, r.access, ['Estimator','Team lead','Admin'], `setMember(${r.i}, 'access', this.value)`)}</td>
-        <td>${r.fixed?'<span class="tag synced">Active</span>':`<span class="tag ${r.active?'synced':''}">${r.active?'Active':'Deactivated'}</span>`}</td>
-        <td class="r">${r.fixed||!canEdit?'':`<button class="linkbtn sm" onclick="setMember(${r.i}, 'active', ${!r.active})">${r.active?'Deactivate':'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>
+      ${rows.map(r=>`<tr class="${r.active===false&&r.sb!==true?'off':''}"><td><span class="setp"><span class="uav sm">${avSrc(r.name)||ME.avatar&&r.fixed?`<img src="${r.fixed&&ME.avatar?ME.avatar:avSrc(r.name)}" alt="">`:esc(r.name.split(' ').map(w=>w[0]).join('').slice(0,2))}</span><span><b>${esc(r.name)}</b><small class="mut">${esc(r.email)}</small></span></span></td><td>${esc(r.title)}</td>
+        <td class="w180">${r.fixed||!canEdit?`<span class="tag ${r.access==='Admin'?'pk':''}">${r.access}</span>`:r.sb===true?`<span class="tag">${r.access}</span>`:selIn('tm.'+r.i, r.access, ['Estimator','Team lead','Admin', ...(r.sb===undefined&&r.active?[['Standby','Put on standby']]:[])], `setMember(${r.i}, 'access', this.value)`)}</td>
+        <td>${r.fixed?'<span class="tag synced">Active</span>':r.sb===true?'<span class="tag">Standby</span>':`<span class="tag ${r.active?'synced':''}">${r.active?'Active':'Deactivated'}</span>`}</td>
+        <td class="r">${r.fixed||!canEdit?'':typeof r.sb==='boolean'?`<button class="btn sm sbbtn" data-tip="${r.sb?`${esc(sbFirst(r))} can sign in, shows as an estimator and counts toward capacity`:`Back to standby. ${esc(sbFirst(r))} can&#8217;t sign in and leaves the estimator lists`}" onclick="${r.sb?'bringIn':'standDown'}(${r.i})">${r.sb?'Bring in':'Stand down'}</button>`:`<button class="linkbtn sm" onclick="setMember(${r.i}, 'active', ${!r.active})">${r.active?'Deactivate':'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>
     <p class="mut sm" style="margin:10px 0 0">Access: Admin sees and changes everything. Team lead manages the team, the rate card, and the feedback inbox. Estimator works their own queue. In V3 this list syncs with the Client Solutions Hub.</p>`; }
 function addMember(){ const A2 = S.addMem; if (!A2.name.trim()) { toast('Add a name.'); return; } if (TEAM.some(t=>t.name.toLowerCase()===A2.name.trim().toLowerCase())) { toast('That person is already on the team.'); return; }
   TEAM.push({name:A2.name.trim(), role:A2.title.trim()||'Estimator', hub:A2.email.trim(), access:A2.access, active:true}); S.addMem = null; commit(); toast(`${A2.name.trim()} added. They show up in the queue and the estimator lists.`); }
-function setMember(i, f, v){ const t = TEAM[i]; if (!t) return; if (f==='active' && v===false && PROJ.some(p=>p.est===t.name && isOpen(p))) toast(`${t.name} still has open projects. Reassign them from the queue.`); t[f] = v;
+// Standby. Bring in makes the person an active estimator; Stand down puts them back, and is refused while they have open shows.
+// With an account behind it (window.EH_team, the Cloud adapter) the server ends or restores the sign-in, saves the status and logs it.
+const sbFirst = t => String(t.name||'').split(' ')[0];
+const sbOpen = n => PROJ.filter(p=>isOpen(p) && p.est===n).map(p=>({id:p.id, client:p.client, show:p.show, here:true}));
+function bringIn(i){ const t = TEAM[i]; if (!t) return; confirmAsk({title:`Bring ${esc(sbFirst(t))} in?`, ok:'Bring in', body:`<p>${esc(t.pro||'They')}&#8217;ll appear as an estimator and can be assigned shows.</p>`}, ()=>sbGo(i, false)); }
+function standDown(i){ const t = TEAM[i]; if (!t) return; const L = sbOpen(t.name); if (L.length) { sbRefuse(t, L); return; }
+  confirmAsk({title:`Stand ${esc(sbFirst(t))} down?`, ok:'Stand down', body:`<p>${esc(sbFirst(t))} goes back on standby: no sign-in, and off the estimator lists. Past shows and time stay as they are.</p>`}, ()=>sbGo(i, true)); }
+function sbRefuse(t, L){ const fn = esc(sbFirst(t)), n = L.length;
+  confirmAsk({title:'Reassign first', ok:'OK', only:true, body:`<p>${fn} still has ${n} open show${n===1?'':'s'}. Reassign ${n===1?'it':'them'} first.</p><ul class="sblist">${L.map(x=>{ const l = esc([x.client, x.show].filter(Boolean).join(', ')); return `<li>${x.here?`<button class="linkbtn" onclick="cfmClose();openProj('${A(x.id)}')">${l}</button>`:`${l} <span class="mut sm">(${x.set==='sample'?'sample data':'live data'})</span>`}</li>`; }).join('')}</ul>`}, null); }
+async function sbGo(i, down){ const t = TEAM[i]; if (!t) return; const K = window.EH_team, fn = sbFirst(t), fail = 'That didn’t go through. Try again.';
+  if (K) { if (S.sbBusy) return; S.sbBusy = true; let r = null; try { r = await K.standby(t.hub||'', t.name, down); } catch(e) {} S.sbBusy = false;
+    if (!r) { render(); toast(fail); return; } if (!r.ok) { if (r.shows && r.shows.length) sbRefuse(t, r.shows); else { render(); toast(r.why || fail); } return; } }
+  else { t.active = !down; t.standby = down; commit(); }
+  render(); toast(down ? `${fn} is on standby` : `${fn} is in. Assign shows from the queue.`); }
+function setMember(i, f, v){ const t = TEAM[i]; if (!t) return; if (f==='access' && v==='Standby') { standDown(i); return; } if (f==='active' && v===false && PROJ.some(p=>p.est===t.name && isOpen(p))) toast(`${t.name} still has open projects. Reassign them from the queue.`); t[f] = v;
   const u = USERS.find(x=>x.name===t.name); if (u && f==='access') u.role = v; commit(); }
 // Job contacts: designers, account managers, brand reps
 function setContacts(){ const C = dirInit().contacts, tab = S.ctab || 'Designer', L = C.filter(c=>c.role===tab), N = S.newC;
@@ -6366,7 +6385,7 @@ function cfmClose(){ S.cfm = null; CFM_RUN = null; render(); }
 function cfmGo(){ const r = CFM_RUN; S.cfm = null; CFM_RUN = null; if (r) r(); else render(); }
 function cfmModal(){ const c = S.cfm; if (!c) return '';
   return `<div class="scrim cfmscrim" onclick="if(Date.now()-S.cfmAt>500)cfmClose()"></div><div class="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfm-t"><h3 id="cfm-t">${c.title}</h3><div class="cfmb">${c.body}</div>
-    <div class="cfmact"><button class="btn" data-cfm="cancel" onclick="cfmClose()">Cancel</button><button class="btn ${c.danger?'danger':'ink'}" onclick="cfmGo()">${c.ok}</button></div></div>`; }
+    <div class="cfmact">${c.only?'':`<button class="btn" data-cfm="cancel" onclick="cfmClose()">Cancel</button>`}<button class="btn ${c.danger?'danger':'ink'}" onclick="cfmGo()">${c.ok}</button></div></div>`; }
 document.addEventListener('keydown', e=>{ if (e.key==='Escape' && S.cfm) { e.handledEsc = true; e.stopPropagation(); cfmClose(); } }, true);
 
 const vName = w => `${cpre(w)}v${w.vno} &#183; ${vLabel(w)}`;
@@ -7122,10 +7141,10 @@ const HOME_VIEWS = {
   time: (hh) => timeView(hh),
   manage: (hh) => manageView(hh),
   team: (hh) => { const names = teamNames(); const sel = S.team!=='All' && names.includes(S.team) ? S.team : 'All';
-    const rows = TEAM.map((t,i)=>({t, i, s:teamStats(t.name)})); const un = PROJ.filter(p=>isOpen(p) && (!p.est || p.est==='Unassigned'));
+    const rows = TEAM.map((t,i)=>({t, i, s:teamStats(t.name)})).filter(r=>r.t.standby!==true); const un = PROJ.filter(p=>isOpen(p) && (!p.est || p.est==='Unassigned'));
     const shown = sel==='All' ? PROJ.filter(isOpen) : PROJ.filter(p=>isOpen(p) && p.est===sel);
     return hh('Work', 'Estimating team', 'Who owns what, across the department. Each person maps to their Client Solutions Hub user, so ownership follows the Hub\'s estimating owner and every workbook rolls up to the person who ran it.') + `
-    <div class="sumbar static"><div><span>People</span><strong>${TEAM.length}</strong></div><div><span>Active shows</span><strong>${PROJ.filter(isOpen).length}</strong></div><div><span>Drafts open</span><strong>${rows.reduce((a,r)=>a+r.s.drafts,0)}</strong></div>
+    <div class="sumbar static"><div><span>People</span><strong>${rows.length}</strong></div><div><span>Active shows</span><strong>${PROJ.filter(isOpen).length}</strong></div><div><span>Drafts open</span><strong>${rows.reduce((a,r)=>a+r.s.drafts,0)}</strong></div>
       <div class="${rows.reduce((a,r)=>a+r.s.overdue,0)?'low':''}"><span>Overdue</span><strong>${rows.reduce((a,r)=>a+r.s.overdue,0)}</strong></div><div class="${un.length?'low':''}"><span>Unassigned</span><strong>${un.length}</strong></div></div>
     <div class="tw"><table><thead><tr><th>Person</th><th>Role</th><th>Hub user</th><th class="r">Active</th><th class="r">Drafts</th><th class="r">Overdue</th><th class="r">Issued, 30 days</th><th class="r">Clients</th><th class="r">Win rate</th><th class="r">Signed value</th><th></th></tr></thead><tbody>
       ${rows.map(({t,i,s})=>`<tr class="${sel===t.name?'flag':''}"><td class="tc">${cellT('team.'+i+'.name', t.name, `setTeam(${i},'name',this.value)`)}</td><td class="tc">${cellT('team.'+i+'.role', t.role, `setTeam(${i},'role',this.value)`)}</td><td class="tc">${cellT('team.'+i+'.hub', t.hub, `setTeam(${i},'hub',this.value)`, 'Hub user id or email')}</td>
@@ -7186,7 +7205,7 @@ const HOME_VIEWS = {
     <div class="card"><h3>New Build labor constants</h3>${[['CNC hrs','complexity x (0.1 + 0.5 x sheets)'],['Carpentry hrs','complexity x type x (0.8 + sheets + 0.02 x laminate sq ft)'],['Lamination hrs','complexity x finish x type x (0.6 + 0.04 x laminate sq ft)'],['Complexity factor','1 + (rating - 3) x 0.1'],['Finish factor','1 + (rating - 3) x 0.05'],['Waste','Plywood 18%, laminate 22%']].map(([k,v])=>`<div class="out"><span>${k}</span><b style="font-weight:500;text-align:right">${v}</b></div>`).join('')}<p style="margin:10px 0 0">${rcLink('labor','Labor rates')} &#183; ${rcLink('global:labor','Labor hour rules')}</p></div></div>`; },
 };
 // ---------- estimating team ----------
-const pastBy = (i) => (TEAM[i % TEAM.length] || {name:'Unassigned'}).name;
+const pastBy = (i) => { const L = TEAM.filter(t=>typeof t.standby!=='boolean'); return (L[i % L.length] || {name:'Unassigned'}).name; };
 const teamNames = () => activeTeam().map(t=>t.name);
 function estCounts(client){ const c = {}; PROJ.filter(p=>p.client===client && p.est && p.est!=='Unassigned').forEach(p=>c[p.est]=(c[p.est]||0)+1); return Object.entries(c).sort((a,b)=>b[1]-a[1]); }
 function usualEst(client){ const c = {}; PROJ.filter(p=>p.client===client && p.est && p.est!=='Unassigned').forEach(p=>c[p.est]=(c[p.est]||0)+1); return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0] || 'Unassigned'; }

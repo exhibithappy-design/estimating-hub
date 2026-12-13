@@ -9,6 +9,7 @@ import { installChipHistory } from "./chip-history";
 import { installPush } from "./push";
 import { installBamboo } from "./bamboo";
 import { installGaps } from "./gaps";
+import { installTeam } from "./team";
 import { LEGACY_SCRIPTS, LEGACY_STYLES, legacyUrl } from "./files";
 import { installStorage } from "./storage";
 import { todayIn, withToday } from "./today";
@@ -161,6 +162,8 @@ async function start(): Promise<void> {
   // "Last synced" and an admin's "Sync now" in the Out of office window.
   if (hasSession()) installBamboo();
   if (hasSession()) installGaps();
+  // Bring in and Stand down in Settings > Team members.
+  if (hasSession()) installTeam();
   // Chip's saved conversations, and the one this person left open.
   if (hasSession()) installChipHistory();
   // After the first draw: the first sign-in tour card, once per person.

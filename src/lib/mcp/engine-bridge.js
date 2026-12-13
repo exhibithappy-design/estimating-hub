@@ -73,13 +73,13 @@ function __capSnap(saved) { saved = saved || {}; if (DMODE !== 'clean' || !TCFG.
     style: q.style, state: q.state, start: q.start, due: q.due, est: q.est,
     cur: v ? {id: v.id, vno: v.vno, created: v.created || '', issuedAt: v.issuedAt || null, version: {status: v.version.status, phase: v.version.phase}} : null,
     req: r ? {style: r.style, n: r.n, at: r.at} : null, plan: qPlan(q)}; });
-  const team = TEAM.map(t => ({name: t.name, role: t.role || '', active: t.active !== false, avatar: face(t.name)}));
-  const ooo = oooAll().map(e => ({id: e.id, name: e.name, from: e.from, to: e.to, half: !!e.half}));
+  const team = TEAM.filter(t => t.standby !== true).map(t => ({name: t.name, role: t.role || '', active: t.active !== false, avatar: face(t.name)}));
+  const ooo = oooShown().map(e => ({id: e.id, name: e.name, from: e.from, to: e.to, half: !!e.half}));
   return {doc: {today: TODAY, names: !!c.names, weekHrs: TCFG.weekHrs, team, ooo, rows,
     faces: Object.keys(photos).map(k => photos[k].length).join('.')}, photos}; }
 function __timeOff(f) { f = f || {}; const from = f.from || TODAY, to = f.to || isoOf(addDays(from, 60));
   const who = f.person ? (__same(f.person, 'me') ? ME.name : f.person) : null;
-  const L = oooAll().filter(e => e.to >= from && e.from <= to && (!who || e.name.toLowerCase().includes(String(who).toLowerCase()))).sort((a, b) => a.from.localeCompare(b.from));
+  const L = oooShown().filter(e => e.to >= from && e.from <= to && (!who || e.name.toLowerCase().includes(String(who).toLowerCase()))).sort((a, b) => a.from.localeCompare(b.from));
   return {from, to, count: L.length, entries: L.map(e => { const see = ME.name === e.name || e.by === ME.name || can('team.output');
     const o = {id: e.id, person: __person(e.name), from: __day(e.from), to: __day(e.to), half_day: !!e.half, source: e.src === 'bamboo' ? 'BambooHR' : 'Added in the Hub'};
     if (see) o.reason = __str(e.reason); return o; })}; }
@@ -552,6 +552,11 @@ return {
   needs: a => { const w = __findWorkbook(a); return w ? aiOpen(w).filter(s => aiNeed(s, w)).map(s => ({line_id: s.key, step: s.tab, needs: aiNeed(s, w), suggestions: aiSuggest(s, w).map(g => g.desc)})) : []; },
   issueBlock: a => { const w = __findWorkbook(a); return w ? withW(w, () => aiBlock()) : ''; },
   doc: id => WBK[id] || null,
+  // Standby (for the tests; no tool calls these): who the app lists, and bringing someone in or standing them down as the app does without an account behind it.
+  people: () => ({team: TEAM.map(t => ({name: t.name, active: t.active !== false, standby: t.standby})), estimators: activeTeam().map(t => t.name), pickers: qPeople(), off: oooShown().map(e => e.name)}),
+  standby: (name, down) => { const t = TEAM.find(x => x.name === name); if (!t) return {ok: false}; const open = sbOpen(name); if (down && open.length) return {ok: false, shows: open.map(x => x.id)}; t.active = !down; t.standby = down; return {ok: true}; },
+  assign: (pid, name) => { const p = PROJ.find(x => x.id === pid); if (p) p.est = name; return !!p; },
+  addTimeOff: (name, from, to) => { oooAll().push({id: 't' + oooAll().length, name, from, to, half: false, reason: ''}); },
   // Data health
   dataHealth: __dataHealth, suggestFixes: (kinds, limit) => dhSuggest(kinds, Math.max(1, Math.min(25, +limit || 10))),
   dhLists: (rc, today) => dhLists(rc || latest().data, today || TODAY), dhPlan, draft: () => RCS.draft, published: () => latest().data,

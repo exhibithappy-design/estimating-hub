@@ -49,6 +49,15 @@ export interface HubEngine {
   issueBlock(ref: WorkbookRef): string;
   doc(id: string): Json | null;
   // Data health: the same counts the app's page shows.
+  people(): {
+    team: { name: string; active: boolean; standby?: boolean }[];
+    estimators: string[];
+    pickers: string[];
+    off: string[];
+  };
+  standby(name: string, down: boolean): { ok: boolean; shows?: string[] };
+  assign(projectId: string, name: string): boolean;
+  addTimeOff(name: string, from: string, to: string): void;
   dataHealth(filter: Json): Json;
   suggestFixes(kinds: string[] | undefined, limit: number | undefined): {
     rate_card: string;

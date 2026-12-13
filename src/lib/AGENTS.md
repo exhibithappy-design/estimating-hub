@@ -14,3 +14,9 @@
 - Only the request id, dates and amount of Hub team members (matched by work email) are kept; never the time-off type, notes or other employees. Why: sick leave is health information.
 - Removal applies only to synced rows that touch the asked-for window (7 days back, 120 ahead). Each add, change and removal is written to `audit_log` with tool `BambooHR sync`. Status lives in `sync_state`, not `settings`. Why: an hourly status write must not fill the audit log.
 - Runs from the managed hourly schedule `bamboohr-time-off-sync` (`/api/public/jobs/bamboo-sync`) and the admin-only `syncBambooNow`.
+
+# Standby (Bring in / Stand down)
+
+- `setTeamStandby` (`team.functions.ts`) is for admins and team leads (`is_team_admin`); `team.server.ts` changes the live team record (guarded on its `updated_at`), the account, and writes one `audit_log` line with tool `Bring in` or `Stand down` under the caller's name. Rules in `team-rules.ts`, tested.
+- On standby an account has no `user_roles` row and is banned through the auth admin API (never by editing `auth.users`); brought in, the ban is lifted and the role the record's access names is added. Why: no role means no access and no email, and the ban stops sign-in and ends sessions at their next refresh.
+- Stand down is refused while `projects` holds an open show (`active`, `hold`) for that estimator in either data set, and for oneself.

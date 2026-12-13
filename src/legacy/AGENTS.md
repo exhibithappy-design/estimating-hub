@@ -142,3 +142,11 @@
 - Reports carry the data set they were sent from, and any staff member may send one from the sample set. Why: a report is not sample data, and the rate card is one for both sets.
 - The trend gets one row per published rate card, added by an admin's browser at publish and when the page opens (`dhTrendSync`); a row already there is never rewritten.
 - "Report data gap" sits on flags that carry a `gap` (`exceptions()`): no install-hour standard, item not in inventory, item priced at $0 (new flag, Constru left out), no or stale freight quote.
+
+## Standby team members (Dec 13, night)
+
+- A team record with `standby: true` (and `active: false`) is on standby: listed in Settings > Team members only. `activeTeam()` leaves them out; `manageView`, the team page, `oooShown()` and the capacity copy (`capSnap`) leave out `standby === true` too. `standby: false` marks someone brought in, whose row offers Stand down instead of Deactivate. Tested in `src/test/team-standby.test.ts`. Why: Alex wants a standby person nowhere else, and their past shows and time left alone.
+- Bring in and Stand down (`bringIn`, `standDown`, `sbGo` in `hub-app.js`) ask `window.EH_team` (`team.ts`), which calls the server (`src/lib/team.server.ts`) and then `applyStandby` in `storage.ts`: the saved status is put on the records in memory and taken as seen, never sent by the page. Why: the account, the record and the audit line must change together, and the page's own save would be refused as older.
+- The status is one live truth: sample team records show the live record's status (`mirrorLiveStatus`) and `teamDoc()` saves the one they were stored with. The sample set has no team rows, so the standby person is in `TEAM0`. Why: one person, one status, and stored sample rows must not change.
+- Stand down is refused while the person has open shows in either data set, by the page for the set on screen and by the server for both; the confirm box lists them (`sbRefuse`, `confirmAsk` with `only`).
+- The Settings header (`.sethead`) never wraps: the title and description take the remaining width, whatever follows keeps its size. Why: a longer button label dropped the button under the description.

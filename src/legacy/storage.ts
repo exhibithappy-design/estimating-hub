@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 import { newlyAssigned } from "@/lib/app-email-rules";
+import { liveStatuses, putStatus, sameEmail, type TeamStatus } from "@/lib/team-rules";
 
 import type { HubUser, SessionState } from "./auth-rules";
 import { tellApproval, tellAssigned, tellRoomPublished } from "./emails";
@@ -1079,10 +1080,54 @@ const livePhotoShown = new WeakMap<Doc, string>();
 // Photos an admin changed with Sample data on, by name, still to be saved to the live team.
 const photoOut = new Map<string, string>();
 
+// Standby is one live status. A sample team record shows the live record's (same name); the
+// status it was stored with is kept here and is what a save of the sample row sends.
+const sampleOwnStatus = new WeakMap<Doc, TeamStatus>();
+
 /** A team record as it is saved. */
 function teamDoc(t: Doc): Doc {
   const doc = ownPhotoDoc(t);
-  return livePhotoShown.has(t) ? { ...doc, avatar: sampleOwnPhoto.get(t) } : doc;
+  const photo = livePhotoShown.has(t) ? { ...doc, avatar: sampleOwnPhoto.get(t) } : doc;
+  const own = sampleOwnStatus.get(t);
+  return own ? putStatus(photo, own) : photo;
+}
+
+/** Puts the live team's standby status on the sample team's records. */
+function mirrorLiveStatus(sampleTeam: Doc[]): void {
+  const live = liveStatuses(liveTeamNow());
+  for (const t of sampleTeam) {
+    const status = live.get(String(t["name"]));
+    if (!status) continue;
+    if (!sampleOwnStatus.has(t))
+      sampleOwnStatus.set(t, { active: t["active"], standby: t["standby"] });
+    t["active"] = status.active;
+    t["standby"] = status.standby;
+  }
+}
+
+export const datasetOnScreen = (): Dataset => datasetOf(bridge().get().DMODE);
+
+/**
+ * Someone was brought in or stood down and the server has saved it: the live record in this
+ * page, and the sample record that shows it, now say the same. Taken as seen, never sent.
+ */
+export function applyStandby(
+  email: string,
+  standby: boolean,
+  saved: { id: string; updated_at: string },
+): void {
+  const set = (t: Doc | undefined): void => {
+    if (!t) return;
+    t["active"] = !standby;
+    t["standby"] = standby;
+  };
+  set(loaded.live.team.find((r) => sameEmail(r.doc["hub"], email))?.doc);
+  set(stash.live?.TEAM.find((t) => sameEmail(t["hub"], email)));
+  const t = track("live", "team");
+  t.cloud.set(saved.id, saved.updated_at);
+  t.outbox.delete(saved.id);
+  if (stash.sample) mirrorLiveStatus(stash.sample.TEAM);
+  look(false);
 }
 
 /** The live team as this page holds it: on screen earlier, or as it was loaded. */
@@ -1176,7 +1221,7 @@ function listsNow(st: Store, d: Dataset): Record<ListName, Rows1 | null> {
           dataset: d,
           id,
           name: String(t["name"]),
-          active: t["active"] !== false,
+          active: doc["active"] !== false,
           access: typeof t["access"] === "string" ? t["access"] : null,
           doc,
         }),
@@ -2318,6 +2363,7 @@ export function installStorage(): void {
   // record first, then at its own built-in photos. A person without a saved photo keeps
   // whatever their team or contact record has.
   if (here === "sample") mirrorLivePhotos(st.TEAM);
+  if (here === "sample") mirrorLiveStatus(st.TEAM);
   showPhotos(st.TEAM);
   for (const [name, photo] of profilePhotos) st.AVATARS[name] = photo;
   stash[here] = { TEAM: st.TEAM, DIR: st.DIR, TCFG: st.TCFG, tc: st.RCS.tc };
@@ -2455,6 +2501,7 @@ export function installStorage(): void {
       else if (first) nameSeeds(now.DIR, to);
       if (now.DIR && now.DIR.feedback !== feedback) now.DIR.feedback = feedback;
       if (to === "sample") mirrorLivePhotos(now.TEAM);
+      if (to === "sample") mirrorLiveStatus(now.TEAM);
       showPhotos(now.TEAM);
       stash[to] = { TEAM: now.TEAM, DIR: now.DIR, TCFG: now.TCFG, tc: now.RCS.tc };
     } finally {

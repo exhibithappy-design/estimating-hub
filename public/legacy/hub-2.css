@@ -1761,7 +1761,9 @@ input.cell.num{padding-right:10px;padding-left:8px;text-overflow:clip}
 .setnav button svg{width:17px;height:17px;flex:none} .setnav button:hover{background:var(--eh-surface-2);color:var(--eh-ink)} .setnav button.on{background:var(--eh-surface-3);color:var(--eh-ink);font-weight:600}
 .setnav button:focus-visible{outline:2px solid var(--eh-pink);outline-offset:-2px}
 .setmain{min-width:0;display:flex;flex-direction:column;gap:14px} .setmain>.card{margin:0}
-.sethead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap} .sethead h2{margin:0;font-size:22px} .sethead p{margin:4px 0 0}
+.sethead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px} .sethead>div:first-child{flex:1 1 0;min-width:0} .sethead>:not(:first-child){flex:none;white-space:nowrap} .sethead h2{margin:0;font-size:22px} .sethead p{margin:4px 0 0}
+.qav.img:has(img[src*="avatar-adam-forbes"]){border:0}
+.sblist{margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.7} .sblist .linkbtn{font-size:14px}
 .setlist{display:flex;flex-direction:column}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--eh-border)} .setrow:first-child{border-top:0;padding-top:0} .setrow>span:first-child{display:flex;flex-direction:column;gap:2px} .setrow small{font-size:12.5px}
 .tgl{position:relative;flex:none;width:38px;height:22px} .tgl input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
