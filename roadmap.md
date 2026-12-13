@@ -147,3 +147,4 @@
 - [x] Capacity link is /capacity/<code>; old #capacity- links are sent on; new codes are 24 random characters; the live link was remade once (audit log, Alex) and the old one shows "This link is not available".
 - [x] Share box: 36 px buttons, 18 px icons, tooltips, confirm before a new link; switches keep their shape on phones.
 - [ ] Live data has no shows yet, so the public page was checked for prices and the names switch with sample shows fed to it, not with live ones.
+- [x] "New version available": the site pins a browser to the version it loaded for a day, so the notice never fired on a real publish. Fixed (compares the worker file with and without the pin); checked on the live site with a browser held on the previous version. People with the app open before this fix see it from the next publish on.
