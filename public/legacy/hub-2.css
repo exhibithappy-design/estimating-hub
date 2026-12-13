@@ -2726,7 +2726,7 @@ html[data-eh="dark"] .auth .lgo.lg-l{display:none} html[data-eh="dark"] .auth .l
 .oorow.new{background:color-mix(in srgb,var(--eh-ink) 4%,transparent);border-radius:8px;padding-inline:6px;margin-inline:-6px}
 .oot{display:flex;flex-direction:column;min-width:0} .oot b{font-size:13px}
 .oosrc{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--eh-surface-2);color:var(--eh-muted);white-space:nowrap} .oosrc svg{width:11px;height:11px} .oosrc.bh{color:var(--eh-ink-soft)}
-.oosp{width:32px} .oofoot{margin:10px 0 0}
+.oosp{width:32px} .oosync{margin-left:auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap} .oosync .icon-btn:hover:not(:disabled){background:var(--eh-surface-2);color:var(--eh-ink)} .oosync .icon-btn.busy svg{animation:oospin .9s linear infinite} @keyframes oospin{to{transform:rotate(-360deg)}} @media (prefers-reduced-motion:reduce){.oosync .icon-btn.busy svg{animation:none}} .oofoot{margin:10px 0 0}
 @media (max-width:560px){.oodates{grid-template-columns:1fr} .oorow{grid-template-columns:auto minmax(0,1fr) 32px} .oorow .oosrc{grid-column:2;justify-self:start}}
 
 .jpgh{margin:10px 4px 4px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--eh-muted)} .jplist .jpgh:first-child{margin-top:2px}
@@ -2763,7 +2763,7 @@ table.cvt tr.sg td{background:color-mix(in srgb,var(--eh-ink) 4%,transparent)} t
 html.ehtouring body{padding-bottom:var(--ehtbh,104px)}
 html.ehtouring .side{max-height:calc(100dvh - 24px - var(--ehtbh,104px))}
 #ehtourbar{position:fixed;left:0;right:0;bottom:0;z-index:2147483001;display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr) auto;align-items:center;gap:28px;padding:20px 28px calc(20px + env(safe-area-inset-bottom,0px));background:#0d0d0f;color:#fff;font-family:inherit;box-shadow:0 -10px 30px rgba(0,0,0,.18)}
-#ehtourbar .ehtp{position:absolute;left:0;top:0;height:3px;background:#fff;transition:width .3s ease}
+#ehtourbar .ehtp{position:absolute;left:0;top:0;height:3px;background:var(--eh-pink);transition:width .3s ease}
 #ehtourbar .ehtl{display:flex;flex-direction:column;gap:4px;min-width:0}
 #ehtourbar .ehtn{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 #ehtourbar .ehtc{font-size:15px;font-weight:600}
@@ -2771,8 +2771,8 @@ html.ehtouring .side{max-height:calc(100dvh - 24px - var(--ehtbh,104px))}
 #ehtourbar .ehtr{display:flex;align-items:center;gap:10px}
 #ehtourbar .ehtb{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 18px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 #ehtourbar .ehtb svg{width:16px;height:16px} #ehtourbar .ehtb:disabled{opacity:.35;cursor:default}
-#ehtourbar .ehtb.pri{background:#fff;color:#0d0d0f;border-color:#fff}
-#ehtourbar .ehtb:not(:disabled):hover{border-color:rgba(255,255,255,.5)} #ehtourbar .ehtb.pri:hover{background:#ececec}
+#ehtourbar .ehtb.pri{background:var(--eh-pink);color:#fff;border-color:var(--eh-pink)}
+#ehtourbar .ehtb:not(:disabled):hover{border-color:rgba(255,255,255,.5)} #ehtourbar .ehtb.pri:not(:disabled):hover{background:var(--eh-pink-dark);border-color:var(--eh-pink-dark)}
 #ehtourbar .ehtx{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.08);color:#fff;cursor:pointer;margin-left:6px} #ehtourbar .ehtx:hover{background:rgba(255,255,255,.16)} #ehtourbar .ehtx svg{width:18px;height:18px}
 #ehtourhl{position:fixed;display:none;z-index:2147483000;pointer-events:none;border:2px solid #ff0069;border-radius:14px;animation:ehtglow 1.6s ease-in-out infinite;transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
 @keyframes ehtglow{0%,100%{box-shadow:0 0 4px 0 rgba(255,0,105,.9),0 0 10px 1px rgba(255,0,105,.45),inset 0 0 4px 0 rgba(255,0,105,.45)}50%{box-shadow:0 0 8px 1px rgba(255,0,105,1),0 0 22px 5px rgba(255,0,105,.5),inset 0 0 8px 0 rgba(255,0,105,.55)}}

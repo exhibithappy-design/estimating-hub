@@ -738,6 +738,25 @@ export type Database = {
         }
         Relationships: []
       }
+      sync_state: {
+        Row: {
+          doc: NonNullable<Json>
+          key: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       team: {
         Row: {
           access: string | null

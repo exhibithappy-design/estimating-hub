@@ -1,3 +1,10 @@
+# Dec 13: BambooHR time off sync and tour colours
+
+- [x] Hourly sync (`bamboohr-time-off-sync`) and admin "Sync now" with "Last synced"; approved requests of the Hub team only, dates only; synced entries locked in the app and by the database.
+- [x] First real sync run as Alex: 7 added; second and third runs changed nothing (7 rows, 7 audit lines). 207 tests pass.
+- [x] Tour progress line and Next button are Steelhead pink.
+- [ ] Not checked: the live Gantt and calendar (the live queue has no shows yet, so those views draw nothing; checked in the sample view in memory), a real BambooHR outage, Liz's view of the window.
+
 # Dec 13: device push and Sample data navigation
 
 - [x] Page, settings tab and workbook step kept when Sample data switches; missing detail notice returns to the same step after switching back. Browser checked light/dark, all business-data writes blocked.

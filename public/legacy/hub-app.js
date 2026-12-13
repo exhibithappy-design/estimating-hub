@@ -5563,7 +5563,7 @@ function oooSeed(){ const d = n => isoOf(addDays(TODAY, n)), at = TODAY+'T09:00:
     {id:'o4', name:'Julieanne Evangelista', from:d(19), to:d(21), half:false, reason:'PTO', src:'bamboo', by:'BambooHR', at}]; }
 function oooAll(){ if (!Array.isArray(TCFG.ooo)) { if (DMODE==='clean') return []; TCFG.ooo = oooSeed(); } return TCFG.ooo; }
 const oooOn = (n, iso) => qWd(iso) ? oooAll().find(e=>e.name===n && e.from<=iso && e.to>=iso) || null : null;
-const oooDay = (n, iso) => { const e = oooOn(n, iso); return e ? (e.half ? 0.5 : 1) : 0; };
+const oooDay = (n, iso) => qWd(iso) ? oooAll().reduce((m, e)=>e.name===n && e.from<=iso && e.to>=iso ? Math.max(m, e.half ? 0.5 : 1) : m, 0) : 0;
 // Hours a person can give between two dates, after time off (weekdays only)
 function oooHrs(n, from, to){ let d = from, h = 0; const per = TCFG.weekHrs/5; while (d <= to) { if (qWd(d)) h += per * (1 - oooDay(n, d)); d = isoOf(addDays(d, 1)); } return h; }
 function oooNext(n, days=14){ const lim = isoOf(addDays(TODAY, days)); return oooAll().filter(e=>e.name===n && e.to>=TODAY && e.from<=lim).sort((a,b)=>a.from.localeCompare(b.from)); }
@@ -5579,6 +5579,12 @@ function oooAdd(){ const F = S.ooo; if (!F || !F.name || !F.from) { toast('Pick 
   const e = {id:'o'+Date.now().toString(36), name:F.name, from:F.from, to:F.to||F.from, half:!!F.half && F.from===(F.to||F.from), reason:(F.reason||'').trim(), src:'manual', by:ME.name, at:new Date().toISOString()};
   oooAll().push(e); scheduleSave(); S.ooo = {name:F.name, from:'', to:'', half:false, reason:''}; S.oooNew = e.id; render(); toast(`${firstName(e.name)} is marked out ${oooRange(e).replace('&#8211;','-')}.`); }
 function oooDel(id){ const L = oooAll(), i = L.findIndex(e=>e.id===id); if (i<0) return; const e = L[i]; if (e.src==='bamboo') return; L.splice(i, 1); scheduleSave(); render(); toast(`Removed ${firstName(e.name)}'s time off.`); }
+// BambooHR: when it last synced, and an admin's "Sync now". Live data only; the sync itself runs on the server.
+function oooSyncBar(){ const B = window.EH_bamboo; if (!B || DMODE!=='clean') return ''; const at = B.last(), d = at ? new Date(at) : null;
+  const when = !d ? 'Not synced yet' : 'Last synced ' + (d.toDateString()===new Date().toDateString() ? '' : d.toLocaleDateString('en-US',{month:'short', day:'numeric'}) + ', ') + d.toLocaleTimeString('en-US',{hour:'numeric', minute:'2-digit'});
+  return `<span class="oosync"><span class="mut sm"${B.failed()?' data-tip="The last sync failed. Time off may be out of date."':''}>${when}</span>${ME.role==='Admin' ? `<button class="icon-btn${S.oooBusy?' busy':''}" aria-label="Sync now" data-tip="Sync now" ${S.oooBusy?'disabled':''} onclick="oooSync()">${ico('reset')}</button>` : ''}</span>`; }
+function oooSync(){ const B = window.EH_bamboo, bad = 'BambooHR sync failed. Time off may be out of date.'; if (!B || S.oooBusy || ME.role!=='Admin') return; S.oooBusy = true; render();
+  B.sync().then(r=>toast(!r || !r.ok ? bad : r.added || r.changed || r.removed ? `BambooHR synced: ${r.added} added, ${r.changed} changed, ${r.removed} removed.` : 'BambooHR synced. Nothing changed.'), ()=>toast(bad)).then(()=>{ S.oooBusy = false; render(); }); }
 function oooModal(){ const F = S.ooo, P = oooPeople(), one = !F.to || F.from===F.to;
   const L = oooAll().filter(e=>e.to>=TODAY).sort((a,b)=>a.from.localeCompare(b.from) || a.name.localeCompare(b.name));
   return `<div class="mscrim" onclick="if(event.target===this){S.ooo=null;render()}"><div class="modal oomod" role="dialog" aria-modal="true" aria-label="Out of office"><div class="mhead"><div><h2>Out of office</h2><p class="mut sm" style="margin:4px 0 0">Mark days off so capacity counts them.</p></div><button class="xbtn" onclick="S.ooo=null;render()" aria-label="Close">${ico('x')}</button></div>
@@ -5588,12 +5594,12 @@ function oooModal(){ const F = S.ooo, P = oooPeople(), one = !F.to || F.from===F
       <div class="oohalf${one?'':' off'}"><span><b>Half day</b><small>${one?'Out for part of the day only.':'Only for a single day.'}</small></span><button class="capt${F.half?' on':''}" role="switch" aria-checked="${!!F.half}" aria-label="Half day" ${one?'':'disabled'} onclick="S.ooo.half=!S.ooo.half;render()"><i></i></button></div>
       <div class="oof"><span class="lbl">Reason <span class="mut">(optional)</span></span><textarea class="in" data-k="ooo.reason" rows="2" placeholder="PTO, holiday, personal" oninput="S.ooo.reason=this.value">${esc(F.reason||'')}</textarea><small class="mut sm">Only this person and admins see the reason.</small></div>
       <div class="ooact"><button class="btn" onclick="S.ooo=null;render()">Cancel</button><button class="btn primary" onclick="oooAdd()" ${F.from?'':'disabled'}>Add absence</button></div>
-      <div class="ooup"><div class="row-a"><h3>Coming up</h3><span class="mut sm">${L.length}</span></div>
+      <div class="ooup"><div class="row-a"><h3>Coming up</h3><span class="mut sm">${L.length}</span>${oooSyncBar()}</div>
         ${L.length ? L.map(e=>{ const mine = e.src!=='bamboo' && (ME.name===e.name || e.by===ME.name || can('team.output'));
           return `<div class="oorow${S.oooNew===e.id?' new':''}">${qAv(e.name,'sm')}<span class="oot"><b>${esc(e.name)}</b><span class="mut sm">${oooRange(e)}${oooSee(e) && e.reason ? ` &#183; ${esc(e.reason)}` : ''}</span></span>
-            <span class="oosrc${e.src==='bamboo'?' bh':''}" ${e.src==='bamboo'?'data-tip="Synced from BambooHR. Change it there."':''}>${e.src==='bamboo'?`${ico('lock')}BambooHR`:'Added here'}</span>
+            <span class="oosrc${e.src==='bamboo'?' bh':''}" ${e.src==='bamboo'?'data-tip="Change this in BambooHR"':''}>${e.src==='bamboo'?`${ico('lock')}BambooHR`:'Added here'}</span>
             ${mine ? `<button class="icon-btn" aria-label="Remove" data-tip="Remove" onclick="oooDel('${e.id}')">${ico('trash')}</button>` : '<span class="oosp"></span>'}</div>`; }).join('') : '<p class="mut sm" style="margin:0">Nobody is marked out.</p>'}
-        <p class="mut sm oofoot">Time off approved in BambooHR syncs in on its own once the Hub is live. Add here only what BambooHR doesn't have.</p></div></div></div></div>`; }
+        <p class="mut sm oofoot">Time off approved in BambooHR syncs in on its own every hour. Add here only what BambooHR doesn't have.</p></div></div></div></div>`; }
 
 // ---- Public capacity view: a read-only snapshot of the estimating department for anyone with the link ----
 // Lovable: route /capacity/:token, served without sign-in from a read-only view (no prices, no notes, no workbooks).

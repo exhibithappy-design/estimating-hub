@@ -118,3 +118,10 @@
 - The open conversation is the row with `is_current` (`set_chip_current`); `installChipHistory` hands it to `agResume` after the first draw, and New chat clears it.
 - The Sample data switch calls `dataSwap`: it draws the other set at once with no page entrance (`PREV_PAGE` untouched, no `.pgin`), compares the new `#hdr`, `#top` and `#main` with a copy of the old ones and puts `.dsin` (a 180 ms fade, no movement) only on the parts that differ. Nothing fades out, nothing that is the same in both sets is animated, scroll stays. Immediate during a tour and with reduced motion. Why: Alex rejected the fade-out and re-entrance as a page refresh; he wants the data to appear in place.
 
+
+## BambooHR time off (Dec 13)
+
+- Synced entries are `time_off` rows with `source = 'bamboohr'`, id `bh-<request id>`, and a prototype entry with `src: 'bamboo'`; only the server sync writes them (restrictive policies refuse every app insert, update and delete of such a row). Why: they are changed in BambooHR, never in the Hub.
+- `window.EH_bamboo` (`bamboo.ts`) gives the Out of office window "Last synced" and an admin's "Sync now" (`oooSyncBar`, `oooSync` in `hub-app.js`, live data only). `checkBamboo` in `storage.ts` reads `sync_state` once a minute and, when a sync ran, swaps only the `src: 'bamboo'` entries in memory (`pullBamboo`); manual entries and their unsaved edits are left alone.
+- `oooDay` takes the fullest entry for a day, so a manual entry overlapping a synced one counts once.
+- The tour bar's progress line and Next button use `--eh-pink` (hover `--eh-pink-dark`), like every primary button.

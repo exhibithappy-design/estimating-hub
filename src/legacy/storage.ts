@@ -1472,6 +1472,67 @@ async function syncTimeOff(): Promise<void> {
   }
 }
 
+// ---------- BambooHR ----------
+let bambooAt: string | null = null;
+let bambooOk = true;
+let bambooKnown = false;
+export const bambooState = (): { at: string | null; ok: boolean } => ({ at: bambooAt, ok: bambooOk });
+
+/**
+ * Puts the synced entries the database has now in place of the ones in memory. Entries added
+ * here are left exactly as they are, saved or not. Synced entries are never sent from a page.
+ */
+async function pullBamboo(): Promise<void> {
+  const off = await db.from("time_off").select("id,doc").eq("source", "bamboohr").order("date_from").order("id");
+  if (off.error) return;
+  const fresh = buildTimeOff(
+    rows<{ id: string; doc: Doc | null }>(off)
+      .filter((r) => r.doc)
+      .map((r) => ({ id: r.id, doc: r.doc })),
+    new Map(),
+  );
+  const t = track("live", "timeOff");
+  const swap = (list: Doc[]): void => {
+    const kept = list.filter((e) => e["src"] !== "bamboo");
+    for (const e of list) if (e["src"] === "bamboo") t.cloud.delete(String(e["id"]));
+    list.length = 0;
+    list.push(...kept, ...structuredClone(fresh));
+  };
+  swap(liveOoo);
+  const st = bridge().get();
+  const here = (st.TCFG as Doc)["ooo"];
+  if (datasetOf(st.DMODE) === "live" && Array.isArray(here) && here !== liveOoo) swap(here as Doc[]);
+  for (const e of fresh) {
+    t.cloud.set(String(e["id"]), "saved");
+    t.outbox.delete(String(e["id"]));
+  }
+  // What is in memory now came from the database: taken as seen, not as a person's edit.
+  look(false);
+  // The public capacity page shows synced time off like any other.
+  if (datasetOf(st.DMODE) === "live") await syncCapacity();
+}
+
+/** Reads when BambooHR was last synced; fetches the entries when that changed (or when asked). */
+export function checkBamboo(force: boolean): Promise<void> {
+  return enqueue(async () => {
+    if (!ctx) return;
+    const res = await db.from("sync_state").select("doc").eq("key", "bamboohr").maybeSingle();
+    if (res.error) return;
+    const doc = (res.data?.doc ?? null) as Doc | null;
+    const at = typeof doc?.["at"] === "string" ? doc["at"] : null;
+    const ok = doc?.["ok"] !== false;
+    const first = !bambooKnown;
+    const moved = at !== bambooAt;
+    bambooKnown = true;
+    if (!force && !moved && ok === bambooOk) return;
+    bambooAt = at;
+    bambooOk = ok;
+    // The first look only notes the time: the page has just loaded the entries themselves.
+    if (force || (moved && !first)) await pullBamboo();
+    legacy().render();
+  });
+}
+
 async function syncRateCards(st: Store): Promise<void> {
   for (const version of st.RCS.versions) {
     const v = String(version["v"]);
@@ -2475,6 +2536,14 @@ export function installStorage(): void {
     });
   };
   // One check per document, also on returning to a tab; no session or table data is broadcast.
+  // BambooHR time off: asked once a minute and on returning to the tab, fetched when a sync ran.
+  const refreshBamboo = (): void => {
+    if (document.visibilityState === "visible") void checkBamboo(false);
+  };
+  refreshBamboo();
+  const bambooTimer = window.setInterval(refreshBamboo, 60000);
+  document.addEventListener("visibilitychange", refreshBamboo);
+  window.addEventListener("pagehide", () => clearInterval(bambooTimer), { once: true });
   const inventoryTimer = window.setInterval(refreshInventory, 15000);
   document.addEventListener("visibilitychange", refreshInventory);
   window.addEventListener(

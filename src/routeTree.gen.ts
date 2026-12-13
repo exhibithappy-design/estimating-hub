@@ -20,6 +20,7 @@ import { Route as CapacityTokenRouteImport } from './routes/capacity.$token'
 import { Route as RoomTokenRouteImport } from './routes/room.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicRoomConfirmedRouteImport } from './routes/api/public/room-confirmed'
+import { Route as ApiPublicJobsBambooSyncRouteImport } from './routes/api/public/jobs/bamboo-sync'
 import { Route as ApiPublicJobsPushRetryRouteImport } from './routes/api/public/jobs/push-retry'
 import { Route as ApiPublicJobsRoomExpiringRouteImport } from './routes/api/public/jobs/room-expiring'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
@@ -82,6 +83,11 @@ const ApiPublicRoomConfirmedRoute = ApiPublicRoomConfirmedRouteImport.update({
   path: '/api/public/room-confirmed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsBambooSyncRoute = ApiPublicJobsBambooSyncRouteImport.update({
+  id: '/api/public/jobs/bamboo-sync',
+  path: '/api/public/jobs/bamboo-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsPushRetryRoute = ApiPublicJobsPushRetryRouteImport.update({
   id: '/api/public/jobs/push-retry',
   path: '/api/public/jobs/push-retry',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
+  '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
   '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -140,6 +147,7 @@ export interface FileRoutesByTo {
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
+  '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
   '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
+  '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
   '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -179,6 +188,7 @@ export interface FileRouteTypes {
     | '/room/$token'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
+    | '/api/public/jobs/bamboo-sync'
     | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/room/$token'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
+    | '/api/public/jobs/bamboo-sync'
     | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/room/$token'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
+    | '/api/public/jobs/bamboo-sync'
     | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
@@ -234,6 +246,7 @@ export interface RootRouteChildren {
   RoomTokenRoute: typeof RoomTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicRoomConfirmedRoute: typeof ApiPublicRoomConfirmedRoute
+  ApiPublicJobsBambooSyncRoute: typeof ApiPublicJobsBambooSyncRoute
   ApiPublicJobsPushRetryRoute: typeof ApiPublicJobsPushRetryRoute
   ApiPublicJobsRoomExpiringRoute: typeof ApiPublicJobsRoomExpiringRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -320,6 +333,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRoomConfirmedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/bamboo-sync': {
+      id: '/api/public/jobs/bamboo-sync'
+      path: '/api/public/jobs/bamboo-sync'
+      fullPath: '/api/public/jobs/bamboo-sync'
+      preLoaderRoute: typeof ApiPublicJobsBambooSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/push-retry': {
       id: '/api/public/jobs/push-retry'
       path: '/api/public/jobs/push-retry'
@@ -371,6 +391,7 @@ const rootRouteChildren: RootRouteChildren = {
   RoomTokenRoute: RoomTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicRoomConfirmedRoute: ApiPublicRoomConfirmedRoute,
+  ApiPublicJobsBambooSyncRoute: ApiPublicJobsBambooSyncRoute,
   ApiPublicJobsPushRetryRoute: ApiPublicJobsPushRetryRoute,
   ApiPublicJobsRoomExpiringRoute: ApiPublicJobsRoomExpiringRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
