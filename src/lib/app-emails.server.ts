@@ -2,6 +2,8 @@
 // Everything an email says and everyone it goes to is read here from the database; the
 // browser only names the show, version or room an event is about. Live data only: the sample
 // set never sends an email. No client is ever emailed (see heldWhy in app-email-rules.ts).
+import { dispatchPush } from "./push.server";
+
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTemplateEmail } from "@/lib/email-templates/send-email";
 import { isRoomSlug } from "@/legacy/storage-rules";
@@ -116,6 +118,9 @@ async function deliver(
   data: (to: Person) => Record<string, unknown>,
   by: Caller | null,
 ): Promise<Outcome> {
+  // Push has its own preferences and durable deduplication; email holds never suppress it.
+  try { await dispatchPush(kind, key, people, data); }
+  catch { console.error("A device alert could not be queued; the event can be retried."); }
   const before = await supabaseAdmin
     .from("audit_log")
     .select("id")

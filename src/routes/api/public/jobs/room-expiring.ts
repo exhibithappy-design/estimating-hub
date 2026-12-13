@@ -12,6 +12,8 @@ export const Route = createFileRoute("/api/public/jobs/room-expiring")({
         if (authFailure) return authFailure;
         const { roomsExpiring } = await import("@/lib/app-emails.server");
         const out = await roomsExpiring();
+        const { retryPush } = await import("@/lib/push.server");
+        await retryPush();
         return Response.json({ success: true, sent: out.sent });
       },
     },

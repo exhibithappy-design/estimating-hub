@@ -404,6 +404,133 @@ export type Database = {
           },
         ]
       }
+      push_deliveries: {
+        Row: {
+          attempts: number
+          created_at: string
+          event_key: string
+          expires_at: string
+          id: string
+          kind: string
+          last_status: number | null
+          next_at: string
+          payload: NonNullable<Json>
+          status: string
+          subscription_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          event_key: string
+          expires_at?: string
+          id?: string
+          kind: string
+          last_status?: number | null
+          next_at?: string
+          payload: NonNullable<Json>
+          status?: string
+          subscription_id: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          event_key?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          last_status?: number | null
+          next_at?: string
+          payload?: NonNullable<Json>
+          status?: string
+          subscription_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_deliveries_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "push_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_deliveries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      push_preferences: {
+        Row: {
+          choices: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          choices?: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          choices?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          device_name: string
+          endpoint: string
+          id: string
+          last_used_at: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          device_name: string
+          endpoint: string
+          id?: string
+          last_used_at?: string
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          device_name?: string
+          endpoint?: string
+          id?: string
+          last_used_at?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       rate_cards: {
         Row: {
           doc: NonNullable<Json>
@@ -760,6 +887,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_push_delivery: {
+        Args: { _id: string }
+        Returns: {
+          attempts: number
+          created_at: string
+          event_key: string
+          expires_at: string
+          id: string
+          kind: string
+          last_status: number | null
+          next_at: string
+          payload: NonNullable<Json>
+          status: string
+          subscription_id: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "push_deliveries"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       current_profile_name: {
         Args: Record<PropertyKey, never>
         Returns: string

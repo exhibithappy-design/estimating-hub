@@ -396,7 +396,9 @@ export function installAuthHooks(): void {
   };
 
   w.signOut = () => {
-    if (state) leaveSession();
+    const push = (window as unknown as { EH_push?: { disconnect: () => Promise<void> } }).EH_push;
+    if (state && push) void push.disconnect().catch(() => undefined).finally(leaveSession);
+    else if (state) leaveSession();
     else leave();
   };
 

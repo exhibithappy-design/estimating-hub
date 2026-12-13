@@ -20,6 +20,7 @@ import { Route as CapacityTokenRouteImport } from './routes/capacity.$token'
 import { Route as RoomTokenRouteImport } from './routes/room.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicRoomConfirmedRouteImport } from './routes/api/public/room-confirmed'
+import { Route as ApiPublicJobsPushRetryRouteImport } from './routes/api/public/jobs/push-retry'
 import { Route as ApiPublicJobsRoomExpiringRouteImport } from './routes/api/public/jobs/room-expiring'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -81,6 +82,11 @@ const ApiPublicRoomConfirmedRoute = ApiPublicRoomConfirmedRouteImport.update({
   path: '/api/public/room-confirmed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsPushRetryRoute = ApiPublicJobsPushRetryRouteImport.update({
+  id: '/api/public/jobs/push-retry',
+  path: '/api/public/jobs/push-retry',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsRoomExpiringRoute =
   ApiPublicJobsRoomExpiringRouteImport.update({
     id: '/api/public/jobs/room-expiring',
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
+  '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
+  '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/room/$token': typeof RoomTokenRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
+  '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/room/$token'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
+    | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -187,6 +197,7 @@ export interface FileRouteTypes {
     | '/room/$token'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
+    | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/room/$token'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
+    | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -222,6 +234,7 @@ export interface RootRouteChildren {
   RoomTokenRoute: typeof RoomTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicRoomConfirmedRoute: typeof ApiPublicRoomConfirmedRoute
+  ApiPublicJobsPushRetryRoute: typeof ApiPublicJobsPushRetryRoute
   ApiPublicJobsRoomExpiringRoute: typeof ApiPublicJobsRoomExpiringRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -307,6 +320,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRoomConfirmedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/push-retry': {
+      id: '/api/public/jobs/push-retry'
+      path: '/api/public/jobs/push-retry'
+      fullPath: '/api/public/jobs/push-retry'
+      preLoaderRoute: typeof ApiPublicJobsPushRetryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/room-expiring': {
       id: '/api/public/jobs/room-expiring'
       path: '/api/public/jobs/room-expiring'
@@ -351,6 +371,7 @@ const rootRouteChildren: RootRouteChildren = {
   RoomTokenRoute: RoomTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicRoomConfirmedRoute: ApiPublicRoomConfirmedRoute,
+  ApiPublicJobsPushRetryRoute: ApiPublicJobsPushRetryRoute,
   ApiPublicJobsRoomExpiringRoute: ApiPublicJobsRoomExpiringRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

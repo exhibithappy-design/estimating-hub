@@ -1,3 +1,11 @@
+# Dec 13: device push and Sample data navigation
+
+- [x] Page, settings tab and workbook step kept when Sample data switches; missing detail notice returns to the same step after switching back. Browser checked light/dark, all business-data writes blocked.
+- [x] Own-device enrollment, test/remove controls and separate preferences; staff-only RLS verified. Preview and phone card checked; real enrollment waits on the published app and an opted-in device.
+- [x] Five live events queue encrypted push separately from email; duplicate prevention, expired device removal and retry/preference checks covered by in-memory tests. Hourly protected retry schedule (24 checks/day), plus retries during events.
+- [x] 188 tests pass: encryption, rules, worker clicks, duplicate prevention and bounded retries. Unauthenticated retry returns 401. Real permission/enrollment, OS banners and phone background delivery remain unverified until publish and device opt-in.
+- [ ] Publish sized icons and push release only when requested; no email tests or live business-data writes.
+
 # Dec 13: appropriately sized Chip icons
 
 - [x] Resize the supplied drawing proportionally: 64 px favicon, 180 px Apple, 192/512 px desktop/mobile PWA, and safe-circle maskable copies; actual square dimensions declared.

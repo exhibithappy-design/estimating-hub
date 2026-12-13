@@ -105,3 +105,23 @@ describe("sign-in", () => {
     expect(source).not.toContain('class="bynote"');
   });
 });
+
+describe("switching Sample data", () => {
+  const fn=between("function setDataMode(mode)", "function flushSave()");
+  const run=(initial: Record<string,unknown>, next:Record<string,unknown>, state:Record<string,unknown>)=>new Function('initial','next','state',`
+    let DMODE='sample', PROJ=initial.PROJ, WBK=initial.WBK, NOTES=[], MARKS=null, ALT=next, W=WBK[state.wbId], S=state;
+    const PC={clear(){}}; function flushSave(){} function scheduleSave(){} function toast(){} function seedNotes(){return []} function setHash(){throw new Error('Switch navigated')}
+    ${fn}
+    setDataMode('clean'); return {S,W,DMODE};
+  `)(initial,next,state) as {S:Record<string,unknown>; W:unknown; DMODE:string};
+  it("keeps the page, settings tab, queue view and workbook step",()=>{
+    const state={page:'settings',stab:'notifications',qview:'calendar',layer:'home',wbId:null,projId:null};
+    const result=run({PROJ:[],WBK:{}},{PROJ:[],WBK:{},NOTES:[],MARKS:null},state);
+    expect(result.S['page']).toBe('settings');expect(result.S['stab']).toBe('notifications');expect(result.S['qview']).toBe('calendar');
+  });
+  it("keeps a missing workbook's location rather than sending it to Dashboard",()=>{
+    const state={page:'projects',layer:'wb',wbId:'w33',projId:'p101',tab:'deal'};
+    const result=run({PROJ:[{id:'p101'}],WBK:{w33:{id:'w33'}}},{PROJ:[],WBK:{},NOTES:[],MARKS:null},state);
+    expect(result.W).toBeNull();expect(result.S['layer']).toBe('wb');expect(result.S['wbId']).toBe('w33');expect(result.S['tab']).toBe('deal');expect(result.S['projId']).toBe('p101');
+  });
+});

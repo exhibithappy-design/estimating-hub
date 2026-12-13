@@ -6,6 +6,8 @@ type Row = Record<string, unknown>;
 const db: Record<string, Row[]> = {};
 const sent: { template: string; to: string; data: Row; key: string }[] = [];
 
+vi.mock("@/lib/push.server", () => ({ dispatchPush: vi.fn(async () => undefined) }));
+
 vi.mock("@/integrations/supabase/client.server", () => {
   const from = (table: string) => {
     let rows = [...(db[table] ?? [])];

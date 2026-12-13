@@ -103,3 +103,8 @@
 - A line's note label comes from `nmLabel()`: a dropdown's picked option, a text box's value or placeholder, else the text, at most 80 characters. Tested from the committed file in `src/test/legacy-rules.test.ts`. Why: stripping tags from a dropdown listed every option.
 - On phones `.capt` switches keep their own size and get a 40 px press area (`tools/phone_hand.css`).
 - The site pins a browser to the version it first loaded for a day (`__dpl` cookie), so the worker's own update check never sees a new publish. `pwa.ts` compares the worker file with and without that cookie every 5 minutes and when the tab is shown (`newerVersion`), and the notice's Reload clears the cookie first. Why: found Dec 13 when the notice did not appear after three real publishes.
+
+## Device alerts and Sample data navigation
+
+- `push.ts` supplies `EH_push` to the legacy Settings > Notifications card; device permission is requested only on a click, the own-device subscription is revoked before sign-out, and separate choices persist in `push_preferences`. Why: browser permission and app preferences are different controls.
+- `setDataMode` keeps S.page, tab, detail ids and the URL; a missing show/version draws an unavailable notice without replacing the route. Why: switching back must return to the same location rather than Dashboard.

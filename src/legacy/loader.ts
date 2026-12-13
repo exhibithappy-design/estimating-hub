@@ -5,6 +5,7 @@
 
 import { hasSession, installAuthHooks, prepareSession } from "./auth";
 import { installFeedbackShots } from "./feedback-shots";
+import { installPush } from "./push";
 import { LEGACY_SCRIPTS, LEGACY_STYLES, legacyUrl } from "./files";
 import { installStorage } from "./storage";
 import { todayIn, withToday } from "./today";
@@ -153,6 +154,7 @@ async function start(): Promise<void> {
     installFeedbackShots();
     return true;
   });
+  if (hasSession()) installPush();
   // After the first draw: the first sign-in tour card, once per person.
   if (hasSession()) void offerTourOnce().catch((error: unknown) => console.error(error));
 }

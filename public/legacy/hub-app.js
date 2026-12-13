@@ -397,8 +397,8 @@ function setDataMode(mode){ if (mode===DMODE) return; flushSave();
   const cur = {PROJ, WBK, NOTES, MARKS};
   let next = ALT; if (!next) { if (mode==='sample') { const d = freshData(); next = {PROJ:d.PROJ, WBK:d.WBK, NOTES:null, MARKS:null}; } else next = emptySet(); }
   PROJ = next.PROJ; WBK = next.WBK; NOTES = next.NOTES; MARKS = next.MARKS; if (!NOTES) NOTES = mode==='sample' ? seedNotes() : [];
-  ALT = cur; DMODE = mode; PC.clear(); W = null; S.wbId = null; S.projId = null; S.layer = 'home'; S.page = 'dash'; S.npanel = false; S.pop = null; S.mk = null;
-  setHash('dash'); scheduleSave(); toast(mode==='sample' ? 'Sample data on. Your clean-slate work is kept for when you switch back.' : 'Clean slate. Sample data is kept for when you switch back.'); }
+  ALT = cur; DMODE = mode; PC.clear(); W = S.wbId ? WBK[S.wbId] || null : null; S.npanel = false; S.pop = null; S.mk = null;
+  scheduleSave(); toast(mode==='sample' ? 'Sample data on. Your clean-slate work is kept for when you switch back.' : 'Clean slate. Sample data is kept for when you switch back.'); }
 function flushSave(){ if (SAVE.status==='saving') saveNow(); }
 function scheduleSave(){ PC.clear(); SAVE.status='saving'; paintSave(); clearTimeout(SAVE.t); SAVE.t = setTimeout(saveNow, 300); }
 function saveLabel(){ if (SAVE.status==='saving') return 'Saving...'; if (SAVE.status==='local-only') return 'Too large to keep in this browser'; if (!SAVE.at) return 'All changes saved'; return 'Saved ' + new Date(SAVE.at).toLocaleTimeString('en-US',{hour:'numeric', minute:'2-digit'}); }
@@ -5975,7 +5975,7 @@ function setNotif(){ ME.np = ME.np || {}; const on = k => ME.np[k]!==false;
   // Emails the live app sends. Each one goes out only while its switch is on.
   const E = [['em_assigned','A show is assigned to you','When someone makes you the estimator on a show.'],...(isAdminish()?[['em_approval','A price needs your approval','When a version is priced below the month\'s lowest on the Deal step.']]:[]),['em_room','A proposal room is published','When the room is published for a show you are on.'],['em_confirmed','A client confirms options','When the client confirms their options in the proposal room.'],['em_expiring','A proposal room expires in 3 days','Three days before the valid-until date of a room you are on.']];
   const row = ([k,t,d])=>`<label class="setrow"><span><b>${t}</b><small class="mut">${d}</small></span><span class="tgl"><input type="checkbox" ${on(k)?'checked':''} onchange="ME.np['${k}']=this.checked;saveMe()"><i></i></span></label>`;
-  return setHead('Notifications', 'What shows up under the bell, and what is emailed to you.') + `<div class="card"><div class="setlist">${L.map(row).join('')}</div></div><div class="card" style="margin-top:14px"><h3>Email</h3><div class="setlist">${E.map(row).join('')}</div></div>`; }
+  return setHead('Notifications', 'What shows up under the bell, and what is emailed to you.') + `<div class="card"><div class="setlist">${L.map(row).join('')}</div></div>${window.EH_push ? window.EH_push.panel() : '<div id="eh-push-placeholder"></div>'}<div class="card" style="margin-top:14px"><h3>Email</h3><div class="setlist">${E.map(row).join('')}</div></div>`; }
 function saveMe(){ try { localStorage.setItem('eh-pw-me', JSON.stringify(ME)); } catch(e){} toast('Saved'); }
 function setAppear(){ const T = [['dual','Dual','Dark sidebar, light canvas. The default.'],['light','Light','Light everywhere.'],['dark','Dark','Dark everywhere.'],['system','System','Follows your computer.']];
   return setHead('Appearance', 'How the hub looks on this computer.') + `<div class="card"><div class="thgrid">${T.map(([k,l,d])=>`<button class="thcard ${UI.theme===k?'on':''}" onclick="setTheme('${k}')"><span class="thsw th-${k}"><i></i><b></b></span><span><b>${l}</b><small class="mut">${d}</small></span></button>`).join('')}</div>
@@ -7037,7 +7037,8 @@ function renderHome(){
   document.getElementById('hdr').innerHTML = '';
   document.getElementById('top').innerHTML = '';
   const hh = (eyebrow, title, lead, act='') => `<div class="page-head"><div><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div><div class="act">${act}</div></div>`;
-  document.getElementById('main').innerHTML = (HOME_VIEWS[S.page]||HOME_VIEWS.projects)(hh);
+  const missing = S.dataMissing || (S.page==='project' && !PRJ()) || (S.page==='client' && !PROJ.some(p=>p.client===S.clientId));
+  document.getElementById('main').innerHTML = missing ? hh('', 'Not in this data set', 'This show or version is not in '+(DMODE==='sample'?'sample':'live')+' data. Switch Sample data back to return to it.') : (HOME_VIEWS[S.page]||HOME_VIEWS.projects)(hh);
   document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.layer==='home' ? rcModal() : '') + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + newProjectModal() + conceptModal() + pickModal() + dpPop() + schedPop() + qPop() + qStPop() + flModal() + glossModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
 }
 
@@ -7047,6 +7048,7 @@ function render(){
   const SK = {}; document.querySelectorAll('[data-sk]').forEach(el=>{ SK[el.dataset.sk] = [el.scrollTop, el.scrollLeft]; });
   const ae = document.activeElement; const fk = ae && ae.dataset ? ae.dataset.k : null; const selS = ae && 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
   document.documentElement.setAttribute('data-eh', UI.theme);
+  if (S.layer==='wb' && (!W || !projOf(W))) { const page = S.page; S.layer='home'; S.dataMissing=true; try { renderHome(); document.getElementById('tbar').innerHTML=tbar(); enhance(); timeSync(); } finally { S.layer='wb'; S.page=page; delete S.dataMissing; } return; }
   if (S.layer==='home') renderHome(); else renderWb();
   aiPaint(); fbPaint();
   document.documentElement.classList.toggle('pubopen', !!S.pub);
