@@ -21,8 +21,8 @@
  },
  {
   "file": "hub-4.css",
-  "bytes": 27804,
-  "sha256_16": "8a9a4fa33df0c139"
+  "bytes": 27455,
+  "sha256_16": "b852983729b8b674"
  },
  {
   "file": "shell.html",
@@ -31,8 +31,8 @@
  },
  {
   "file": "hub-app.js",
-  "bytes": 1425583,
-  "sha256_16": "7c013afe5020bac5"
+  "bytes": 1426400,
+  "sha256_16": "a1e550f7f1217756"
  },
  {
   "file": "hub-summary.js",
