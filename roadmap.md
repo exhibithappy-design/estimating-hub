@@ -126,4 +126,4 @@
 
 - [x] Supplied JPEG copied unchanged to public/; app-only OG/Twitter image URL updated, title/description/favicon preserved.
 - [x] Logo subtotal difference traced: automatic Deal discounts recalculate across categories after letter count changes.
-- [ ] Remove old card asset, publish and verify live JPEG bytes and tags.
+- [x] Old card asset deleted; published and confirmed live HTTP 200, image/jpeg, exact supplied SHA-256 and both image tags.
