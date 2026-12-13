@@ -181,6 +181,94 @@ describe("import_pre_estimator", () => {
   });
 });
 
+// Alex, Dec 13: no line goes in at $0 unnoticed, double time is never turned into overtime,
+// both block issuing, accepting does not clear them, and no suggestion is applied on its own.
+describe("lines the rate card cannot price, and double time", () => {
+  const ref = () => ({ workbook: lizDraft });
+  const run = async () => {
+    const e = await open(LIZ);
+    const plan = good(e.planPre(ref(), META, parsePreEstimator(CSV)));
+    return { e, plan };
+  };
+  it("flags six lines of job 10809 as Needs a price, each with at most three suggestions", async () => {
+    const { e, plan } = await run();
+    const need = plan.report["needs_a_price"] as Doc[];
+    expect(need.map((n) => [n["step"], n["name"], n["qty"]])).toEqual([
+      ["av", "100inch Monitor", 1],
+      ["av", "43 inch touchscreen", 1],
+      ["rental-misc", "Puck Lights", 12],
+      ["furniture", "AFR Barstool", 12],
+      ["furniture", "AFR Sofa", 7],
+      ["furniture", "AFR Tables", 2],
+    ]);
+    const rows = (n: Doc) => (n["suggestions"] as Doc[]).map((s) => s["rate_card_row"]);
+    expect(rows(need[0] as Doc)).toEqual([
+      '85" HD LED Monitor',
+      '75" 4K LED Monitor',
+      '70" 4K LED Monitor',
+    ]);
+    expect(rows(need[1] as Doc)[0]).toBe('55" Touchscreen');
+    expect(rows(need[1] as Doc)).toContain('43" 4K LED TV');
+    for (const n of need) expect(rows(n).length).toBeLessThanOrEqual(3);
+    // Furniture has no rows on the rate card, so nothing is suggested for it.
+    for (const n of need.slice(3)) expect(rows(n)).toEqual([]);
+    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(6);
+    // Nothing was priced from a suggestion: the six lines still have no cost.
+    const doc = e.doc(lizDraft) as Doc;
+    const unpriced = [doc["avCx"], doc["miscCustom"], doc["furn"]]
+      .flatMap((l) => l as Doc[])
+      .filter((l) => String(l["ik"] ?? "").startsWith("pre:"));
+    expect(unpriced.map((l) => l["cost"])).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+  it("writes double time as its own I&D day with the export's hours and no price", async () => {
+    const { e, plan } = await run();
+    expect(plan.report["double_time"]).toEqual([
+      expect.objectContaining({ kind: "Install", date: "2026-01-18", hours: 32 }),
+    ]);
+    const days = ((e.doc(lizDraft) as Doc)["idd"] as Doc)["days"] as Doc[];
+    const dt = days.filter((d) => d["dt"]);
+    expect(dt.map((d) => [d["dtH"], d["stP"], d["stH"], d["otP"], d["otH"]])).toEqual([
+      [32, 0, 0, 0, 0],
+    ]);
+    // No other day took those hours as overtime.
+    expect(days.filter((d) => !d["dt"] && d["date"] === "2026-01-18")).toEqual([]);
+    expect(days.reduce((a, d) => a + Number(d["otP"]) * Number(d["otH"]), 0)).toBe(0);
+  });
+  it("blocks issuing, and accepting every step does not clear them", async () => {
+    const { e } = await run();
+    for (const step of ["av", "rental-misc", "furniture", "i-and-d"]) e.acceptStep(ref(), step);
+    expect(e.needs(ref())).toHaveLength(7);
+    expect(e.issueBlock(ref())).toMatch(/6 lines need a price, 1 double-time line needs a rate/);
+  });
+  it("is cleared by a cost a person enters, and the line can then be accepted", async () => {
+    const { e } = await run();
+    const sofa = ((e.doc(lizDraft) as Doc)["furn"] as Doc[]).find((f) => f["desc"] === "Sofa");
+    (sofa as Doc)["cost"] = 400;
+    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(5);
+    const open0 = e.aiOpen(ref()).length;
+    e.acceptStep(ref(), "furniture");
+    expect(e.aiOpen(ref())).toHaveLength(open0 - 1);
+  });
+  it("a picked suggestion prices the line from the rate card, still marked until accepted", async () => {
+    const { e } = await run();
+    const before = e.aiOpen(ref()).length;
+    const touch = e.needs(ref()).find((n) => n.suggestions[0] === '55" Touchscreen');
+    e.pickSuggestion(ref(), (touch as { line_id: string }).line_id, 0);
+    const doc = e.doc(lizDraft) as Doc;
+    expect((doc["av"] as Doc)['55" Touchscreen']).toBe(1);
+    expect((doc["avCx"] as Doc[]).some((l) => l["ik"] === "pre:av:43-inch-touchscreen")).toBe(
+      false,
+    );
+    expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(5);
+    expect(e.aiOpen(ref())).toContain('m:av:55" Touchscreen');
+    expect(e.aiOpen(ref())).toHaveLength(before);
+    // A second import does not bring the unpriced line back.
+    const again = good(e.planPre(ref(), { ...META, batch: "b2" }, parsePreEstimator(CSV)));
+    expect(changes(again)).toEqual([]);
+    expect((again.report["needs_a_price"] as Doc[]).length).toBe(5);
+  });
+});
+
 describe("upsert_lines and the marks", () => {
   it("never overwrites a line a person entered; reports it as skipped", async () => {
     const e = await open(LIZ);
@@ -227,10 +315,10 @@ describe("upsert_lines and the marks", () => {
     const e = await open(LIZ);
     good(e.planPre({ workbook: lizDraft }, META, parsePreEstimator(CSV)));
     const all = e.aiOpen({ workbook: lizDraft });
-    const furniture = all.filter((k) => k.startsWith("l:furn:"));
-    expect(furniture).toHaveLength(3);
-    e.acceptStep({ workbook: lizDraft }, "furniture");
-    expect(e.aiOpen({ workbook: lizDraft })).toHaveLength(all.length - 3);
+    const items = all.filter((k) => k.startsWith("l:items:"));
+    expect(items.length).toBeGreaterThan(0);
+    e.acceptStep({ workbook: lizDraft }, "steelhead-items");
+    expect(e.aiOpen({ workbook: lizDraft })).toHaveLength(all.length - items.length);
   });
   it("shows the effect on the total", async () => {
     const e = await open(LIZ);
@@ -249,7 +337,7 @@ describe("undo_batch", () => {
     e.summary({ workbook: lizDraft }); // the app fills in a few fields the first time it prices
     const start = JSON.stringify(e.doc(lizDraft));
     const plan = good(e.planPre({ workbook: lizDraft }, META, parsePreEstimator(CSV)));
-    e.acceptStep({ workbook: lizDraft }, "furniture");
+    e.acceptStep({ workbook: lizDraft }, "steelhead-items");
     const undo = good(
       e.planUndo("workbooks", lizDraft, { ...META, tool: "undo_batch", batch: "u1" }, plan.undo),
     );

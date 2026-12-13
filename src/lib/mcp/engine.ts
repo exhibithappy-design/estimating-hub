@@ -42,6 +42,9 @@ export interface HubEngine {
   planUndo(table: string, id: string, meta: PlanMeta, records: unknown[]): Plan;
   aiOpen(ref: WorkbookRef): string[];
   acceptStep(ref: WorkbookRef, step: string): void;
+  pickSuggestion(ref: WorkbookRef, lineId: string, index: number): void;
+  needs(ref: WorkbookRef): { line_id: string; step: string; needs: string; suggestions: string[] }[];
+  issueBlock(ref: WorkbookRef): string;
   doc(id: string): Json | null;
   // The prototype's own functions, for the parity tests.
   compute(w: unknown, rc?: unknown): Json;

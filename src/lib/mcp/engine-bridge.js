@@ -182,7 +182,7 @@ function __comparables(f) { f = f || {}; const sq = +f.sq_ft || 0, tol = f.toler
     .filter(({p}) => (!sq || Math.abs(p.w * p.d - sq) <= sq * tol) && (!city || String(p.city || '').toLowerCase().includes(city)));
   past.sort((a, b) => Math.abs(a.p.w * a.p.d - sq) - Math.abs(b.p.w * b.p.d - sq));
   return {count: past.length, type_filter_applied: false, jobs: past.slice(0, lim).map(({p, w}) => withW(w, () => { const R = compute(W), area = p.w * p.d, days = (W.idd && W.idd.days) || [];
-    const crew = k => days.filter(d => d.kind === k).map(d => ({date: __day(d.date), straight_time_people: n0(d.stP), straight_time_hours: n0(d.stH), overtime_people: n0(d.otP), overtime_hours: n0(d.otH)}));
+    const crew = k => days.filter(d => d.kind === k).map(d => ({date: __day(d.date), straight_time_people: n0(d.stP), straight_time_hours: n0(d.stH), overtime_people: n0(d.otP), overtime_hours: n0(d.otH), ...(d.dt ? {double_time_hours_not_priced: n0(d.dtH)} : {})}));
     return {project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show), city: __str(p.city), show_open: __day(p.showOpen), booth: `${p.w}x${p.d}`, sq_ft: area,
       price: __cent(R.main.sub), price_per_sq_ft: area ? __cent(R.main.sub / area) : null, install_hours: __num(R.id.inst, 2), dismantle_hours: __num(R.id.dm, 2), install_crew: crew('Install'), dismantle_crew: crew('Dismantle')}; }))}; }
 
@@ -218,7 +218,9 @@ function __mayWrite(w) { const pj = projOf(w); if (!pj) return 'That version has
   if (!__admin() && pj.est !== ME.name) return `This show is ${pj.est && pj.est !== 'Unassigned' ? 'assigned to ' + pj.est : 'not assigned to anyone'}. You can change only shows assigned to you.`;
   if (withW(w, () => lock())) return 'This version is read only: its show is closed, or another concept was picked.';
   return null; }
-function __stampsOf(w) { const A0 = w.ai || {}; return Object.keys(A0).filter(k => A0[k] && aiLine(k, w)).map(k => ({line_id: k, step: A0[k].tab, name: A0[k].n || null, tool: A0[k].tool, source: A0[k].src || null, filled_on: __day(A0[k].at), batch_id: A0[k].batch,
+function __asPerson(a, fn) { const w = __findWorkbook(a); if (!w) return; const c0 = commit, t0 = toast; commit = () => {}; toast = () => {}; try { withW(w, fn); } finally { commit = c0; toast = t0; } }
+const __needLabel = n => n === 'price' ? 'Needs a price' : n === 'dt' ? 'Double time: needs a rate' : null;
+function __stampsOf(w) { const A0 = w.ai || {}; return Object.keys(A0).filter(k => A0[k] && aiLine(k, w)).map(k => ({line_id: k, step: A0[k].tab, name: A0[k].n || null, tool: A0[k].tool, source: A0[k].src || null, filled_on: __day(A0[k].at), batch_id: A0[k].batch, needs: __needLabel(aiNeed({key: k, ...A0[k]}, w)),
   accepted: !!A0[k].ok, accepted_by: A0[k].ok ? __str(A0[k].ok.by) : null, accepted_on: A0[k].ok ? __day(A0[k].ok.at) : null})); }
 function __run(w, meta, fn) { return withW(w, () => { const no = __mayWrite(W); if (no) return {ok: false, error: no};
   const t0 = compute(W).main, before = clone(W), ctx = {...meta, changes: [], skipped: [], unchanged: 0, undo: [], notes: [], extra: {}};
@@ -346,8 +348,13 @@ function __preAv(RC, name) { const t = String(name).replace(/_/g, ' ').toLowerCa
   if (/media player/.test(t)) return __rcRow(RC.av, 'desc', '4K Media Player');
   if (!size) return RC.av.find(r => t.startsWith(String(r.desc).toLowerCase())) || null;
   return RC.av.find(r => new RegExp('(^|\\D)' + size + '"').test(r.desc) && /touch/i.test(r.desc) === touch && /TV|Monitor|Touchscreen/i.test(r.desc)) || null; }
-function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ctx => { const RC = rcData(W.rcv), ask = [], needCost = [], S9 = 'Pre-estimator export';
+function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ctx => { const RC = rcData(W.rcv), ask = [], needKeys = [], S9 = 'Pre-estimator export';
   const imp = (step, l) => __upsert(ctx, step, l);
+  // A line the rate card cannot price: written with no price and flagged, never left as a plain $0 line. One a person already priced from a suggestion is not added again.
+  const picked = key => Object.keys(W.ai || {}).some(k => W.ai[k] && W.ai[k].ik === key && aiLine(k));
+  const need = (step, list, l, label) => { if (picked(l.key)) { ctx.unchanged++; return; } imp(step, {...l, cost: 0});
+    const o = (getPath(W, list) || []).find(x => x && x.ik === l.key), k = o && o.aid ? `l:${list}:${o.aid}` : null, s = k && (W.ai || {})[k]; if (!s || s.ok || n0(o.cost) > 0) return;
+    s.need = 'price'; needKeys.push([k, label]); const c = ctx.changes.find(x => x.line_id === k); if (c) c.new = {...c.new, cost: null, needs: 'Needs a price'}; };
   // Assumptions
   if (P.city) __putField(ctx, 'job.city', 'client-info', 'Show city', P.city, () => !!(W.job.edited || {}).city);
   if (P.complexity) { const cx = !/simple|standard|basic|none/i.test(P.complexity); __putField(ctx, 'idd.complex', 'i-and-d', 'Complex build', cx); ask.push(`Build complexity "${P.complexity}" was read as ${cx ? 'a complex build' : 'not a complex build'} on I&D.`); }
@@ -357,9 +364,9 @@ function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ct
   if (P.pickPoints) imp('gc', {key: 'pre:gc:pick-points', name: 'Pick points', group: 'Hanging Sign/Rigging', qty: P.pickPoints, rate: 0, notes: 'From the pre-estimator. Rate from the show kit.'});
   // Lines
   P.items.forEach(i => imp('steelhead-items', {key: i.key, sku: i.sku, qty: i.qty}));
-  P.av.forEach(a => { const r = __preAv(RC, a.name); if (r) return imp('av', {key: a.key, name: r.desc, qty: a.qty}); const n = a.name.replace(/_/g, ' '); needCost.push({step: 'av', name: n}); imp('av', {key: a.key, name: n, qty: a.qty, cost: 0, quote: true}); });
+  P.av.forEach(a => { const r = __preAv(RC, a.name); if (r) return imp('av', {key: a.key, name: r.desc, qty: a.qty}); const n = a.name.replace(/_/g, ' '); need('av', 'avCx', {key: a.key, name: n, qty: a.qty, quote: false}, n); });
   P.misc.forEach(m => { const hit = PRE_MISC[m.name.toLowerCase()]; if (hit && __rcRow(RC.misc, 'desc', hit[0])) { if (hit[1]) ask.push(`Rental Misc "${m.name}" went to "${hit[0]}". Change the row if the profile or sheet differs.`); return imp('rental-misc', {key: m.key, name: hit[0], qty: m.qty}); }
-    needCost.push({step: 'rental-misc', name: m.name}); imp('rental-misc', {key: m.key, name: m.name, qty: m.qty, cost: 0}); });
+    need('rental-misc', 'miscCustom', {key: m.key, name: m.name, qty: m.qty}, m.name); });
   P.graphics.forEach(g => { const hit = PRE_GFX.find(x => x[0].test(g.type)); if (!hit) { ctx.skipped.push({line_id: null, step: 'graphics', name: g.type, reason: 'No substrate is mapped for this graphic type.', current: null, wanted: g}); return; }
     if (hit[2]) ask.push(`Graphics "${g.type}" went to "${hit[1]}". Check the substrate.`);
     imp('graphics', {key: g.key, name: `${g.type}, ${g.sqFt} sq ft (area only)`, substrate: hit[1], width_in: +(g.sqFt * 12).toFixed(2), height_in: 12, qty: 1, sides: 1}); });
@@ -368,11 +375,17 @@ function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ct
   if (P.letters) ctx.notes.push(`${P.letters} dimensional letter object${P.letters === 1 ? '' : 's'} added on 3D Logos with no letter count. They price at zero until the text, type and height are set.`);
   P.flooring.forEach(f => { const hit = PRE_FLOOR.find(x => x[0].test(f.material)); if (!hit) { ctx.skipped.push({line_id: null, step: 'flooring', name: f.material, reason: 'No flooring row is mapped for this material.', current: null, wanted: f}); return; }
     imp('flooring', {key: f.key, name: hit[1], qty: f.sqFt}); if (f.padRolls != null && hit[1] === FLOOR.carpet) { const calc = tier(RC.pads, f.sqFt, 'rolls'); if (calc !== f.padRolls) __putField(ctx, 'padOvr', 'flooring', 'Pad rolls', f.padRolls); } });
-  P.furniture.forEach(f => { needCost.push({step: 'furniture', name: `${f.vendor} ${f.name}`}); imp('furniture', {key: f.key, name: f.name, vendor: f.vendor, qty: f.qty, cost: 0}); });
-  if (P.days.length) { const days = P.days.map(d => { const ppl = Math.max(1, Math.ceil(d.hours / 8)), h = +(d.hours / ppl).toFixed(2), ot = d.rate !== 'standard';
+  P.furniture.forEach(f => need('furniture', 'furn', {key: f.key, name: f.name, vendor: f.vendor, qty: f.qty}, `${f.vendor} ${f.name}`));
+  const dtRows = [];
+  if (P.days.length) { const days = P.days.map(d => { if (d.rate === 'doubletime') return {kind: d.kind, date: d.date, stP: 0, stH: 0, otP: 0, otH: 0, dt: true, dtH: d.hours, aid: `dt-${d.date}-${String(d.kind).toLowerCase().replace(/[^a-z]/g, '')}`};
+      const ppl = Math.max(1, Math.ceil(d.hours / 8)), h = +(d.hours / ppl).toFixed(2), ot = d.rate !== 'standard';
       return {kind: d.kind, date: d.date, stP: ot ? 0 : ppl, stH: ot ? 8 : h, otP: ot ? ppl : 0, otH: ot ? h : 0}; });
-    __putField(ctx, 'idd.days', 'i-and-d', 'I&D days', days, cur => Array.isArray(cur));
-    ctx.notes.push('I&D hours by day were split into crews of up to 8 hours each. Check crew size by day.' + (P.days.some(d => d.rate === 'doubletime') ? ' Double time was entered as overtime: the rate card has straight time and overtime only.' : '')); }
+    const nc = ctx.changes.length; __putField(ctx, 'idd.days', 'i-and-d', 'I&D days', days, cur => Array.isArray(cur)); const wrote = ctx.changes.length > nc;
+    // Double time is never turned into overtime: its hours sit on their own day with no price until the rate card has a rate.
+    days.filter(d => d.dt).forEach(d => { const k = 'l:idd.days:' + d.aid; if (!(W.idd.days || []).some(x => x && x.aid === d.aid)) return;
+      if (wrote) { __mark(ctx, k, 'i-and-d', `Double time, ${d.kind} ${d.date}`, __strip(d)); W.ai[k].need = 'dt'; ctx.changes.push({line_id: k, step: 'i-and-d', action: 'add', name: 'Double time: needs a rate', old: null, new: {kind: d.kind, date: d.date, double_time_hours: d.dtH, price: null, needs: 'Double time: needs a rate'}}); }
+      if (W.ai[k] && aiNeed({key: k, ...W.ai[k]})) dtRows.push({line_id: k, step: 'i-and-d', kind: d.kind, date: d.date, hours: d.dtH, label: 'Double time: needs a rate'}); });
+    ctx.notes.push('I&D hours by day were split into crews of up to 8 hours each. Check crew size by day.' + (dtRows.length ? ' Double-time hours are on their own day with no price; the rate card has no double-time rate yet.' : '')); }
   // What the Hub makes of it
   PC.clear(); const R = compute(W), row = n => (R.main.rows.find(x => x.n === n) || {disc: 0}).disc, hubOf = c => c === 'Graphics' ? R.main.rows.filter(x => x.gr === 'graphics').reduce((a, x) => a + x.disc, 0) : (PRE_CATS[c] || []).reduce((a, n) => a + row(n), 0);
   const cats = P.summary.filter(s => s.category === 'Graphics' || PRE_CATS[s.category]).map(s => ({category: s.category, export_planning: __cent(s.price), hub_price: __cent(hubOf(s.category)), gap: __cent(hubOf(s.category) - s.price)})).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
@@ -385,7 +398,9 @@ function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ct
   const short = {}; R.items.lines.filter(l => !l.hdr && !l.missing && mine.has(normSku(l.sku)) && (l.short || l.ob)).forEach(l => { short[normSku(l.sku)] = {sku: l.sku, need: +l.qty, owned: l.i.owned, held_on_other_shows: l.ob ? l.ob.q : 0, short_in_export: 0}; });
   P.items.filter(i => i.shortage > 0).forEach(i => { const o = short[normSku(i.sku)] = short[normSku(i.sku)] || {sku: i.sku, need: i.qty, owned: (invMap(RC)[normSku(i.sku)] || {}).owned == null ? null : +invMap(RC)[normSku(i.sku)].owned, held_on_other_shows: 0, short_in_export: 0}; o.short_in_export += i.shortage; });
   ctx.extra.shortages = Object.values(short);
-  ctx.extra.needs_a_cost = needCost; ctx.extra.confirm = ask;
+  ctx.extra.needs_a_price = needKeys.filter(([k]) => W.ai[k] && aiNeed({key: k, ...W.ai[k]})).map(([k, label]) => { const st = {key: k, ...W.ai[k]}; return {line_id: k, step: st.tab, name: label, qty: n0(aiLine(k).v.qty), label: 'Needs a price',
+    suggestions: aiSuggest(st).map(g => ({rate_card_row: g.desc, unit_cost: __cent(g.cost), markup: g.mu}))}; });
+  ctx.extra.double_time = dtRows; ctx.extra.blocks_issue = ctx.extra.needs_a_price.length + dtRows.length; ctx.extra.confirm = ask;
   ctx.undo.push({key: 'x:preRef', name: 'Export reference', before: W.preRef ? clone(W.preRef) : null, after: null});
   W.preRef = {at: ctx.at, total: P.planningTotal, cats: Object.fromEntries(P.summary.map(s => [s.category, s.price]))}; }); }
 
@@ -422,6 +437,7 @@ function __undoWorkbook(w, meta, recs) { return __run(w, meta, ctx => { const ba
       if (b.edited != null) { if (b.edited) W.job.edited[path.slice(4)] = true; else delete W.job.edited[path.slice(4)]; }
       ctx.changes.push({line_id: r.key, step: tab, action: 'restore', name: r.name, old: r.after, new: b.undef ? null : b.v}); }
     if (b && b.stamp) W.ai[r.key] = clone(b.stamp); else if (W.ai) delete W.ai[r.key]; });
+  Object.keys(W.ai || {}).forEach(k => { if (k.startsWith('l:idd.days:') && !aiLine(k)) delete W.ai[k]; });
   if (W.ai && !Object.keys(W.ai).length) delete W.ai; }); }
 function __undoProject(id, meta, recs) { const p = PROJ.find(x => x.id === id); if (!p) return {ok: false, error: 'That show is no longer there.'}; const no = __mayWriteProject(p); if (no) return {ok: false, error: no};
   const r = recs.find(x => x.key === 'p:bigIdea'); if (!r) return {ok: false, error: 'That batch has nothing to undo.'};
@@ -506,6 +522,10 @@ return {
   planFastLane: __fastLane,
   planUndo: (table, id, meta, recs) => table === 'projects' ? __undoProject(id, meta, recs) : (WBK[id] ? __undoWorkbook(WBK[id], meta, recs) : {ok: false, error: 'That version is no longer there.'}),
   aiOpen: a => { const w = __findWorkbook(a); return w ? aiOpen(w).map(s => s.key) : []; },
-  acceptStep: (a, tab) => { const w = __findWorkbook(a); if (w) withW(w, () => aiOpen().filter(s => s.tab === tab).forEach(s => { W.ai[s.key].ok = {by: ME.name, at: new Date().toISOString()}; })); },
+  // What a person does in the app, run through the app's own functions (for the tests; no tool calls these).
+  acceptStep: (a, tab) => __asPerson(a, () => aiAcceptStep(tab)),
+  pickSuggestion: (a, key, i) => __asPerson(a, () => aiPick(key, i)),
+  needs: a => { const w = __findWorkbook(a); return w ? aiOpen(w).filter(s => aiNeed(s, w)).map(s => ({line_id: s.key, step: s.tab, needs: aiNeed(s, w), suggestions: aiSuggest(s, w).map(g => g.desc)})) : []; },
+  issueBlock: a => { const w = __findWorkbook(a); return w ? withW(w, () => aiBlock()) : ''; },
   doc: id => WBK[id] || null,
 };

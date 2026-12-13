@@ -979,30 +979,59 @@ const lock = () => W.version.status==='Issued' || !!W.signedAt || !isOpen(projOf
 // ---------- Lines filled by Claude (the MCP write tools). A mark stays on a line until a person accepts it. ----------
 // W.ai[key] = {tab, tool, at, batch, src, n, v, ok}. Keys: 'l:<list>:<aid>' a line in a list, 'm:<map>:<row name>' a rate-card quantity, 'f:<path>' one field.
 function aiLine(key, w = W){ const p = String(key).split(':'), rest = p.slice(2).join(':');
-  if (p[0]==='l') { const L = getPath(w, p[1]); const i = Array.isArray(L) ? L.findIndex(o=>o && o.aid===rest) : -1; return i < 0 ? null : {v:L[i], i, dk:p[1]+'.'+i+'.', list:p[1]}; }
+  if (p[0]==='l') { const L = getPath(w, p[1]); const i = Array.isArray(L) ? L.findIndex(o=>o && o.aid===rest) : -1; return i < 0 ? null : {v:L[i], i, dk:(p[1]==='idd.days'?'day':p[1])+'.'+i+'.', list:p[1]}; }
   if (p[0]==='m') { const M = w[p[1]] || {}, mp = MAPS[p[1]]; if (!mp || !(rest in M)) return null; const idx = rcData(w.rcv)[mp[0]].findIndex(r=>r[mp[1]]===rest); return {v:M[rest], dk: idx < 0 ? null : p[1]+'#'+idx, exact:true}; }
   if (p[0]==='f') { const path = p.slice(1).join(':'); return {v:getPath(w, path), dk:path, exact:true, field:true}; }
   return null; }
 function aiOpen(w = W){ const A0 = (w && w.ai) || {}; return Object.keys(A0).filter(k=>A0[k] && !A0[k].ok && aiLine(k, w)).map(k=>({key:k, ...A0[k]})); }
+// A line Claude could not price stays flagged whatever is accepted. 'price': a line with no rate-card row, until it has a unit cost. 'dt': double-time hours on an I&D day, until that day has priced hours.
+function aiNeed(s, w = W){ if (!s || !s.need) return ''; const ln = aiLine(s.key, w); if (!ln || !ln.v) return '';
+  if (s.need==='price') return n0(ln.v.cost) > 0 ? '' : 'price';
+  if (s.need==='dt') return ln.v.dt && !(n0(ln.v.stP)*n0(ln.v.stH) + n0(ln.v.otP)*n0(ln.v.otH) > 0) ? 'dt' : '';
+  return ''; }
+// Up to three rate-card rows of the same step that sit closest to a line that needs a price. Only a person picks one.
+const AI_SUG = {av:'av', 'rental-misc':'misc'}, AI_STOP = new Set(['the','and','per','for','with','inch','inches']);
+const aiWords = t => String(t).toLowerCase().replace(/_/g,' ').replace(/(\d+)\s*(inch(es)?|in\b|")/g,' ').split(/[^a-z0-9]+/).filter(x=>x.length>2 && !/^\d+$/.test(x) && !AI_STOP.has(x)).map(x=>x.replace(/s$/,''));
+const aiSize = t => { const m = String(t).replace(/_/g,' ').match(/(\d{2,3})\s*("|inch|in\b)/i); return m ? +m[1] : null; };
+function aiSuggest(s, w = W){ const map = AI_SUG[s.tab], ln = aiLine(s.key, w); if (!map || !ln || !ln.v) return [];
+  const name = ln.v.desc || s.n || '', A = aiWords(name), sz = aiSize(name);
+  return rcData(w.rcv)[map].filter(r=>+r.cost > 0 && !(map==='av' && AV_SPECIAL.has(r.desc)) && !(map==='misc' && MISC_CALC.has(r.desc)))
+    .map((r,i)=>{ const B = aiWords(r.desc), rs = aiSize(r.desc), hit = A.filter(a=>B.some(b=>a===b || (Math.min(a.length, b.length)>=4 && (a.startsWith(b) || b.startsWith(a))))).length;
+      return {desc:r.desc, cost:+r.cost, mu:+r.mu, i, sc: hit*2 + (sz && rs ? 1/(1+Math.abs(sz-rs)/10) : 0)}; })
+    .filter(x=>x.sc >= 0.5).sort((a,b)=>b.sc-a.sc || a.i-b.i).slice(0,3).map(x=>({map, desc:x.desc, cost:x.cost, mu:x.mu})); }
+function aiPick(key, i){ if (lock()) return; const s0 = (W.ai||{})[key]; if (!s0 || s0.ok) return; const s = {key, ...s0}; if (aiNeed(s)!=='price') return; const g = aiSuggest(s)[i], ln = aiLine(key); if (!g || !ln) return;
+  const M = W[g.map] = W[g.map] || {}, x = ln.v; if (x.id && S.erow==='cx:'+ln.list+'.'+x.id) S.erow = null;
+  getPath(W, ln.list).splice(ln.i, 1); M[g.desc] = n0(M[g.desc]) + n0(x.qty); delete W.ai[key];
+  W.ai['m:'+g.map+':'+g.desc] = {tab:s0.tab, tool:s0.tool, at:s0.at, batch:s0.batch, src:s0.src||null, n:g.desc, v:M[g.desc], ik:x.ik||null, from:x.desc||s0.n||'', pick:{by:ME.name, at:new Date().toISOString()}};
+  commit(); toast(`${x.desc||'The line'} is now priced from the rate card row ${g.desc}. It stays marked until accepted.`); }
+function aiBlock(){ const L = aiOpen(); if (!L.length) return ''; const p = L.filter(s=>aiNeed(s)==='price').length, d = L.filter(s=>aiNeed(s)==='dt').length, a = L.length - p - d, out = [];
+  if (p) out.push(`${p} line${p===1?' needs':'s need'} a price`); if (d) out.push(`${d} double-time line${d===1?' needs':'s need'} a rate`); if (a) out.push(`${a} line${a===1?'':'s'} filled by Claude ${a===1?'is':'are'} not accepted`);
+  return `This version can't be issued yet: ${out.join(', ')}.`; }
 const aiCount = (tab, w = W) => aiOpen(w).filter(s=>s.tab===tab).length;
-function aiAccept(key){ if (lock()) return; const s = (W.ai||{})[key]; if (!s || s.ok) return; s.ok = {by:ME.name, at:new Date().toISOString()}; commit(); }
-function aiAcceptStep(tab){ if (lock()) return; const L = aiOpen().filter(s=>s.tab===tab); if (!L.length) return; const ok = {by:ME.name, at:new Date().toISOString()}; L.forEach(s=>{ W.ai[s.key].ok = ok; }); commit(); toast(`${L.length} line${L.length===1?'':'s'} accepted on ${(TABS.find(t=>t[0]===tab)||[0,'this step'])[1]}.`); }
-const aiNav = id => { const n = W ? aiCount(id) : 0; return n ? `<span class="c ai" title="${n} line${n===1?'':'s'} filled by Claude to accept">${n}</span>` : ''; };
+function aiAccept(key){ if (lock()) return; const s = (W.ai||{})[key]; if (!s || s.ok || aiNeed({key, ...s})) return; s.ok = {by:ME.name, at:new Date().toISOString()}; commit(); }
+function aiAcceptStep(tab){ if (lock()) return; const L = aiOpen().filter(s=>s.tab===tab && !aiNeed(s)); if (!L.length) return; const ok = {by:ME.name, at:new Date().toISOString()}; L.forEach(s=>{ W.ai[s.key].ok = ok; }); commit(); toast(`${L.length} line${L.length===1?'':'s'} accepted on ${(TABS.find(t=>t[0]===tab)||[0,'this step'])[1]}.`); }
+const aiNav = id => { const L = W ? aiOpen().filter(s=>s.tab===id) : [], n = L.length, k = L.filter(s=>aiNeed(s)).length; return n ? `<span class="c ai" title="${n} line${n===1?'':'s'} filled by Claude to accept${k?`, ${k} of them need${k===1?'s':''} a price or rate`:''}">${n}</span>` : ''; };
 const aiWhen = s => `Filled by Claude with ${s.tool}${s.src?` from ${s.src}`:''}, ${String(s.at||'').slice(0,10)}. It stays marked until someone accepts it.`;
 function aiPaint(){ if (S.layer!=='wb' || !W) return; const main = document.getElementById('main'); if (!main) return; const L = aiOpen().filter(s=>s.tab===S.tab); if (!L.length) return; const ro = lock();
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt) e.textContent = txt; return e; };
-  const chip = s => { const box = mk('span', 'aifill'), tag = mk('span', 'src ai', 'Filled by Claude'); tag.title = aiWhen(s); box.appendChild(tag);
-    if (!ro) { const b = mk('button', 'linkbtn sm aiok', 'Accept'); b.type = 'button'; b.title = 'Accept this line'; b.setAttribute('aria-label', 'Accept ' + (s.n || 'this line')); b.onclick = ev => { ev.stopPropagation(); aiAccept(s.key); }; box.appendChild(b); } return box; };
+  const chip = s => { const nd = aiNeed(s), box = mk('span', 'aifill'), tag = mk('span', nd ? 'src ex need' : 'src ai', nd==='price' ? 'Needs a price' : nd==='dt' ? 'Double time: needs a rate' : 'Filled by Claude'); tag.title = aiWhen(s); box.appendChild(tag);
+    if (!ro && !nd) { const b = mk('button', 'linkbtn sm aiok', 'Accept'); b.type = 'button'; b.title = 'Accept this line'; b.setAttribute('aria-label', 'Accept ' + (s.n || 'this line')); b.onclick = ev => { ev.stopPropagation(); aiAccept(s.key); }; box.appendChild(b); } return box; };
+  const sug = s => { const nd = aiNeed(s); if (!nd) return null; const box = mk('div', 'aisug'), G = nd==='price' ? aiSuggest(s) : [];
+    if (nd==='dt') box.appendChild(mk('span', 'mut sm', `${n0(aiLine(s.key).v.dtH)} double-time hours from the export, with no price. Enter the crew and hours once the rate is set, or remove the day.`));
+    else if (!G.length) box.appendChild(mk('span', 'mut sm', 'No close row on the rate card for this step. Enter a unit cost, or remove the line.'));
+    else { box.appendChild(mk('span', 'mut sm', 'Suggested from the rate card:')); G.forEach((g, i)=>{ const b = mk('button', 'btn sm aipick', `${g.desc}, ${money(g.cost)}`); b.type = 'button'; b.title = `Price this line from the rate card row ${g.desc}`; b.disabled = ro; b.onclick = ev => { ev.stopPropagation(); aiPick(s.key, i); }; box.appendChild(b); }); }
+    return box; };
   const loose = [];
   L.forEach(s=>{ const ln = aiLine(s.key); let el = null; if (ln && ln.dk) { try { el = main.querySelector(ln.exact ? `[data-k="${CSS.escape(ln.dk)}"]` : `[data-k^="${CSS.escape(ln.dk)}"]`); } catch(e){} }
     if (!el) { loose.push(s); return; }
     const host = ln.field ? el.parentElement : (el.closest('tr') || el.closest('.nbcard') || el.parentElement); if (!host) { loose.push(s); return; }
-    host.classList.add('aiopen'); (host.tagName==='TR' ? ([...host.children].sort((x, y)=>y.offsetWidth - x.offsetWidth)[0] || host) : host.classList.contains('nbcard') ? (host.querySelector('.nbhead') || host) : host).appendChild(chip(s)); });
+    host.classList.add('aiopen'); (host.tagName==='TR' ? ([...host.children].sort((x, y)=>y.offsetWidth - x.offsetWidth)[0] || host) : host.classList.contains('nbcard') ? (host.querySelector('.nbhead') || host) : host).appendChild(chip(s));
+    const sg = sug(s); if (sg) { if (host.tagName==='TR') { const tr = mk('tr', 'aisugrow'), td = mk('td', ''); td.colSpan = [...host.children].reduce((a, c)=>a + (c.colSpan||1), 0); td.appendChild(sg); tr.appendChild(td); host.after(tr); } else host.appendChild(sg); } });
   const head = main.querySelector('.page-head'); if (!head) return;
   let act = head.querySelector('.act'); if (!act) { act = mk('div', 'act'); head.appendChild(act); }
-  const bar = mk('span', 'aibar'); bar.appendChild(mk('span', 'src ai', `${L.length} filled by Claude`));
-  if (!ro) { const b = mk('button', 'btn sm', 'Accept all on this step'); b.type = 'button'; b.onclick = () => aiAcceptStep(S.tab); bar.appendChild(b); } act.prepend(bar);
-  if (loose.length) { const box = mk('div', 'ailoose'); loose.forEach(s=>{ const r = mk('div', 'airow'); r.appendChild(mk('span', '', s.n || 'A line on this step')); r.appendChild(chip(s)); box.appendChild(r); }); head.after(box); } }
+  const bar = mk('span', 'aibar'); bar.appendChild(mk('span', 'src ai', `${L.length} filled by Claude`)); const nn = L.filter(s=>aiNeed(s)).length; if (nn) bar.appendChild(mk('span', 'src ex need', `${nn} need${nn===1?'s':''} a price or rate`));
+  if (!ro && nn < L.length) { const b = mk('button', 'btn sm', 'Accept all on this step'); b.type = 'button'; b.onclick = () => aiAcceptStep(S.tab); bar.appendChild(b); } act.prepend(bar);
+  if (loose.length) { const box = mk('div', 'ailoose'); loose.forEach(s=>{ const r = mk('div', 'airow'); r.appendChild(mk('span', '', s.n || 'A line on this step')); r.appendChild(chip(s)); box.appendChild(r); const sg = sug(s); if (sg) box.appendChild(sg); }); head.after(box); } }
 
 // =====================================================================
 // Workbook layer
@@ -1148,7 +1177,7 @@ function newVersion(pid, fromId, phaseLabel, con){
   WBK[id] = w; p.wbs.push(id); flushSave(); scheduleSave(); return id;
 }
 function nextRoundNow(){ const pj = projOf(W); if (pj.status!=='active') { toast('This show is not active. Reopen it from the project page first.'); return; } const lbl = nextRoundLabel(); const id = newVersion(pj.id, W.id, lbl); openWb(id); toast(`v${WBK[id].vno} · ${lblName(lbl)} started from v${WBK[id].vno-1}, on rate card ${WBK[id].rcv}. Upload the new render when it's ready.`); }
-function issueNow(){ if (lock()) return; { const an = aiOpen().length; if (an) { toast(`Accept the ${an} line${an===1?'':'s'} filled by Claude before this version is issued.`); return; } } try { W.tcFollowed = !!jobTerms(W).follows; tcFreeze(W); W.priced = dealSnapshot(compute()); } catch(e){} W.version.status='Issued'; W.issuedAt=TODAY; const pj = projOf(W); notify('issued', `${esc(ME.name)} issued ${cpre(W)}v${W.vno} &#183; ${vLabel(W)} for ${esc(pj.client)}, ${esc(pj.show)}`, {wb:W.id}); commit(); toast(`v${W.vno} · ${vLabel(W)} issued and locked. Pushed to the Hub.`); }
+function issueNow(){ if (lock()) return; { const am = aiBlock(); if (am) { toast(am); return; } } try { W.tcFollowed = !!jobTerms(W).follows; tcFreeze(W); W.priced = dealSnapshot(compute()); } catch(e){} W.version.status='Issued'; W.issuedAt=TODAY; const pj = projOf(W); notify('issued', `${esc(ME.name)} issued ${cpre(W)}v${W.vno} &#183; ${vLabel(W)} for ${esc(pj.client)}, ${esc(pj.show)}`, {wb:W.id}); commit(); toast(`v${W.vno} · ${vLabel(W)} issued and locked. Pushed to the Hub.`); }
 function reprice(){ const was = compute().main.sub; W.rcv = latest().v; const now = compute().main.sub; commit(); toast(`Re-priced on ${W.rcv}. Total ${now>=was?'up':'down'} ${money(Math.abs(now-was))}.`); }
 
 // ---------- workbook tabs ----------
@@ -6243,7 +6272,7 @@ const canDeleteDraft = w => w && w.version.status==='Draft' && !w.signedAt && is
 const canReopen = w => { const p = w && projOf(w); return w && w.version.status==='Issued' && !w.signedAt && isLatest(w) && p.status==='active'; };
 
 // ---------- Issue ----------
-function issue(){ if (lock()) return; { const an = aiOpen().length; if (an) { toast(`Accept the ${an} line${an===1?'':'s'} filled by Claude before this version is issued.`); return; } } if (typeof advDeparted==='function' && advDeparted() && !(W.adv||{}).why) { toast('Add a reason for leaving the advisor on the Deal step before this issues.'); go('deal'); setTimeout(()=>{ const t = document.getElementById('advwhy'); if (t) t.focus(); }, 60); return; } const R = compute(); const pj = projOf(W); const low = R.main.margin < R.main.floor;
+function issue(){ if (lock()) return; { const am = aiBlock(); if (am) { toast(am); return; } } if (typeof advDeparted==='function' && advDeparted() && !(W.adv||{}).why) { toast('Add a reason for leaving the advisor on the Deal step before this issues.'); go('deal'); setTimeout(()=>{ const t = document.getElementById('advwhy'); if (t) t.focus(); }, 60); return; } const R = compute(); const pj = projOf(W); const low = R.main.margin < R.main.floor;
   confirmAsk({title:`Issue ${vName(W)}?`, ok:`Issue v${W.vno}`, body:`<p>This locks v${W.vno} at <b>${money(R.main.sub)}</b> and a <b>${pct(R.main.margin)}</b> margin, and pushes it to the Hub for ${esc(pj.client)}.</p>
     <p class="mut">Changes after this go in a new version. If it goes out by mistake, you can reopen it as a draft until a newer version exists.</p>${low?`<p class="cfmwarn">${ico('ex')} The margin is under the ${pct(R.main.floor)} floor.</p>`:''}${(()=>{ const q = rwQuote(W, R.main.withTax); return q && q.under ? `<p class="cfmwarn">${ico('ex')} ${pts(q.use)} points take the cash margin to ${pct(q.cashMg)}, under the ${pct(q.floor)} floor for ${mLabel(q.month)}.</p>` : ''; })()}`}, issueNow); }
 

@@ -2786,3 +2786,6 @@ tr.aiopen>td:first-child,.nbcard.aiopen{box-shadow:inset 3px 0 0 var(--eh-pink)}
 .ailoose{display:flex;flex-direction:column;gap:8px;margin:0 0 16px;padding:12px 14px;border:1px solid var(--eh-border);border-radius:12px;background:var(--eh-surface)}
 .ailoose .airow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nav .c.ai{color:var(--eh-pink-dark);background:var(--eh-pink-soft);border-radius:999px;padding:1px 7px}
+.aisug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 4px}
+tr.aisugrow>td{border-top:0;padding-top:0;box-shadow:inset 3px 0 0 var(--eh-pink)}
+.ailoose .aisug{padding:0 0 6px}

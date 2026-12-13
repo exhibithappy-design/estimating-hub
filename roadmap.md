@@ -91,5 +91,17 @@
 - [x] import_pre_estimator built on the real export of job 10809 (Alex's upload).
 - [x] Checked with an MCP test client on sample data: Liz previews on her own draft, is refused a real run on sample, on a show that is not hers and on an issued version; Alex previews, runs for real, one step accepted in the app, batch undone, version back exactly as before. Each new read tool run as both. Test sign-ins and connections removed.
 - [ ] Not checked: an estimator's real run on live data (live has no shows; Alex chose preview only for Liz, the rule is covered by tests and the database's policies), and attaching a real PDF with import_fast_lane.
-- [ ] For Alex and Blake to decide: export rows the rate card cannot price are written with cost 0 (furniture, 100" monitor, 43" touchscreen, puck lights); vinyl and lit end caps, stock SEG, vinyl and #FF graphics go to a default row to confirm; double time is entered as overtime.
+- [ ] For Alex and Blake to decide: vinyl and lit end caps, stock SEG, vinyl and #FF graphics go to a default row to confirm.
 - [ ] Publish, then reconnect the connector in Claude so it lists the 25 tools.
+
+# Dec 13: import fixes (item 6 of Alex's six-item note)
+
+- [x] Lines the rate card can't price are "Needs a price": labelled, counted in the sidebar, block issuing, not cleared by accepting. 10809: six lines.
+- [x] Up to three suggested rate card rows per line, picked only by a person; a pick prices the line from the rate card, still marked until accepted.
+- [x] Double time is its own I&D day, "Double time: needs a rate", hours from the export, no price, blocks issuing. 10809: one line, 32 hours.
+- [x] Checked on screen as Alex on a sample draft with every save stopped, light and dark; 156 tests.
+- [ ] Furniture and Puck Lights get no suggestion: the rate card has no furniture prices and no light row on Rental Misc (for Alex to decide whether to add rows).
+- [ ] Double-time rate on the rate card (waits on Alex and Melissa).
+- [ ] Also at zero until someone fills them in, not flagged: pick points on GC (rate from the show kit) and the 3D logo objects with no letter count (for Alex to decide).
+- [ ] Items 1 to 5 of the note (notification pop-up, feedback screenshots, tour on sample data, first sign-in tour prompt, app email headers) wait on Alex's word.
+- [ ] Publish, so the connector and the live app have the fixes.
