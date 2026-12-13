@@ -295,7 +295,7 @@ function __upsert(ctx, step, l) { const RC = rcData(W.rcv), q = l.qty == null ||
     return void __putList(ctx, 'gfx', step, nm, keyed('gfx') || (o => same(o.desc, nm) && (!sec || o.sec === sec)), withKey({desc: nm, sub, w: +l.width_in, h: +l.height_in, qty: q == null ? 1 : q, sides: n0(l.sides) || 1})); }
   if (step === 'logos') { const lt = __rcRow(RC.letters, 'name', l.letter_type) || __rcRow(RC.letters, 'name', TPL.logo.letter); if (l.letter_type && !__rcRow(RC.letters, 'name', l.letter_type)) ctx.notes.push(`"${l.letter_type}" is not a letter type on rate card ${W.rcv}; ${lt.name} was used for ${nm}.`);
     const h = n0(l.height_in), band = h > 36 ? 'b48' : h > 18 ? 'b36' : 'b18';
-    return void __putList(ctx, 'logos', step, nm, keyed('logos') || (o => same(o.text, nm)), withKey({text: nm, letter: lt.name, band, letters: n0(l.letters), omc: l.omc !== false})); }
+    return void __putList(ctx, 'logos', step, nm, keyed('logos') || (o => same(o.text, nm)), withKey({text: nm, letter: lt.name, band, letters: n0(l.letters), omc: l.omc !== false, ...(l.omc_hold ? {omcHold: true} : {})})); }
   if (step === 'gc') { if (q == null) return skip('A line needs a quantity.'); const grp = __str(l.group), hit = W.gc.find(o => same(o.cat, nm) && (!grp || same(o.group, grp)));
     const v = hit && !hit.custom ? {qty: q} : withKey({group: grp || 'Other', cat: nm, notes: __str(l.notes) || '', qty: q, rate: n0(l.rate), mu: mu == null ? 1 : mu, custom: true});
     if (hit && !hit.custom) { if (l.rate != null) v.rate = n0(l.rate); if (l.notes != null) v.notes = String(l.notes); if (mu != null) v.mu = mu; }
@@ -372,7 +372,7 @@ function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ct
     if (hit[2]) ask.push(`Graphics "${g.type}" went to "${hit[1]}". Check the substrate.`);
     imp('graphics', {key: g.key, name: `${g.type}, ${g.sqFt} sq ft (area only)`, substrate: hit[1], width_in: +(g.sqFt * 12).toFixed(2), height_in: 12, qty: 1, sides: 1}); });
   if (P.graphics.length) ctx.notes.push('Graphics came as square feet by substrate. Each line is one strip of that area (12 in high); replace it with graphic-by-graphic sizes.');
-  for (let i = 1; i <= P.letters; i++) { imp('logos', {key: 'pre:logos:' + i, name: `Dimensional letters ${i}`, letters: 0, omc: false}); flag('logos', 'pre:logos:' + i, `Dimensional letters ${i}`, 'letters'); }
+  for (let i = 1; i <= P.letters; i++) { imp('logos', {key: 'pre:logos:' + i, name: `Dimensional letters ${i}`, letters: 0, omc_hold: true}); flag('logos', 'pre:logos:' + i, `Dimensional letters ${i}`, 'letters'); }
   if (P.letters) ctx.notes.push(`${P.letters} dimensional letter object${P.letters === 1 ? '' : 's'} added on 3D Logos with no letter count. They are marked Needs a price until the text, type, height and letter count are set.`);
   P.flooring.forEach(f => { const hit = PRE_FLOOR.find(x => x[0].test(f.material)); if (!hit) { ctx.skipped.push({line_id: null, step: 'flooring', name: f.material, reason: 'No flooring row is mapped for this material.', current: null, wanted: f}); return; }
     imp('flooring', {key: f.key, name: hit[1], qty: f.sqFt}); if (f.padRolls != null && hit[1] === FLOOR.carpet) { const calc = tier(RC.pads, f.sqFt, 'rolls'); if (calc !== f.padRolls) __putField(ctx, 'padOvr', 'flooring', 'Pad rolls', f.padRolls); } });

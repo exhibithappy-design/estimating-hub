@@ -260,11 +260,22 @@ describe("lines the rate card cannot price, and double time", () => {
     const pick = (doc["gc"] as Doc[]).find((g) => g["ik"] === "pre:gc:pick-points") as Doc;
     const logo = (doc["logos"] as Doc[]).find((l) => l["ik"] === "pre:logos:1") as Doc;
     expect([pick["rate"], logo["letters"]]).toEqual([0, 0]);
-    // Other material cost is off, so the object adds nothing to the price until it is filled in.
-    expect(logo["omc"]).toBe(false);
+    // Other material cost waits for the letter count, so the empty object adds nothing.
+    expect([logo["omc"], logo["omcHold"]]).toEqual([true, true]);
+    const row = () =>
+      ((e.compute(doc) as Doc)["logos"] as { rows: Doc[] }).rows.find(
+        (r) => r["ik"] === "pre:logos:1",
+      ) as Doc;
+    expect([row()["retail"], row()["cost"]]).toEqual([0, 0]);
     pick["rate"] = 150;
     expect(e.needs(ref()).filter((n) => n.step === "gc")).toEqual([]);
     logo["letters"] = 8;
+    // With a letter count the $400 comes back: the line prices as one a person added.
+    const typed = e.clone(doc);
+    (typed["logos"] as Doc[]) = [{ ...logo, omcHold: undefined, ik: "typed" }];
+    const mine = ((e.compute(typed) as Doc)["logos"] as { rows: Doc[] }).rows[0] as Doc;
+    expect(row()["retail"]).toBeCloseTo(400 + 47.63 * 8, 2);
+    expect([row()["retail"], row()["cost"]]).toEqual([mine["retail"], mine["cost"]]);
     expect(e.needs(ref()).filter((n) => n.step === "logos")).toHaveLength(1);
     expect(e.needs(ref()).filter((n) => n.needs === "price")).toHaveLength(7);
   });

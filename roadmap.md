@@ -111,7 +111,13 @@
 - [x] Pick points with no rate and 3D logo objects with no letter count are "Needs a price" (10809: 9 lines, 1 double-time). Published.
 - [x] Built and checked on screen: notification pop-up above the bell, feedback screenshots, tours on sample data, first sign-in tour card, Ask Chip bar, Emails switch per person, email footer line.
 - [x] Alex's answer (Dec 13): unsubscribe link and header off where the email service allows it: "Needs your approval" and "Client confirmed options". The other three are notices and reminders, which the service sends only with its link.
-- [ ] For Alex to decide: the three emails that keep the link (show assigned, room published, room expires).
+- [x] Alex (Dec 13): the other three emails keep the unsubscribe link.
 - [x] The check's feedback note, its notification and its four images removed by id; Liz's first sign-in marks put back.
-- [ ] Still "Claude" on screen, left as is: "Claude's read" (Timeline, Estimates vs actuals), the New project hint, Fast Lane text, "Filled by Claude".
+- [x] "Claude's read" is now "Chip's read" (Timeline, Estimates vs actuals); the New project hint, Fast Lane text and "Filled by Claude" stay, by Alex's word.
 - [ ] Publish items 1 to 5 and Ask Chip (waits on Alex; the pick point and logo flags are already published).
+
+# Dec 13: tab icon, link preview, logo check
+
+- [x] Tab icon is Chip; home title "Estimating Hub - Exhibit Happy"; description and 1200 x 630 share image set.
+- [x] Imported logo object: $0 while empty, $400 other material cost back with a letter count; priced the same as a hand-added line (test).
+- [ ] Publish and confirm live (in progress).
