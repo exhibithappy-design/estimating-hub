@@ -1,8 +1,11 @@
 import { Link, Text } from "@react-email/components";
 import { EmailAction, EmailFacts, EmailLayout, emailStyles } from "./brand";
+import { SETTINGS_LINK, whyLine } from "@/lib/app-email-rules";
 import type { TemplateEntry } from "./registry";
 
 interface Props {
+  /** The reader has an account, so the footer links to their email settings. */
+  settings?: boolean;
   show?: string;
   client?: string;
   concept?: string;
@@ -12,13 +15,14 @@ interface Props {
   link?: string;
 }
 
-function Email({ show, client, concept, validUntil, by, update, link }: Props) {
+function Email({ show, client, concept, validUntil, by, update, link, settings }: Props) {
   const room = link ?? "https://proposal.exhibithappy.com";
   return (
     <EmailLayout
       preview={`The proposal room for ${client ?? "your client"} is ${update ? "updated" : "published"}`}
       heading={update ? "The proposal room is updated" : "The proposal room is published"}
-      footer="You get this because you are on this job's team. Turn it off in Settings, Notifications."
+      footer={whyLine("room", show)}
+      settingsLink={settings ? SETTINGS_LINK : undefined}
     >
       <Text style={emailStyles.text}>
         {by ?? "The estimator"} {update ? "published a new version to" : "published"} the proposal
@@ -48,6 +52,7 @@ export const template = {
     `Proposal room ${d["update"] ? "updated" : "published"}: ${d["client"] ?? "your client"}${d["show"] ? `, ${d["show"]}` : ""}`,
   displayName: "Proposal room published",
   previewData: {
+    settings: true,
     show: "CES 2027",
     client: "Sample Co.",
     validUntil: "Jan 11, 2027",

@@ -1,8 +1,11 @@
 import { Text } from "@react-email/components";
 import { EmailAction, EmailFacts, EmailLayout, emailStyles } from "./brand";
+import { SETTINGS_LINK, whyLine } from "@/lib/app-email-rules";
 import type { TemplateEntry } from "./registry";
 
 interface Props {
+  /** The reader has an account, so the footer links to their email settings. */
+  settings?: boolean;
   show?: string;
   client?: string;
   due?: string;
@@ -11,12 +14,13 @@ interface Props {
   link?: string;
 }
 
-function Email({ show, client, due, p2e, by, link }: Props) {
+function Email({ show, client, due, p2e, by, link, settings }: Props) {
   return (
     <EmailLayout
       preview={`${client ?? "A show"} is in your queue`}
       heading="A show is assigned to you"
-      footer="You get this because the show's estimator is you. Turn it off in Settings, Notifications."
+      footer={whyLine("assigned", show)}
+      settingsLink={settings ? SETTINGS_LINK : undefined}
     >
       <Text style={emailStyles.text}>
         {by ? `${by} assigned this show to you.` : "This show was assigned to you."} It is in your
@@ -40,6 +44,7 @@ export const template = {
   subject: (d) => `Assigned to you: ${d["client"] ?? "a show"}${d["show"] ? `, ${d["show"]}` : ""}`,
   displayName: "Show assigned to you",
   previewData: {
+    settings: true,
     show: "CES 2027",
     client: "Sample Co.",
     due: "Dec 18, 2026",

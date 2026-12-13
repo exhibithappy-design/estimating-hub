@@ -1684,7 +1684,10 @@ async function sync(): Promise<void> {
   if (!ctx) return;
   syncedSeq = editSeq;
   const st = bridge().get();
-  quiet(() => localStorage.setItem(MODE_KEY, st.DMODE));
+  // During a guided tour Sample data is on only for the tour: what this browser remembers is
+  // the setting the tour goes back to.
+  const tourBack = document.documentElement.dataset["ehTourBack"];
+  quiet(() => localStorage.setItem(MODE_KEY, tourBack ?? st.DMODE));
   for (const { dataset, set } of setsOf(st)) {
     if (!mayWrite(dataset)) continue;
     await syncRecords(dataset, set);

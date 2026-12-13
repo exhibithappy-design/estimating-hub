@@ -78,11 +78,14 @@ export function EmailLayout({
   heading,
   children,
   footer,
+  settingsLink,
 }: {
   preview: string;
   heading: string;
   children: ReactNode;
   footer?: string;
+  /** Settings > Notifications, for a reader who has an account. */
+  settingsLink?: string | undefined;
 }) {
   return (
     <Html lang="en" dir="ltr">
@@ -150,7 +153,19 @@ export function EmailLayout({
             {children}
           </Container>
           <Container style={{ maxWidth: "520px", padding: "20px 32px 0" }}>
-            {footer ? <Text style={{ ...small, margin: "0 0 8px" }}>{footer}</Text> : null}
+            {footer ? (
+              <Text style={{ ...small, margin: "0 0 8px" }}>
+                {footer}
+                {settingsLink ? (
+                  <>
+                    {" "}
+                    <Link href={settingsLink} style={{ ...small, textDecoration: "underline" }}>
+                      Change your email settings
+                    </Link>
+                  </>
+                ) : null}
+              </Text>
+            ) : null}
             <Text style={small}>
               <Link href={SITE} style={{ ...small, textDecoration: "underline" }}>
                 estimating.exhibithappy.com

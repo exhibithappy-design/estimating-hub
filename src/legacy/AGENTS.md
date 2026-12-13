@@ -78,3 +78,10 @@
 - The marks, the Accept controls, the sidebar count and the block on issuing are in `public/legacy/hub-app.js` (`aiLine`, `aiOpen`, `aiAccept`, `aiAcceptStep`, `aiNav`, `aiPaint`; guards in `issue` and `issueNow`), styled in `hub-2.css`. Why: the MCP engine runs the same file, so the app and the tools agree on what a line is.
 - `aiPaint()` runs after every draw and finds a line by the `data-k` of its inputs; a marked line with no input on the step is listed under the step's heading with its own Accept. Why: every marked line must have an Accept control.
 - Accepting is done only in the app. Why: Alex's decision; the connector has no accept tool.
+
+## Dec 13 additions
+
+- Feedback screenshots: the prototype's form (`fbAdd`, `fbSubmit`, `fbPaint`) asks `window.EH_fbShots` (`feedback-shots.ts`, limits in `feedback-shots-rules.ts`) to check, upload and fetch images; they live in the private `feedback-shots` bucket under `<user id>/<note id>/`, and the note's `doc.shots` holds the paths. Why: only the sender and admins may open them, and a note is sent with all its images or not at all.
+- A guided tour switches Sample data on in `tourStart` and back in `tourEnd`; while it runs `document.documentElement.dataset.ehTourBack` holds the setting to return to, and `sync()` remembers that one. Why: a tour must never leave a browser on the sample set, and never touches live data.
+- "New here? Take the tour." (`tour-prompt.ts`) is decided by `tourOfferDue` from the account's own metadata (`getUser`, not the cached session) and marks `tour_offered` once shown. Why: once per person, on any browser, and only after "Set your own password".
+- App emails: `EMAIL_ESSENTIAL` names the kinds sent without the email service's unsubscribe link; the service allows that only for an email the reader needs to complete or keep a record of something. Templates never add an unsubscribe link of their own. A contact's `emails: false` (the switch in Settings > Cross-department) stops every app email to that person.

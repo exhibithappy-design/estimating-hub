@@ -4,8 +4,10 @@
 // as classic scripts so they share one global scope.
 
 import { hasSession, installAuthHooks, prepareSession } from "./auth";
+import { installFeedbackShots } from "./feedback-shots";
 import { installStorage } from "./storage";
 import { todayIn, withToday } from "./today";
+import { offerTourOnce } from "./tour-prompt";
 
 const BASE = "/legacy/";
 const STYLES = ["hub-1.css", "hub-2.css", "hub-3.css", "hub-4.css"] as const;
@@ -147,8 +149,11 @@ async function start(): Promise<void> {
   await runScriptsLikeParser(() => {
     installAuthHooks();
     installStorage();
+    installFeedbackShots();
     return true;
   });
+  // After the first draw: the first sign-in tour card, once per person.
+  if (hasSession()) void offerTourOnce().catch((error: unknown) => console.error(error));
 }
 
 // Nothing a public page does may read or change what this browser keeps for the Hub itself,

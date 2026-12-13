@@ -1,8 +1,11 @@
 import { Text } from "@react-email/components";
 import { EmailAction, EmailFacts, EmailLayout, emailStyles } from "./brand";
+import { SETTINGS_LINK, whyLine } from "@/lib/app-email-rules";
 import type { TemplateEntry } from "./registry";
 
 interface Props {
+  /** The reader has an account, so the footer links to their email settings. */
+  settings?: boolean;
   show?: string;
   client?: string;
   version?: string;
@@ -14,12 +17,24 @@ interface Props {
   link?: string;
 }
 
-function Email({ show, client, version, estimator, quoted, lowest, month, reason, link }: Props) {
+function Email({
+  show,
+  client,
+  version,
+  estimator,
+  quoted,
+  lowest,
+  month,
+  reason,
+  link,
+  settings,
+}: Props) {
   return (
     <EmailLayout
       preview={`${client ?? "A show"} is priced below the lowest price`}
       heading="A price needs your approval"
-      footer="You get this because you are an admin. Turn it off in Settings, Notifications."
+      footer={whyLine("approval", show)}
+      settingsLink={settings ? SETTINGS_LINK : undefined}
     >
       <Text style={emailStyles.text}>
         {estimator ?? "An estimator"} priced {version ?? "a version"} below the lowest price
@@ -47,6 +62,7 @@ export const template = {
     `Needs your approval: ${d["client"] ?? "a show"}${d["show"] ? `, ${d["show"]}` : ""}`,
   displayName: "Needs your approval",
   previewData: {
+    settings: true,
     show: "CES 2027",
     client: "Sample Co.",
     version: "v2",

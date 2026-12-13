@@ -240,7 +240,8 @@ describe("lines the rate card cannot price, and double time", () => {
   });
   it("blocks issuing, and accepting every step does not clear them", async () => {
     const { e } = await run();
-    for (const step of ["av", "rental-misc", "furniture", "i-and-d", "gc", "logos"]) e.acceptStep(ref(), step);
+    for (const step of ["av", "rental-misc", "furniture", "i-and-d", "gc", "logos"])
+      e.acceptStep(ref(), step);
     expect(e.needs(ref())).toHaveLength(10);
     expect(e.issueBlock(ref())).toMatch(/9 lines need a price, 1 double-time line needs a rate/);
   });

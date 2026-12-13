@@ -172,3 +172,16 @@ export function ownPasswordProblem(current: string, next: string): string | null
   if (next === current) return "Choose a password different from the one you signed in with.";
   return null;
 }
+
+/** The mark on an account once "New here? Take the tour." has been shown to its person. */
+export const TOUR_OFFERED_MARK = "tour_offered";
+
+/**
+ * Should the first sign-in tour card be shown? Once per person: until the account carries the
+ * mark, and only after "Set your own password" has been answered.
+ */
+export function tourOfferDue(metadata: unknown): boolean {
+  if (ownPasswordPending(metadata)) return false;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return true;
+  return (metadata as Record<string, unknown>)[TOUR_OFFERED_MARK] !== true;
+}

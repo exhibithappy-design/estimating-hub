@@ -5127,9 +5127,14 @@ function openNote(id){ const n = NOTES.find(x=>x.id===id); if (!n) return; n.rea
   if (n.link && n.link.wb && WBK[n.link.wb]) openWb(n.link.wb); else if (n.link && n.link.proj) openProj(n.link.proj); else if (n.link && n.link.rates) { S.rtab = n.link.rates; home('rates'); } else render(); }
 function notePanel(){ if (!S.npanel) return ''; const unread = NOTES.filter(n=>!n.read).length;
   const when = iso => { const d = /T(16|18|15):00:00Z$/.test(iso) ? daysSince(iso.slice(0,10)) : Math.round((Date.now() - new Date(iso))/864e5); return d<=0 ? new Date(iso).toLocaleTimeString('en-US',{hour:'numeric', minute:'2-digit'}) : d===1 ? 'Yesterday' : dshort(iso.slice(0,10)); };
-  return `<div class="popscrim" onclick="S.npanel=false;render()"></div><section class="npanel" role="dialog" aria-label="Notifications" style="left:${window.innerWidth<760?16:Math.min((S.npx||272)+12, window.innerWidth-396)}px"><header><b>Notifications</b><span class="nacts"><button class="btn sm" ${unread?'':'disabled'} onclick="NOTES.forEach(n=>n.read=true);scheduleSave();render()">${ico('check')} Mark all as read</button><button class="btn sm" ${NOTES.length?'':'disabled'} onclick="NOTES.length=0;scheduleSave();render()">${ico('trash')} Clear all</button></span></header>
-    <div class="nlistp">${NOTES.length ? NOTES.map(n=>`<button class="nitem ${n.read?'':'unread'} k-${n.kind}" onclick="openNote('${n.id}')"><span class="nic">${ico(NICON[n.kind]||'spark')}</span><span><span class="ntext">${n.text}</span><small>${when(n.at)}</small></span></button>`).join('') : '<div class="empty">All clear.</div>'}</div>
+  // A pop-up above the bell: anchored to it, opening upward, kept on screen.
+  const bell = document.querySelector('#side .side-bell'), r = bell ? bell.getBoundingClientRect() : null, vw = window.innerWidth, vh = window.innerHeight, wd = Math.min(400, vw - 24);
+  const pos = r && r.width ? `left:${Math.round(Math.max(12, Math.min(r.left, vw - wd - 12)))}px;bottom:${Math.round(Math.max(12, vh - r.top + 8))}px;max-height:${Math.round(Math.max(160, Math.min(vh * .6, r.top - 20)))}px` : `left:12px;bottom:16px;max-height:${Math.round(vh * .6)}px`;
+  return `<div class="popscrim" onclick="S.npanel=false;render()"></div><section class="npanel npop" role="dialog" aria-label="Notifications" style="${pos}"><header><b>Notifications</b><span class="nacts"><button class="icon-btn nact" ${unread?'':'disabled'} onclick="NOTES.forEach(n=>n.read=true);scheduleSave();render()" aria-label="Mark all as read" title="Mark all as read">${ico('check')}</button><button class="icon-btn nact" ${NOTES.length?'':'disabled'} onclick="NOTES.length=0;scheduleSave();render()" aria-label="Clear all" title="Clear all">${ico('trash')}</button></span></header>
+    <div class="nlistp">${NOTES.length ? NOTES.map(n=>`<button class="nitem ${n.read?'':'unread'} k-${n.kind}" onclick="openNote('${n.id}')"><span class="nic">${ico(NICON[n.kind]||'spark')}</span><span class="nbody"><span class="ntext">${n.text}</span><small>${when(n.at)}</small></span>${n.read?'':'<span class="ndot" aria-label="Unread"></span>'}</button>`).join('') : '<div class="empty">You&#39;re all caught up.</div>'}</div>
 </section>`; }
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && S.npanel && !e.handledEsc) { e.handledEsc = true; S.npanel = false; render(); } }, true);
+window.addEventListener('resize', ()=>{ if (S.npanel) render(); });
 
 // ---------- Team output: measure, do not manage ----------
 function weekStart(iso){ const d = new Date(iso+'T12:00:00'); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return isoOf(d); }
@@ -5446,8 +5451,10 @@ function tourPick(){ S.umenu = false; S.npanel = false; const L = tourList(); if
 function tourPickModal(){ return `<div class="mscrim" onclick="if(event.target===this){S.tourPick=false;render()}"><div class="modal tourpick" role="dialog" aria-modal="true" aria-label="Take a tour"><div class="mhead"><h2>Take a tour</h2><button class="xbtn" onclick="S.tourPick=false;render()" aria-label="Close">${ico('x')}</button></div>
   <div class="mbody">${tourList().map(([k,t])=>{ const chs = [...new Set(t.steps.map(x=>x.ch).filter(Boolean))];
     return `<div class="tpkw"><button class="tpk" onclick="tourStart('${k}')"><span class="tpkp">${ico('play')}</span><span><b>${t.name}</b><small>${t.who} &#183; ${t.steps.length} stops, about ${Math.max(2, Math.round(t.steps.length*0.3))} minutes</small></span></button>${chs.length?`<div class="tpch"><span class="lbl">Or start at</span>${chs.map(c=>`<button onclick="tourStart('${k}', ${t.steps.findIndex(x=>x.ch===c)})">${esc(c)}</button>`).join('')}</div>`:''}</div>`; }).join('')}</div></div></div>`; }
-function tourStart(k, i0=0){ S.tourPick = false; flushSave();
-  TOUR = {k, i:i0, prev:{layer:S.layer, page:S.page, wbId:W && W.id, tab:S.tab, qview:S.qview, stab:S.stab, scroll:window.scrollY}};
+function tourStart(k, i0=0){ S.tourPick = false; flushSave(); if (TOUR) return;
+  TOUR = {k, i:i0, prev:{layer:S.layer, page:S.page, wbId:W && W.id, tab:S.tab, qview:S.qview, stab:S.stab, scroll:window.scrollY, dmode:DMODE}};
+  // A tour always runs on sample data, and puts the setting back when it ends. The setting to go back to is also left on the page, so it is the one this browser remembers.
+  if (DMODE!=='sample') { document.documentElement.dataset.ehTourBack = DMODE; setDataMode('sample'); toast('Sample data is on for the tour. It goes back when the tour ends.'); }
   const bar = document.createElement('div'); bar.id = 'ehtourbar'; bar.setAttribute('role','region'); bar.setAttribute('aria-label','Guided tour');
   const hl = document.createElement('div'); hl.id = 'ehtourhl'; hl.setAttribute('aria-hidden','true');
   document.body.append(bar, hl); document.documentElement.classList.add('ehtouring'); document.addEventListener('keydown', tourKey, true); tourShow(); }
@@ -5475,6 +5482,7 @@ function tourEnd(){ if (!TOUR) return; const pv = TOUR.prev; cancelAnimationFram
   ['ehtourbar','ehtourhl'].forEach(id=>{ const n = document.getElementById(id); if (n) n.remove(); });
   document.documentElement.classList.remove('ehtouring'); document.documentElement.style.removeProperty('--ehtbh'); document.removeEventListener('keydown', tourKey, true);
   S.qview = pv.qview; S.stab = pv.stab;
+  if (pv.dmode && pv.dmode!==DMODE) { setDataMode(pv.dmode); toast(pv.dmode==='sample' ? 'Tour ended.' : 'Tour ended. Sample data is off again.'); } delete document.documentElement.dataset.ehTourBack;
   if (pv.layer==='wb' && pv.wbId && WBK[pv.wbId]) { if (!W || W.id!==pv.wbId) openWb(pv.wbId); go(pv.tab); } else home(pv.page || 'dash');
   requestAnimationFrame(()=>window.scrollTo({top:pv.scroll||0})); }
 
@@ -6012,12 +6020,12 @@ function setContacts(){ const C = dirInit().contacts, tab = S.ctab || 'Designer'
     <div class="seg ctabs">${CROLES.map(r=>`<button class="${r===tab?'on':''}" onclick="S.ctab='${r}';S.newC=null;S.delC=null;render()">${r}s <b>${C.filter(c=>c.role===r && c.active!==false).length}</b></button>`).join('')}</div>
     ${N?`<div class="card addmem"><div class="addrow">${avCell(N.avatar, N.name, 'new', 'newC')}<div class="amgrid"><span class="lbl">Name</span>${cellT('nc.name', N.name, `S.newC.name=this.value`, 'Full name')}<span class="lbl">Email</span>${cellT('nc.email', N.email, `S.newC.email=this.value`, 'name@exhibithappy.com')}</div></div>
       <div class="row-a" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="S.newC=null;render()">Cancel</button><button class="btn dk" onclick="addContact('${tab}')">Add ${tab.toLowerCase()}</button></div></div>`:''}
-    <div class="card" style="padding:0"><div class="tw flat"><table class="settb ctb"><thead><tr><th class="cavc"></th><th>Name</th><th>Email</th>${tab!=='Designer'?'<th>Team</th>':''}<th class="r">Open jobs</th><th></th></tr></thead><tbody>
+    <div class="card" style="padding:0"><div class="tw flat"><table class="settb ctb"><thead><tr><th class="cavc"></th><th>Name</th><th>Email</th>${tab!=='Designer'?'<th>Team</th>':''}<th class="r">Open jobs</th><th class="c">Emails</th><th></th></tr></thead><tbody>
       ${L.length?L.map(c=>{ const i = C.indexOf(c), n = contactJobs(c).length, del = S.delC===c.id;
-        return `<tr class="${c.active===false?'off':''}"><td class="cavc">${avCell(c.avatar, c.name, c.id)}</td><td>${cellT('ct.'+i+'.name', c.name, `setContact(${i},'name',this.value)`)}</td><td>${cellT('ct.'+i+'.email', c.email||'', `setContact(${i},'email',this.value)`, 'Email')}</td>${tab!=='Designer'?`<td class="w180">${selIn('ctt.'+i, repTeam(c.name), REP_TEAMS, `setRepTeam('${A(c.name)}', this.value)`)}</td>`:''}<td class="r num">${n}</td>
+        return `<tr class="${c.active===false?'off':''}"><td class="cavc">${avCell(c.avatar, c.name, c.id)}</td><td>${cellT('ct.'+i+'.name', c.name, `setContact(${i},'name',this.value)`)}</td><td>${cellT('ct.'+i+'.email', c.email||'', `setContact(${i},'email',this.value)`, 'Email')}</td>${tab!=='Designer'?`<td class="w180">${selIn('ctt.'+i, repTeam(c.name), REP_TEAMS, `setRepTeam('${A(c.name)}', this.value)`)}</td>`:''}<td class="r num">${n}</td><td class="c"><label class="tgl ctem" title="${c.emails===false?'Emails are off for':'The Hub emails'} ${esc(c.name)}"><input type="checkbox" aria-label="Emails to ${esc(c.name)}" ${c.emails===false?'':'checked'} onchange="setContact(${i},'emails',this.checked)"><i></i></label></td>
         <td class="r ctact">${del ? `<span class="cdel"><span class="sm">${n ? `On ${n} open job${n===1?'':'s'}. They keep the name.` : 'Delete for good?'}</span><button class="btn sm" onclick="S.delC=null;render()">Cancel</button><button class="btn sm danger" onclick="delContact('${c.id}')">Delete</button></span>`
-          : `<button class="linkbtn sm" onclick="setContact(${i},'active',${c.active===false})">${c.active===false?'Reactivate':'Deactivate'}</button><button class="linkbtn sm dl" onclick="S.delC='${c.id}';render()">Delete</button>`}</td></tr>`; }).join(''):`<tr><td colspan="5" class="mut">No ${tab.toLowerCase()}s yet. Add the first one.</td></tr>`}</tbody></table></div></div>
-    <p class="mut sm" style="margin:10px 2px 0">Deactivate takes someone off the pickers and leaves them on the jobs they already have. Delete removes them from the list. Jobs they were on keep their name.</p>`; }
+          : `<button class="linkbtn sm" onclick="setContact(${i},'active',${c.active===false})">${c.active===false?'Reactivate':'Deactivate'}</button><button class="linkbtn sm dl" onclick="S.delC='${c.id}';render()">Delete</button>`}</td></tr>`; }).join(''):`<tr><td colspan="6" class="mut">No ${tab.toLowerCase()}s yet. Add the first one.</td></tr>`}</tbody></table></div></div>
+    <p class="mut sm" style="margin:10px 2px 0">Deactivate takes someone off the pickers and leaves them on the jobs they already have. Delete removes them from the list. Jobs they were on keep their name. Emails off stops the Hub's job emails to that person (room published, client confirmed, room expiring).</p>`; }
 function setRepTeam(n, t){ dirInit().contacts.filter(c=>c.name===n).forEach(c=>{ c.team = t; }); commit(); toast(`${n} is in ${t}.`); }
 // Open jobs a contact is on
 const contactJobs = c => PROJ.filter(p=>isOpen(p) && (p[CROLE_KEY[c.role]]===c.name || (c.role==='Designer' && p.designer===c.name) || (c.role==='Account manager' && !p.am && p.rep===c.name)));
@@ -6039,13 +6047,31 @@ const FB_CATS = ['Bug', 'Idea', 'Pricing or rates', 'Proposal or the proposal ro
 const FB_ST = [['open','Open'],['wip','In progress'],['done','Resolved']];
 function openFeedback(){ const area = S.layer==='wb' && W ? `${(TABS.find(t=>t[0]===S.tab)||[0,'Workbook'])[1]}, ${projOf(W).client} v${W.vno}` : (HOME_PAGES.find(p=>p[0]===S.page)||[0, S.page==='settings'?'Settings':'Home'])[1];
   S.fbForm = {cat:'General', area, wb:S.layer==='wb'&&W?W.id:null, title:'', desc:''}; S.umenu = false; S.npanel = false; home('feedback'); }
-function fbSubmit(){ const F = S.fbForm; if (!F.title.trim()) { toast('Add a short title.'); return; } if (!F.desc.trim()) { toast('Say what happened, or what you would like to see.'); return; }
-  dirInit().feedback.unshift({id:'f'+Date.now().toString(36), by:ME.name, role:ME.role, cat:F.cat, area:F.area, wb:F.wb, title:F.title.trim(), desc:F.desc.trim(), at:new Date().toISOString(), status:'open'});
+// Screenshots on a note: paste, drop or attach. Held here until the note is sent, then stored privately (window.EH_fbShots, the Cloud adapter): only the sender and admins can open them.
+let FB_FILES = []; const FB_URL = {}, FB_WAIT = {};
+function fbAdd(files){ const L = [...(files||[])].filter(Boolean); if (!L.length) return; const K = window.EH_fbShots; if (!K) { toast('Screenshots are saved only when you are signed in.'); return; } let bad = '';
+  L.forEach(f=>{ const why = K.problem(f, FB_FILES.length); if (why) { bad = bad || why; return; } FB_FILES.push({id:'s'+Math.random().toString(36).slice(2,8), file:f, src:URL.createObjectURL(f)}); });
+  if (bad) toast(bad); render(); }
+function fbDrop(id){ const i = FB_FILES.findIndex(x=>x.id===id); if (i<0) return; URL.revokeObjectURL(FB_FILES[i].src); FB_FILES.splice(i, 1); render(); }
+document.addEventListener('paste', e=>{ if (S.layer!=='home' || S.page!=='feedback') return; const F = [...((e.clipboardData||{}).files||[])].filter(f=>/^image\//.test(f.type)); if (!F.length) return; e.preventDefault(); fbAdd(F); });
+const fbShots = f => (f.shots||[]).length ? `<div class="fbshots">${f.shots.map(p=>`<button type="button" class="fbshot" onclick="fbView(this.firstElementChild.dataset.fbshot)" aria-label="Open screenshot full size" title="Open full size"><img data-fbshot="${esc(p)}" alt="Screenshot"></button>`).join('')}</div>` : '';
+function fbPaint(){ const K = window.EH_fbShots; document.querySelectorAll('img[data-fbshot]').forEach(img=>{ if (img.getAttribute('src')) return; const p = img.dataset.fbshot; if (FB_URL[p]) { img.src = FB_URL[p]; return; } if (!K) return;
+  (FB_WAIT[p] = FB_WAIT[p] || K.url(p)).then(u=>{ if (!u) return; FB_URL[p] = u; document.querySelectorAll('img[data-fbshot]').forEach(i2=>{ if (i2.dataset.fbshot===p && !i2.getAttribute('src')) i2.src = u; }); }).catch(()=>{ delete FB_WAIT[p]; }); }); }
+function fbView(p){ const u = FB_URL[p]; if (!u) return; fbViewClose(); const d = document.createElement('div'); d.className = 'fbview'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Screenshot'); d.onclick = fbViewClose;
+  const i = document.createElement('img'); i.src = u; i.alt = 'Screenshot, full size'; d.appendChild(i); const b = document.createElement('button'); b.type = 'button'; b.className = 'fbviewx'; b.setAttribute('aria-label', 'Close'); b.innerHTML = ico('x'); d.appendChild(b); document.body.appendChild(d); }
+function fbViewClose(){ const d = document.querySelector('.fbview'); if (d) d.remove(); }
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && document.querySelector('.fbview')) { e.handledEsc = true; e.stopPropagation(); fbViewClose(); } }, true);
+async function fbSubmit(){ const F = S.fbForm; if (S.fbBusy) return; if (!F.title.trim()) { toast('Add a short title.'); return; } if (!F.desc.trim()) { toast('Say what happened, or what you would like to see.'); return; }
+  const id = 'f'+Date.now().toString(36); let shots = [];
+  if (FB_FILES.length) { if (!window.EH_fbShots) { toast('Screenshots are saved only when you are signed in.'); return; } S.fbBusy = true; render();
+    try { shots = await window.EH_fbShots.put(id, FB_FILES.map(x=>x.file)); } catch(e) { S.fbBusy = false; render(); toast('The screenshots could not be saved, so nothing was sent. Try again.'); return; } S.fbBusy = false; }
+  dirInit().feedback.unshift({id, by:ME.name, role:ME.role, cat:F.cat, area:F.area, wb:F.wb, title:F.title.trim(), desc:F.desc.trim(), at:new Date().toISOString(), status:'open', ...(shots.length?{shots}:{})});
+  FB_FILES.forEach(x=>URL.revokeObjectURL(x.src)); FB_FILES = [];
   notify('assistant', `${ME.name} sent feedback: ${esc(F.title.trim())}`, null); S.fbForm = {...F, title:'', desc:''}; commit(); toast('Thanks. Alex gets this right away. In V3 it also lands in his email.'); }
 function fbStatus(id, st){ const f = dirInit().feedback.find(x=>x.id===id); if (f) { f.status = st; commit(); } }
 const fbWhen = iso => new Date(iso).toLocaleDateString('en-US', {month:'short', day:'numeric'});
 function fbItem(f, admin){ return `<div class="fbi"><div class="fbh"><b>${esc(f.title)}</b><span class="tag ${f.status==='done'?'synced':f.status==='wip'?'check':'pk'}">${(FB_ST.find(s=>s[0]===f.status)||[0,'Open'])[1]}</span></div>
-  <p>${esc(f.desc)}</p><div class="fbm"><span>${esc(f.cat)}</span><span>${esc(f.area||'Not specified')}</span>${admin?`<span>${esc(f.by)}, ${esc(f.role)}</span>`:''}<span>${fbWhen(f.at)}</span>
+  <p>${esc(f.desc)}</p>${fbShots(f)}<div class="fbm"><span>${esc(f.cat)}</span><span>${esc(f.area||'Not specified')}</span>${admin?`<span>${esc(f.by)}, ${esc(f.role)}</span>`:''}<span>${fbWhen(f.at)}</span>
   ${admin&&isAdminish()?`<span class="fbst">${selIn('fbs.'+f.id, f.status, FB_ST, `fbStatus('${f.id}', this.value)`)}</span>`:''}</div></div>`; }
 function fbInbox(inSettings){ const F = dirInit().feedback, fl = S.fbf || {role:'', cat:'', st:''};
   const L = F.filter(f=>(!fl.role || f.role===fl.role) && (!fl.cat || f.cat===fl.cat) && (!fl.st || f.status===fl.st));
@@ -6063,7 +6089,10 @@ function feedbackView(hh){ const F = dirInit().feedback, mine = F.filter(f=>f.by
       <div class="fbf2"><label><span class="lbl">Category</span>${selIn('fb.cat', Fm.cat, FB_CATS, `S.fbForm.cat=this.value;render()`)}</label><label><span class="lbl">App area <i class="mut">(filled in for you)</i></span>${selIn('fb.area', Fm.area, areas, `S.fbForm.area=this.value;render()`)}</label></div>
       <label class="fbl"><span class="lbl">Title</span>${cellT('fb.title', Fm.title, `S.fbForm.title=this.value`, 'A short summary')}</label>
       <label class="fbl"><span class="lbl">Description</span><textarea class="in" data-k="fb.desc" rows="6" placeholder="What happened, or what would you like to see?" oninput="S.fbForm.desc=this.value">${esc(Fm.desc)}</textarea></label>
-      <div class="row-a" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" onclick="fbSubmit()">${ico('send')} Send feedback</button></div></div></div>`; }
+      <div class="fbdrop" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="event.preventDefault();this.classList.remove('over');fbAdd(event.dataTransfer.files)">
+        ${FB_FILES.length?`<div class="fbshots">${FB_FILES.map(x=>`<span class="fbshot new"><img src="${x.src}" alt="Screenshot to send"><button type="button" class="fbx" onclick="fbDrop('${x.id}')" aria-label="Remove this screenshot" title="Remove">${ico('x')}</button></span>`).join('')}</div>`:''}
+        <div class="fbadd"><label class="btn sm" tabindex="0">${ico('clip')} Attach image<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden onchange="fbAdd(this.files);this.value=''"></label><span class="mut sm">Paste a screenshot, drop an image here, or attach one. Up to 5 images, 5 MB each.${FB_FILES.length?` ${FB_FILES.length} of 5 added.`:''}</span></div></div>
+      <div class="row-a" style="justify-content:flex-end;margin-top:14px"><button class="btn primary" ${S.fbBusy?'disabled':''} onclick="fbSubmit()">${ico('send')} ${S.fbBusy?'Sending':'Send feedback'}</button></div></div></div>`; }
 
 // =====================================================================
 // Dashboard: one person's home base. Everything here is read from the
@@ -6616,7 +6645,9 @@ const median = a => { const b=[...a].sort((x,y)=>x-y); const m=b.length>>1; retu
 const vpct = (e,a) => (a-e)/e;
 const vtag = v => `<span class="tag ${v>0.05?'check':v<-0.02?'synced':''} num">${v>=0?'+':''}${(v*100).toFixed(0)}%</span>`;
 const fsel = (k, list) => `<select class="in" data-k="f.${k}" aria-label="${k}" onchange="setF('${k}', this.value)">${list.map(v=>{const [val,l]=Array.isArray(v)?v:[v,v]; return `<option value="${esc(val)}" ${S[k]===val?'selected':''}>${esc(l)}</option>`;}).join('')}</select>`;
-const askClaude = ph => `<form class="ask" onsubmit="event.preventDefault();toast('Prototype: in V3 this goes to Claude, which works the app through its connector')">${ico('spark')}<input class="in" data-k="ask" placeholder="${esc(ph)}" aria-label="Ask Claude"><button class="btn primary">Ask Claude</button></form>`;
+// The AI bar opens the Chip panel with what was typed as the first message; with nothing typed, the suggestion shown in the bar.
+function askChip(f){ const i = f.querySelector('input'), t = (i.value||'').trim() || f.dataset.ph || ''; if (!t) return; i.value = ''; AG.open = true; AG.focus = true; AG.draft = t; agPaint(); agSend(); }
+const askClaude = ph => `<form class="ask" data-ph="${esc(ph)}" onsubmit="event.preventDefault();askChip(this)">${ico('spark')}<input class="in" data-k="ask" placeholder="${esc(ph)}" aria-label="Ask Chip"><button class="btn primary">Ask Chip</button></form>`;
 
 // ---------- rate card editor ----------
 const RTABLES = [
@@ -7005,7 +7036,7 @@ function render(){
   const ae = document.activeElement; const fk = ae && ae.dataset ? ae.dataset.k : null; const selS = ae && 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
   document.documentElement.setAttribute('data-eh', UI.theme);
   if (S.layer==='home') renderHome(); else renderWb();
-  aiPaint();
+  aiPaint(); fbPaint();
   document.documentElement.classList.toggle('pubopen', !!S.pub);
   document.getElementById('tbar').innerHTML = tbar(); enhance(); agPaint(); timeSync(); if (typeof growAll==='function') growAll();
   // Keep scroll where it was, and do not replay the open animation when a modal is only re-drawn
@@ -7025,6 +7056,7 @@ function route(){ const h=location.hash.slice(1); let m;
   if ((m = h.match(/^wb-(w\d+)-(.+)$/)) && WBK[m[1]] && TABS.some(t=>t[0]===m[2])) { S.layer='wb'; S.wbId=m[1]; W=WBK[m[1]]; S.projId=W.pid; S.tab=m[2]; }
   else if ((m = h.match(/^project-(p\d+)$/)) && PROJ.some(p=>p.id===m[1])) { S.layer='home'; S.page='project'; S.projId=m[1]; }
   else if ((m = h.match(/^client-(.+)$/)) && PROJ.some(p=>slug(p.client)===m[1])) { S.layer='home'; S.page='client'; S.clientId=PROJ.find(p=>slug(p.client)===m[1]).client; }
+  else if (h==='settings-notifications') { S.layer='home'; S.page='settings'; S.stab='notifications'; }
   else if (HOME_PAGES.some(p=>p[0]===h) && h!=='project' && h!=='client' && (!['output','manage','time'].includes(h) || can('team.output'))) { S.layer='home'; S.page=h==='team'?'output':h; }
   else { S.layer='home'; S.page='dash'; } }
 window.addEventListener('hashchange', ()=>{ route(); render(); });

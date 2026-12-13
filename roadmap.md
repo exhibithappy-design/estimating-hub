@@ -102,6 +102,15 @@
 - [x] Checked on screen as Alex on a sample draft with every save stopped, light and dark; 151 tests.
 - [ ] Furniture and Puck Lights get no suggestion: the rate card has no furniture prices and no light row on Rental Misc (for Alex to decide whether to add rows).
 - [ ] Double-time rate on the rate card (waits on Alex and Melissa).
-- [ ] Also at zero until someone fills them in, not flagged: pick points on GC (rate from the show kit) and the 3D logo objects with no letter count (for Alex to decide).
-- [ ] Items 1 to 5 of the note (notification pop-up, feedback screenshots, tour on sample data, first sign-in tour prompt, app email headers) wait on Alex's word.
+- [x] Pick points and 3D logo objects are flagged too (Alex, Dec 13).
+- [x] Items 1 to 5 of the note: done Dec 13 (see below).
 - [ ] Publish, so the connector and the live app have the fixes.
+
+# Dec 13: six-item note, pick points and logos, Ask Chip
+
+- [x] Pick points with no rate and 3D logo objects with no letter count are "Needs a price" (10809: 9 lines, 1 double-time). Published.
+- [x] Built and checked on screen: notification pop-up above the bell, feedback screenshots, tours on sample data, first sign-in tour card, Ask Chip bar, Emails switch per person, email footer line.
+- [x] Alex's answer (Dec 13): unsubscribe link and header off where the email service allows it: "Needs your approval" and "Client confirmed options". The other three are notices and reminders, which the service sends only with its link.
+- [ ] For Alex to decide: the three emails that keep the link (show assigned, room published, room expires).
+- [x] The check's feedback note, its notification and its four images removed by id; Liz's first sign-in marks put back.
+- [ ] Still "Claude" on screen, left as is: "Claude's read" (Timeline, Estimates vs actuals), the New project hint, Fast Lane text, "Filled by Claude".

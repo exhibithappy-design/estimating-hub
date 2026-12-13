@@ -23,6 +23,21 @@ export const EMAIL_TOGGLE: Record<EmailKind, string> = {
 };
 
 /**
+ * Emails sent without the email service's unsubscribe link and header. The service allows that
+ * only for an email its reader needs in order to complete, or keep a record of, something they
+ * or the person they deal with started: an admin's approval of a price, and what the client
+ * confirmed. Notices and reminders keep the link; that is the service's rule, not a choice here.
+ * The person's own switch in Settings > Notifications still stops any of the five.
+ */
+export const EMAIL_ESSENTIAL: Record<EmailKind, boolean> = {
+  assigned: false,
+  approval: true,
+  room: false,
+  confirmed: true,
+  expiring: false,
+};
+
+/**
  * While this is a list, nobody outside it is emailed. Alex (Dec 12, 2026): only him until he
  * says so. Set it to null to let the emails go to the team.
  */
@@ -39,6 +54,8 @@ export interface Person {
   admin: boolean;
   /** Their saved choices; a key set to false is off. People without an account have none. */
   notify: Record<string, unknown>;
+  /** An admin switched this person's emails off in Settings > Cross-department. */
+  emailsOff?: boolean;
 }
 
 export type HeldWhy = "off" | "no-email" | "not-company" | "held";
@@ -59,7 +76,7 @@ export function heldWhy(
   const email = person.email.trim().toLowerCase();
   if (!email) return "no-email";
   if (!COMPANY.test(email)) return "not-company";
-  if (!wants(person.notify, kind)) return "off";
+  if (person.emailsOff || !wants(person.notify, kind)) return "off";
   if (onlyTo && !onlyTo.some((a) => a.toLowerCase() === email)) return "held";
   return null;
 }
@@ -174,6 +191,16 @@ export function daysAfter(today: string, days: number): string {
 export const EXPIRY_NOTICE_DAYS = 3;
 
 const HUB = "https://estimating.exhibithappy.com";
+/** Settings > Notifications, where a person with an account switches each email on or off. */
+export const SETTINGS_LINK = `${HUB}/#settings-notifications`;
+
+/** The line under every app email that says why it came. Opting out stays in the app. */
+export function whyLine(kind: EmailKind, show: string | undefined): string {
+  const name = show?.trim() || "this show";
+  return kind === "approval"
+    ? `You're getting this because you're an admin and ${name} needs an approval.`
+    : `You're getting this because you're on the job team for ${name}.`;
+}
 export const showLink = (projectId: string): string => `${HUB}/#project-${projectId}`;
 export const dealLink = (versionId: string): string => `${HUB}/#wb-${versionId}-deal`;
 export const roomLink = (slug: string): string => `https://proposal.exhibithappy.com/${slug}`;

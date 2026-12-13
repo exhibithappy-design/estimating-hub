@@ -166,3 +166,14 @@ describe("set your own password, first sign-in", () => {
     expect(ownPasswordProblem("Given1234", "Another5678")).toBeNull();
   });
 });
+
+describe("first sign-in tour card", () => {
+  it("is shown once per person, after Set your own password", async () => {
+    const { tourOfferDue } = await import("@/legacy/auth-rules");
+    expect(tourOfferDue({})).toBe(true);
+    expect(tourOfferDue(null)).toBe(true);
+    expect(tourOfferDue({ set_own_password: true })).toBe(false);
+    expect(tourOfferDue({ set_own_password: false })).toBe(true);
+    expect(tourOfferDue({ tour_offered: true })).toBe(false);
+  });
+});

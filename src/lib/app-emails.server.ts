@@ -12,6 +12,7 @@ import {
   daysAfter,
   dayText,
   dealLink,
+  EMAIL_ESSENTIAL,
   EMAIL_TEAM,
   EMAIL_TEMPLATE,
   EXPIRY_NOTICE_DAYS,
@@ -75,20 +76,28 @@ async function directory(): Promise<Directory> {
     const doc = asDoc(c.doc);
     if (doc["active"] === false) continue;
     const email = text(doc["email"]);
+    // The "Emails" switch on the person in Settings > Cross-department: off stops every email.
+    const emailsOff = doc["emails"] === false;
     // A cross-department person who also has an account is that account, toggles included.
+    const account = byEmail.get(email.toLowerCase());
     names.set(
       c.name,
-      byEmail.get(email.toLowerCase()) ?? {
-        ref: `c-${c.id}`,
-        name: c.name,
-        email,
-        account: false,
-        admin: false,
-        notify: {},
-      },
+      account
+        ? { ...account, emailsOff }
+        : {
+            ref: `c-${c.id}`,
+            name: c.name,
+            email,
+            account: false,
+            admin: false,
+            notify: {},
+            emailsOff,
+          },
     );
   }
-  for (const a of accounts) names.set(a.name, a);
+  // An account goes by its own name; an Emails switch set on that name's row still holds.
+  for (const a of accounts)
+    names.set(a.name, { ...a, emailsOff: names.get(a.name)?.emailsOff === true });
   return {
     byName: (name) => (name ? (names.get(name) ?? null) : null),
     admins: accounts.filter((a) => a.admin),
@@ -123,8 +132,10 @@ async function deliver(
   for (const to of send) {
     try {
       const result = await sendTemplateEmail(EMAIL_TEMPLATE[kind], to.email, {
-        templateData: data(to),
+        // Only someone with an account can open Settings > Notifications.
+        templateData: { ...data(to), settings: to.account },
         idempotencyKey: `${key}:${to.ref}`,
+        essential: EMAIL_ESSENTIAL[kind],
       });
       if (result.sent) sent.push(to.name);
       else skipped.push({ name: to.name, why: result.reason });

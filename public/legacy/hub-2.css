@@ -2789,3 +2789,39 @@ tr.aiopen>td:first-child,.nbcard.aiopen{box-shadow:inset 3px 0 0 var(--eh-pink)}
 .aisug{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 4px}
 tr.aisugrow>td{border-top:0;padding-top:0;box-shadow:inset 3px 0 0 var(--eh-pink)}
 .ailoose .aisug{padding:0 0 6px}
+
+/* Notification pop-up: above the bell, opening upward; plain rows, a dot and a bolder line when unread */
+.npanel.npop{left:auto;width:min(400px,calc(100vw - 24px));padding:12px 6px 8px 12px;overflow:hidden}
+.shell.collapsed ~ #layer .npanel.npop{left:auto}
+.npanel.npop header{flex-wrap:nowrap;margin:0 6px 8px 2px} .npanel.npop header .nacts{gap:2px}
+.npanel.npop .icon-btn.nact{margin-left:0;width:30px;height:30px;cursor:pointer} .npanel.npop .icon-btn.nact svg{width:15px;height:15px;transform:none}
+.npanel.npop .icon-btn.nact:hover:not(:disabled){background:var(--eh-surface-2);color:var(--eh-ink)} .npanel.npop .icon-btn.nact:disabled{opacity:.4;cursor:default}
+.npop .nlistp{min-height:0;overflow-x:hidden;overflow-y:auto;padding-right:6px;scrollbar-width:thin;align-content:start}
+.npop .nlistp::-webkit-scrollbar{width:6px}
+.npop .nitem{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.npop .nitem.unread{background:none} .npop .nitem.unread:hover{background:var(--eh-surface-2);filter:none}
+.npop .nitem .nbody{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;flex:1;min-width:0}
+.npop .ntext{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.npop .nitem.unread .ntext{font-weight:600}
+.npop .ndot{flex:none;width:7px;height:7px;margin-top:7px;border-radius:50%;background:var(--eh-pink)}
+.npop .empty{border:0;background:none;padding:26px 12px;text-align:center;color:var(--eh-muted);font-size:13px}
+
+/* Feedback screenshots: thumbnails on a note and in the form, full size on click */
+.fbshots{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
+.fbshot{position:relative;display:block;width:84px;height:64px;padding:0;border:1px solid var(--eh-border);border-radius:10px;overflow:hidden;background:var(--eh-surface-2);cursor:zoom-in}
+.fbshot img{display:block;width:100%;height:100%;object-fit:cover} .fbshot img:not([src]){visibility:hidden}
+.fbshot.new{cursor:default} .fbshot:hover{border-color:var(--eh-border-strong)}
+.fbx{position:absolute;top:3px;right:3px;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;cursor:pointer} .fbx svg{width:11px;height:11px}
+.fbdrop{margin-top:12px;padding:12px;border:1px dashed var(--eh-border-strong);border-radius:12px} .fbdrop.over{border-color:var(--eh-pink);background:var(--eh-pink-soft)}
+.fbdrop .fbshots{margin:0 0 10px} .fbadd{display:flex;flex-wrap:wrap;align-items:center;gap:10px} .fbform .fbadd label{flex-direction:row;gap:6px;cursor:pointer}
+.fbview{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:32px;background:rgba(0,0,0,.78);cursor:zoom-out}
+.fbview img{max-width:100%;max-height:calc(100dvh - 64px);border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.fbviewx{position:fixed;top:16px;right:16px;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;cursor:pointer} .fbviewx svg{width:16px;height:16px}
+
+/* First sign-in: "New here? Take the tour." beside the play button in the sidebar */
+.tourcard{position:fixed;z-index:80;width:228px;padding:12px 14px;background:var(--eh-surface);color:var(--eh-ink);border:1px solid var(--eh-border);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.28)}
+.tourcard::after{content:"";position:absolute;left:calc(var(--tc-arrow,28px) - 6px);bottom:-6px;width:10px;height:10px;background:var(--eh-surface);border-right:1px solid var(--eh-border);border-bottom:1px solid var(--eh-border);transform:rotate(45deg)}
+.tourcard .tct{margin:0 0 10px;font-size:13.5px;font-weight:600} .tourcard .tca{display:flex;gap:8px}
+
+/* Cross-department: the Emails switch on each person */
+label.tgl.ctem{display:inline-block;vertical-align:middle}

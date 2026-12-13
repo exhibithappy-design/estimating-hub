@@ -132,3 +132,31 @@ describe("what an app email says", () => {
     });
   });
 });
+
+describe("opting out stays in the app", () => {
+  it("sends nothing to a person whose Emails switch is off in Cross-department", async () => {
+    const designer = person({ ref: "c-9", account: false, emailsOff: true });
+    expect(heldWhy(designer, "room", null)).toBe("off");
+    expect(heldWhy({ ...designer, emailsOff: false }, "room", null)).toBeNull();
+  });
+  it("says why the email came, naming the show", async () => {
+    const { whyLine } = await import("@/lib/app-email-rules");
+    expect(whyLine("room", "CES 2027")).toBe(
+      "You're getting this because you're on the job team for CES 2027.",
+    );
+    expect(whyLine("approval", "CES 2027")).toMatch(/you're an admin/);
+  });
+});
+
+describe("the email service's unsubscribe link", () => {
+  it("is left off only the approval request and the client's confirmation", async () => {
+    const { EMAIL_ESSENTIAL } = await import("@/lib/app-email-rules");
+    expect(EMAIL_ESSENTIAL).toEqual({
+      assigned: false,
+      approval: true,
+      room: false,
+      confirmed: true,
+      expiring: false,
+    });
+  });
+});
