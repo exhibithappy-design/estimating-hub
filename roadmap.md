@@ -99,7 +99,7 @@
 - [x] Lines the rate card can't price are "Needs a price": labelled, counted in the sidebar, block issuing, not cleared by accepting. 10809: six lines.
 - [x] Up to three suggested rate card rows per line, picked only by a person; a pick prices the line from the rate card, still marked until accepted.
 - [x] Double time is its own I&D day, "Double time: needs a rate", hours from the export, no price, blocks issuing. 10809: one line, 32 hours.
-- [x] Checked on screen as Alex on a sample draft with every save stopped, light and dark; 156 tests.
+- [x] Checked on screen as Alex on a sample draft with every save stopped, light and dark; 151 tests.
 - [ ] Furniture and Puck Lights get no suggestion: the rate card has no furniture prices and no light row on Rental Misc (for Alex to decide whether to add rows).
 - [ ] Double-time rate on the rate card (waits on Alex and Melissa).
 - [ ] Also at zero until someone fills them in, not flagged: pick points on GC (rate from the show kit) and the 3D logo objects with no letter count (for Alex to decide).
