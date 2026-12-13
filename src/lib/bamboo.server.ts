@@ -103,7 +103,19 @@ async function failed(reason: unknown): Promise<SyncOutcome> {
   return { ok: false, at, added: 0, changed: 0, removed: 0 };
 }
 
+/** The sync, then the public capacity page made again from what is now in the Hub. */
 export async function syncBamboo(by: SyncBy | null): Promise<SyncOutcome> {
+  const outcome = await runSync(by);
+  try {
+    const { refreshCapacity } = await import("./capacity.server");
+    await refreshCapacity();
+  } catch (error) {
+    console.error("Capacity page refresh failed:", error instanceof Error ? error.message : error);
+  }
+  return outcome;
+}
+
+async function runSync(by: SyncBy | null): Promise<SyncOutcome> {
   const window = syncWindow(todayIn(new Date()));
   let entries;
   try {

@@ -183,3 +183,7 @@
 - [x] Checked as Liz (two conversations, reload, reopen and follow-up, rename, delete, second browser at 390 px) and as Alex (cannot see or read Liz's, in the app or straight from the database). Test conversations removed by id.
 - [ ] Not checked: History with a conversation that holds a rate card change (needs an admin to let Chip change the draft rate card).
 - [x] Published Dec 13; the live app file matches the repository.
+
+## Capacity page refreshed by the server (Dec 13)
+- [ ] Check with a temporary live show "Capacity test, ignore" (unassigned, no real client): due date change shows on the public page with a new "Updated" time; delete by id; gone from page and queue; both in the audit log
+- [ ] Every-minute schedule created after publishing; hourly sync refreshes the page

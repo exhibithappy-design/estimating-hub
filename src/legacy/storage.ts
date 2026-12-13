@@ -149,7 +149,6 @@ interface Bridge {
   fresh: () => void;
   repair: () => boolean;
   capToken: () => string;
-  capSnap: () => { doc: Doc; photos: Doc } | null;
   roomRows: (projectId: string) => RoomRow[];
   dealAsk: () => { id: string; quoted: number; lowest: number; note: string } | null;
 }
@@ -195,7 +194,6 @@ const base = {
   // confirmed options as the server last had them.
   rooms: new Map<string, string>(),
   confirmed: new Map<string, string>(),
-  capacity: "",
   draft: "",
 };
 const known = {
@@ -384,7 +382,6 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     reasons,
     viewed,
     published,
-    capacity,
   ] = await Promise.all([
     db.from("projects").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
     db.from("workbooks").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
@@ -414,7 +411,6 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     db
       .from("rooms")
       .select("slug,concept,project_id,confirmed,at:body->pub->>at,version_id:body->pub->>wbId"),
-    db.from("capacity_page").select("doc"),
   ]);
   sampleDays = sampleShift("sample", todayIn(new Date()));
   const shown = <T extends { dataset: Dataset; doc: Doc }>(r: T): T => ({
@@ -433,7 +429,6 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     at: string | null;
     version_id: string | null;
   }>(published);
-  base.capacity = JSON.stringify(rows<{ doc: Doc }>(capacity)[0]?.doc ?? null);
   const markRows = rows<{ dataset: Dataset; doc: unknown; read_notes: unknown }>(marks);
   const rateRows = rows<RateCardRow & { id: string }>(rates);
   type SharedRow = { dataset: Dataset; doc: Doc; updated_at: string };
@@ -640,19 +635,6 @@ export async function prepareStorage(
 // and of a version only what its published room draws.
 const PUBLIC_BRIDGE =
   " capToken: function () { return capCfg().token; }," +
-  " capSnap: function () { if (DMODE !== 'clean' || !TCFG.cap || !TCFG.cap.token) return null;" +
-  " var c = TCFG.cap, keys = {}, photos = {}, n = 0;" +
-  " var face = function (name) { var s = avSrc(name); if (!s) return ''; if (!keys[s]) { keys[s] = 'f' + (n++); photos[keys[s]] = s; } return keys[s]; };" +
-  " var rows = capRows().map(function (q) { var p = q.p, v = q.cur, r = q.req; return {" +
-  " p: { id: p.id, client: p.client, show: p.show, w: p.w, d: p.d, city: p.city || '', jobno: c.names ? p.jobno || '' : '', efNo: c.names ? p.efNo || '' : ''," +
-  " due: p.due, est: p.est, status: p.status, p2e: { date: p.p2e.date || '', status: p.p2e.status || '' } }," +
-  " style: q.style, state: q.state, start: q.start, due: q.due, est: q.est," +
-  " cur: v ? { id: v.id, vno: v.vno, created: v.created || '', issuedAt: v.issuedAt || null, version: { status: v.version.status, phase: v.version.phase } } : null," +
-  " req: r ? { style: r.style, n: r.n, at: r.at } : null, plan: qPlan(q) }; });" +
-  " var team = TEAM.map(function (t) { return { name: t.name, role: t.role || '', active: t.active !== false, avatar: face(t.name) }; });" +
-  " var ooo = oooAll().map(function (e) { return { id: e.id, name: e.name, from: e.from, to: e.to, half: !!e.half }; });" +
-  " return { doc: { today: TODAY, names: !!c.names, weekHrs: TCFG.weekHrs, team: team, ooo: ooo, rows: rows," +
-  " faces: Object.keys(photos).map(function (k) { return photos[k].length; }).join('.') }, photos: photos }; }," +
   " roomRows: function (pid) { var pj = PROJ.find(function (p) { return p.id === pid; }); if (!pj || DMODE !== 'clean') return [];" +
   " if (!pj.roomKey) return []; var address = slug(pj.client) + '-' + String(pj.jobno || '').replace(/\\D/g, '') + '-' + pj.roomKey, out = [];" +
   " (conceptsOf(pj) || [null]).forEach(function (c) { var pub = pubOf(pj, c), wb = pub && WBK[pub.wbId]; if (!pub || !wb) return;" +
@@ -1508,8 +1490,6 @@ async function pullBamboo(): Promise<void> {
   }
   // What is in memory now came from the database: taken as seen, not as a person's edit.
   look(false);
-  // The public capacity page shows synced time off like any other.
-  if (datasetOf(st.DMODE) === "live") await syncCapacity();
 }
 
 /** Reads when BambooHR was last synced; fetches the entries when that changed (or when asked). */
@@ -1712,18 +1692,6 @@ async function syncConfirmed(set: DataSet): Promise<void> {
   }
 }
 
-/** The public capacity page: saved again whenever what it shows has changed. */
-async function syncCapacity(): Promise<void> {
-  const snap = bridge().capSnap();
-  if (!snap) return;
-  const json = JSON.stringify(snap.doc);
-  if (json === base.capacity) return;
-  const ok = await check(
-    db.from("capacity_page").upsert({ id: true, ...snap }, { onConflict: "id" }),
-  );
-  if (ok) base.capacity = json;
-}
-
 /**
  * A live draft priced below the month's lowest, with its reason saved: the admins are asked
  * by email. Not while the reason is still being typed, and not before it is saved.
@@ -1761,7 +1729,6 @@ async function sync(): Promise<void> {
   // The two public pages are made from the live set, by the prototype's own functions.
   if (st.DMODE === "clean" && !frozen.has("live")) {
     await syncRooms(st);
-    await syncCapacity();
     askApproval();
   }
   // Every edit made before this save started has been sent.

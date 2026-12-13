@@ -31,7 +31,7 @@
 ## Public pages (no account)
 
 - `/capacity/$token` and `/room/$token` (and `/$slug` on the proposal host) run the prototype's own `capView()` / `clientPage()` through `loadLegacyPublic`: an in-memory `localStorage`, no auth or storage hooks, and a `render()` that draws only the public page (`src/legacy/public.ts`). Why: same code as the screens, and nothing a visitor does may touch the Hub's data in that browser.
-- What they show is a published copy with named fields only, built by `PUBLIC_BRIDGE` in `storage.ts` from the live set: `capacity_page` (refreshed on any staff save or load in live mode) and `rooms` (written when a project's publish stamp changes, `roomStamp`). Why: no prices or time-off reasons on capacity, and of a version only what its room draws; the sample set is never published.
+- What they show is a published copy with named fields only, built by `PUBLIC_BRIDGE` in `storage.ts` from the live set: `capacity_page` (made on the server, see below; the browser no longer writes it) and `rooms` (written when a project's publish stamp changes, `roomStamp`). Why: no prices or time-off reasons on capacity, and of a version only what its room draws; the sample set is never published.
 - The public reads them only through `public_capacity(token)` and `public_room(slug)`; a room past `valid_until` (Los Angeles) comes back without `body`. Why: the link is the only key, and expiry is decided by the server, not the visitor's clock.
 - Proposal addresses include the project's persisted random room key; keyless published projects wait for their next deliberate publish. Why: a client name and job number are not sufficient proof to read a room.
 - Expired rooms remove the proposal body variant and inherit the legacy near-black page and white text. Why: no extra stylesheet or change to the committed prototype is needed.
@@ -125,3 +125,9 @@
 - `window.EH_bamboo` (`bamboo.ts`) gives the Out of office window "Last synced" and an admin's "Sync now" (`oooSyncBar`, `oooSync` in `hub-app.js`, live data only). `checkBamboo` in `storage.ts` reads `sync_state` once a minute and, when a sync ran, swaps only the `src: 'bamboo'` entries in memory (`pullBamboo`); manual entries and their unsaved edits are left alone.
 - `oooDay` takes the fullest entry for a day, so a manual entry overlapping a synced one counts once.
 - The tour bar's progress line and Next button use `--eh-pink` (hover `--eh-pink-dark`), like every primary button.
+
+## Capacity page refresh (Dec 13, night)
+
+- `capacity_page` is written only by the server (`src/lib/capacity.server.ts`, the bridge's `capSnap` in `src/lib/mcp/engine-bridge.js`): after every BambooHR sync, and by the every-minute job `/api/public/jobs/capacity-refresh` when `capacityDue` says so. Why: the public page must never depend on someone having the app open.
+- Database triggers stamp `sync_state` key `capacity_stale` on any change to live projects, workbooks, team, settings, time off or profiles; the job compares it with `capacity.at`. A browser's write to `capacity_page` is skipped by a trigger, not refused. Why: an old open tab must neither overwrite the page nor show a save error.
+- The page shows "Updated [time]" from `capacity_page.updated_at` (`S.pubAt`), in the visitor's time zone.

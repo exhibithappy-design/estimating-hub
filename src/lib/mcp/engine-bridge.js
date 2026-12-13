@@ -62,6 +62,21 @@ function __capacity() { const lim = isoOf(addDays(TODAY, 13)), all = qRows();
   return {today: TODAY, window: {from: TODAY, to: lim}, hours_per_week: TCFG.weekHrs, estimators: people,
     team: {active_shows: people.reduce((a, x) => a + x.active_shows, 0), planned_hours: __num(hrs, 1), capacity_hours: cap, percent_booked: cap ? Math.round(hrs / cap * 100) : null,
       unassigned_shows: all.filter(q => q.est === 'Unassigned' && (qWork(q) || q.state === 'design')).length}}; }
+// The public capacity page's published copy: named fields only, no prices and no time-off
+// reasons. `saved` is everyone's saved profile photo by name, shown in place of a team photo.
+function __capSnap(saved) { saved = saved || {}; if (DMODE !== 'clean' || !TCFG.cap || !TCFG.cap.token) return null;
+  const c = TCFG.cap, keys = {}, photos = {}; let n = 0;
+  const face = name => { const s = saved[name] || avSrc(name); if (!s) return ''; if (!keys[s]) { keys[s] = 'f' + (n++); photos[keys[s]] = s; } return keys[s]; };
+  const rows = capRows().map(q => { const p = q.p, v = q.cur, r = q.req; return {
+    p: {id: p.id, client: p.client, show: p.show, w: p.w, d: p.d, city: p.city || '', jobno: c.names ? p.jobno || '' : '', efNo: c.names ? p.efNo || '' : '',
+      due: p.due, est: p.est, status: p.status, p2e: {date: p.p2e.date || '', status: p.p2e.status || ''}},
+    style: q.style, state: q.state, start: q.start, due: q.due, est: q.est,
+    cur: v ? {id: v.id, vno: v.vno, created: v.created || '', issuedAt: v.issuedAt || null, version: {status: v.version.status, phase: v.version.phase}} : null,
+    req: r ? {style: r.style, n: r.n, at: r.at} : null, plan: qPlan(q)}; });
+  const team = TEAM.map(t => ({name: t.name, role: t.role || '', active: t.active !== false, avatar: face(t.name)}));
+  const ooo = oooAll().map(e => ({id: e.id, name: e.name, from: e.from, to: e.to, half: !!e.half}));
+  return {doc: {today: TODAY, names: !!c.names, weekHrs: TCFG.weekHrs, team, ooo, rows,
+    faces: Object.keys(photos).map(k => photos[k].length).join('.')}, photos}; }
 function __timeOff(f) { f = f || {}; const from = f.from || TODAY, to = f.to || isoOf(addDays(from, 60));
   const who = f.person ? (__same(f.person, 'me') ? ME.name : f.person) : null;
   const L = oooAll().filter(e => e.to >= from && e.from <= to && (!who || e.name.toLowerCase().includes(String(who).toLowerCase()))).sort((a, b) => a.from.localeCompare(b.from));
@@ -505,7 +520,7 @@ return {
   counts: () => ({projects: PROJ.length, workbooks: Object.keys(WBK).length}),
   compute, makeW, clone, RC0, gv, rcReminders,
   findProject: r => { const p = __findProject(r); return p ? {id: p.id} : null; }, findWorkbook: a => { const w = __findWorkbook(a); return w ? {id: w.id, pid: w.pid, deck: w.deck || ''} : null; },
-  queue: __queue, capacity: __capacity, timeOff: __timeOff, project: __project,
+  queue: __queue, capacity: __capacity, capSnap: __capSnap, timeOff: __timeOff, project: __project,
   workbook: (a, steps) => { const w = __findWorkbook(a); return w ? __workbook(w, steps) : null; },
   summary: a => { const w = __findWorkbook(a); return w ? __summary(w) : null; },
   flags: a => { const w = __findWorkbook(a); return w ? __flags(w) : null; },

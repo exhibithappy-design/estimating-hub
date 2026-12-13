@@ -53,7 +53,7 @@ const CAPACITY =
   " cap: { on: true, names: doc.names, token: D.token } };" +
   " var rows = doc.rows; capRows = function () { return rows; }; qPlan = function (q) { return q.plan; }; }" +
   " else { TEAM = []; TCFG = { weekHrs: 30, ooo: [], cap: { on: false, names: false, token: '' } }; }" +
-  " S.layer = 'home'; S.page = 'queue'; S.pub = true; S.pubTok = D.token;" +
+  " S.layer = 'home'; S.page = 'queue'; S.pub = true; S.pubTok = D.token; S.pubAt = D.at || '';" +
   " render = function () { document.documentElement.classList.add('pubopen'); draw(capView());" +
   " var g = document.querySelector('.gscroll'); if (g) g.scrollLeft = S.gx != null ? S.gx : Math.max(0, +g.dataset.today - 320); };" +
   " render(); })();";
@@ -61,6 +61,8 @@ const CAPACITY =
 interface CapacityCopy {
   doc?: Doc;
   photos?: Doc;
+  /** When the server last made this copy. */
+  updated_at?: string;
 }
 
 async function readCapacity(token: string): Promise<CapacityCopy | null> {
@@ -79,7 +81,7 @@ export async function showCapacity(token: string): Promise<void> {
   const doc = found?.doc ?? null;
   const today = typeof doc?.["today"] === "string" ? doc["today"] : todayIn(new Date());
   await loadLegacyPublic(today, () => {
-    page().__ehPublic = { token: safe, doc, photos: found?.photos ?? {} };
+    page().__ehPublic = { token: safe, doc, photos: found?.photos ?? {}, at: found?.updated_at ?? "" };
     run(CAPACITY);
   });
 }
