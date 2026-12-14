@@ -206,3 +206,9 @@
 - [x] MCP: get_data_health, suggest_data_fixes (reports from Claude into the queue only); 27 tools
 - [x] Checked on sample: reported as Liz, accepted as Alex, value in the draft only (published card unchanged), counts match a separate count; draft put back and test reports removed by id; no emails
 - [ ] Not checked: the Excel file opened in Excel, a reject and a duplicate in the browser, the report button on a freight or $0 flag, the tools from Claude itself (run here as Alex without Claude)
+
+## MCP overview page (Dec 14)
+- [x] Public page /mcp-overview: set-up steps with the connector address, both plugins to download with their skills, ground rules, all 27 tools in plain words; light, dark and phone
+- [x] Test keeps the page's tool list equal to the server's and the plugin details equal to the files
+- [x] Checked signed out: both downloads identical to Alex's files, no sign-in or data requests
+- [ ] Waiting on Alex: publish; the exact clicks for installing a plugin in Claude (the page says only "add it to Claude")

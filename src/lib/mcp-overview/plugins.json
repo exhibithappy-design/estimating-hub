@@ -1,0 +1,188 @@
+[
+  {
+    "name": "estimating-hub",
+    "version": "0.2.0",
+    "date": "2026-12-14",
+    "description": "Runs the Exhibit Happy Estimating Hub from Claude: P2E notes into the workbook, Blake's pre-estimator export into draft lines, the Fastlane Lite ballpark onto the job, price explanations, and a pre-lock workbook check. Every write previews first and lands only in a draft.",
+    "for": "every estimator. Admins install this plugin and the estimating-hub-admin plugin.",
+    "file": "estimating-hub.plugin",
+    "bytes": 16104,
+    "sha256": "6a22a4197c3d89c797732ac16190d5b22ddb71cbcf6820e38ef2a4a961973265",
+    "skills": [
+      {
+        "name": "hub-rules",
+        "title": "Estimating Hub house rules",
+        "what": "House rules every other skill loads first: naming, what Claude may write, the preview and save flow, P2E summary format",
+        "tools": [],
+        "asks": []
+      },
+      {
+        "name": "p2e-to-workbook",
+        "title": "P2E to workbook",
+        "what": "Finds the P2E in Zoom or Wispr Flow, writes the estimating summary, saves it to Meeting Notes, fills empty job details and booth sections",
+        "tools": [
+          "get_project",
+          "save_meeting_notes",
+          "set_job_details",
+          "set_booth_sections"
+        ],
+        "asks": [
+          "drop the Kestrel P2E into the workbook",
+          "file the P2E for 11321",
+          "add yesterday's call to meeting notes"
+        ]
+      },
+      {
+        "name": "pre-estimator-to-workbook",
+        "title": "Pre-estimator to workbook",
+        "what": "Loads Blake's export into the draft with a gap report, shortages and Needs a price lines, then hands the estimator a step-by-step checklist",
+        "tools": [
+          "get_project",
+          "import_pre_estimator",
+          "check_availability",
+          "match_items",
+          "undo_batch"
+        ],
+        "asks": [
+          "load Blake's export into the workbook",
+          "fill the C&C draft from the pre-estimator",
+          "import 11321's export"
+        ]
+      },
+      {
+        "name": "fast-lane-to-hub",
+        "title": "Fast Lane to hub",
+        "what": "Logs a finished Fastlane Lite ballpark and PDF on the project",
+        "tools": [
+          "get_project",
+          "import_fast_lane"
+        ],
+        "asks": [
+          "log the Fastlane on 11321",
+          "put the ballpark in the hub",
+          "attach the Fastlane PDF to the job"
+        ]
+      },
+      {
+        "name": "explain-price",
+        "title": "Explain the price",
+        "what": "Why a line costs what it does, what changed between versions, distance from the ballpark, comparable jobs",
+        "tools": [
+          "get_project",
+          "get_workbook",
+          "trace_price",
+          "diff_versions",
+          "compare_to_ballpark",
+          "find_comparables",
+          "search_inventory",
+          "check_availability"
+        ],
+        "asks": [
+          "why does this line cost that",
+          "why did v3 go up",
+          "what changed between v1 and v2"
+        ]
+      },
+      {
+        "name": "workbook-check",
+        "title": "Workbook check",
+        "what": "Reads a version before lock and returns one punch list. Never writes",
+        "tools": [
+          "get_project",
+          "get_workbook",
+          "get_summary",
+          "get_flags",
+          "check_availability",
+          "compare_to_ballpark",
+          "find_comparables",
+          "trace_price",
+          "get_timeline",
+          "get_proposal_room",
+          "list_time_off"
+        ],
+        "asks": [
+          "check the Kestrel workbook",
+          "is v3 ready to issue",
+          "run the workbook check on 11321"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "estimating-hub-admin",
+    "version": "0.2.0",
+    "date": "2026-12-14",
+    "description": "Admin skills for the Exhibit Happy Estimating Hub: morning capacity brief, the ready-to-issue review, team output, and rate card and inventory data upkeep. For estimating admins. Install alongside the estimating-hub plugin.",
+    "for": "estimating admins (Melissa Hengst, Alex Lancuba). Requires the estimating-hub plugin, which holds the shared house rules.",
+    "file": "estimating-hub-admin.plugin",
+    "bytes": 7422,
+    "sha256": "7a87760a395e1d17e7b3089446a3867b7f353783a657f3255275f9bafd7fe54a",
+    "skills": [
+      {
+        "name": "capacity-brief",
+        "title": "Capacity brief",
+        "what": "Morning read: unassigned shows with a suggested estimator, shows due while their estimator is out, anyone over capacity. Assigning stays one click in the app",
+        "tools": [
+          "get_capacity",
+          "list_queue",
+          "list_time_off"
+        ],
+        "asks": [
+          "capacity brief",
+          "who should take this show",
+          "what needs an estimator"
+        ]
+      },
+      {
+        "name": "ready-to-issue",
+        "title": "Ready to issue",
+        "what": "Every version close to lock, with flags, drift from Fast Lane, and quoted prices below the month's lowest that need a manager's OK. Read only",
+        "tools": [
+          "list_queue",
+          "get_summary",
+          "get_flags",
+          "compare_to_ballpark"
+        ],
+        "asks": [
+          "what's ready to issue",
+          "what needs my approval",
+          "any deals below the floor"
+        ]
+      },
+      {
+        "name": "team-output",
+        "title": "Team output",
+        "what": "The estimating scorecard: hours per estimate by booth size, rounds per job, due dates hit, and one-on-one prep. Read only",
+        "tools": [
+          "get_time",
+          "list_queue",
+          "get_project",
+          "get_summary"
+        ],
+        "asks": [
+          "how is the team tracking",
+          "hours per job this month",
+          "how long are Guaranteed proposals taking"
+        ]
+      },
+      {
+        "name": "library-steward",
+        "title": "Library steward",
+        "what": "Data health, suggested fixes filed for an admin to accept, and checks around glossary, inventory and rate card changes made in the app",
+        "tools": [
+          "get_data_health",
+          "suggest_data_fixes",
+          "get_rate_card",
+          "search_inventory",
+          "match_items",
+          "check_availability"
+        ],
+        "asks": [
+          "what's missing in the rate card",
+          "data health",
+          "which items have no install hours"
+        ]
+      }
+    ]
+  }
+]

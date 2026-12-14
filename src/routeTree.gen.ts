@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as McpOverviewRouteImport } from './routes/mcp-overview'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiChipRouteImport } from './routes/api/chip'
@@ -46,6 +47,11 @@ const LoginRoute = LoginRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpOverviewRoute = McpOverviewRouteImport.update({
+  id: '/mcp-overview',
+  path: '/mcp-overview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/$slug': typeof SlugRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/mcp-overview': typeof McpOverviewRoute
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/$slug': typeof SlugRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/mcp-overview': typeof McpOverviewRoute
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   '/$slug': typeof SlugRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/mcp-overview': typeof McpOverviewRoute
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
@@ -191,6 +200,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/login'
     | '/mcp'
+    | '/mcp-overview'
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/login'
     | '/mcp'
+    | '/mcp-overview'
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/login'
     | '/mcp'
+    | '/mcp-overview'
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
@@ -252,6 +264,7 @@ export interface RootRouteChildren {
   SlugRoute: typeof SlugRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
+  McpOverviewRoute: typeof McpOverviewRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChipRoute: typeof ApiChipRoute
@@ -296,6 +309,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp-overview': {
+      id: '/mcp-overview'
+      path: '/mcp-overview'
+      fullPath: '/mcp-overview'
+      preLoaderRoute: typeof McpOverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -404,6 +424,7 @@ const rootRouteChildren: RootRouteChildren = {
   SlugRoute: SlugRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
+  McpOverviewRoute: McpOverviewRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
