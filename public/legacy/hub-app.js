@@ -372,8 +372,8 @@ const TEAM0 = [
   {name:'Liz Tran', role:'Estimator', hub:'elizabetht@exhibithappy.com'},
   {name:'Naomi Maggio', role:'Senior Estimator', hub:'naomim@exhibithappy.com', sr2:true},
   {name:'Sofia Calderon', role:'Estimator', hub:'sofiac@exhibithappy.com'},
-  // Standby (Alex, Dec 13 2026): steps in when the team is at capacity. On standby he cannot sign in and shows nowhere but Settings > Team members.
-  {name:'Adam Forbes', role:'Business Systems Manager', hub:'adamf@exhibithappy.com', access:'Estimator', active:false, standby:true, pro:'He'}];
+  // Standby (Alex, Dec 13 2026): steps in when the team is at capacity. On standby he is in no estimator list and shows nowhere but Settings > Team members. Since Dec 14 he signs in as an admin either way.
+  {name:'Adam Forbes', role:'Business Systems Manager', hub:'adamf@exhibithappy.com', access:'Admin', active:false, standby:true, pro:'He'}];
 function hubRec(id, takeoff, revAllow=null){ return {projectId:'[Hub project id]', takeoff, inputEnd:null, takeoffEnd:null, revAllow, synced:TODAY}; }
 
 // ---------- persistence (autosave). Every change saves itself; nothing to press. ----------
@@ -6029,11 +6029,11 @@ function setSetup(){ const p = setupPack(), d = S.setupDone;
     <p class="mut sm">Loading never deletes anything. It adds what is missing and fills in photos, teams, and roles. Team access and roles stay as set in Access.</p></div>`; }
 // ---------- Settings ----------
 const SET_NAV = [['Account', [['profile','Profile','user'],['notifications','Notifications','bell'],['appearance','Appearance','sun'],['signin','Sign-in','key']]],
-  ['Workspace', [['rates','Rate cards','rates'],['terms','Terms & Conditions','terms'],['timeline','Timeline','cal']]],
+  ['Workspace', [['rates','Rate cards','rates'],['terms','Terms & Conditions','terms'],['timeline','Timeline','cal'],['mcp','Claude & MCP','spark']]],
   ['Admin', [['team','Team members','h-team'],['contacts','Cross-department','contacts'],['access','Access','shield'],['rewards','Steelhead Rewards','spark'],['fbinbox','Feedback inbox','chat'],['setup','Move your setup','export']]]];
 function setNav(){ return SET_NAV.filter(([g])=>g!=='Admin' || isAdminish()); }
 function settingsView(){ const nav = setNav(), all = nav.flatMap(g=>g[1]); let t = S.stab; if (!all.some(x=>x[0]===t)) t = S.stab = 'profile';
-  const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, team:setTeamPage, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
+  const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, mcp:setMcp, team:setTeamPage, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
   return `<div class="setwrap"><nav class="setnav" aria-label="Settings">${nav.map(([g, items])=>`<p class="setg">${g}</p>${items.map(([k,l,ic])=>`<button class="${k===t?'on':''}" ${k===t?'aria-current="page"':''} onclick="S.stab='${k}';render()">${ico(ic)}<span>${l}</span>${k==='rewards'&&!rwCfg().on?'<em class="setoff">Off</em>':''}</button>`).join('')}`).join('')}</nav>
     <div class="setmain" data-sk="setmain:${t}">${body}</div></div>`; }
 const setHead = (title, lead, act='') => `<div class="sethead"><div><h2>${title}</h2>${lead?`<p class="mut">${lead}</p>`:''}</div>${act}</div>`;
@@ -6078,35 +6078,54 @@ function dashRemind(){ if (!isAdminish()) return ''; const s = remindState(); co
   return rows.length ? `<div class="card dcard drev"><div class="dch"><h3>Reminders</h3><span class="mut sm">Admins and the team lead see this</span></div>${rows.join('')}</div>` : ''; }
 // Team members: who can sign in, their role in the hub, and whether they are active
 function setTeamPage(){ const rows = [{name:'Alex Lancuba', email:'alexl@exhibithappy.com', title:'Director of Client Solutions', access:'Admin', fixed:true}, ...TEAM.map((t,i)=>({name:t.name, email:t.hub||'', title:t.role, access:t.access || (t.role==='Estimating Supervisor'?'Admin':'Estimator'), active:t.active!==false, sb:t.standby, i}))];
-  const A2 = S.addMem; const canEdit = ME.role==='Admin' || ME.role==='Team lead';
+  const A2 = S.addMem; const canEdit = ME.role==='Admin' || ME.role==='Team lead'; const AC = canEdit && window.EH_activity ? window.EH_activity : null;
   return setHead('Team members', 'Who uses the Estimating Hub, and what they can do. Deactivate someone who leaves: their work stays, their access ends.', canEdit?`<button class="btn dk" onclick="S.addMem=S.addMem?null:{name:'',email:'',title:'Estimator',access:'Estimator'};render()">${ico('plus')} Add a member</button>`:'') + `
     ${A2?`<div class="card addmem"><div class="amgrid"><span class="lbl">Name</span>${cellT('am.name', A2.name, `S.addMem.name=this.value`, 'Full name')}<span class="lbl">Email</span>${cellT('am.email', A2.email, `S.addMem.email=this.value`, 'name@exhibithappy.com')}
       <span class="lbl">Job title</span>${cellT('am.title', A2.title, `S.addMem.title=this.value`, 'Estimator')}<span class="lbl">Access</span>${selIn('am.access', A2.access, ['Estimator','Team lead','Admin'], `S.addMem.access=this.value`)}</div>
       <div class="row-a" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="S.addMem=null;render()">Cancel</button><button class="btn dk" onclick="addMember()">Add to the team</button></div></div>`:''}
     <div class="card" style="padding:0"><div class="tw flat"><table class="settb"><thead><tr><th>Name</th><th>Job title</th><th>Access</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map(r=>`<tr class="${r.active===false&&r.sb!==true?'off':''}"><td><span class="setp"><span class="uav sm">${avSrc(r.name)||ME.avatar&&r.fixed?`<img src="${r.fixed&&ME.avatar?ME.avatar:avSrc(r.name)}" alt="">`:esc(r.name.split(' ').map(w=>w[0]).join('').slice(0,2))}</span><span><b>${esc(r.name)}</b><small class="mut">${esc(r.email)}</small></span></span></td><td>${esc(r.title)}</td>
-        <td class="w180">${r.fixed||!canEdit?`<span class="tag ${r.access==='Admin'?'pk':''}">${r.access}</span>`:r.sb===true?`<span class="tag">${r.access}</span>`:selIn('tm.'+r.i, r.access, ['Estimator','Team lead','Admin', ...(r.sb===undefined&&r.active?[['Standby','Put on standby']]:[])], `setMember(${r.i}, 'access', this.value)`)}</td>
-        <td>${r.fixed?'<span class="tag synced">Active</span>':r.sb===true?'<span class="tag">Standby</span>':`<span class="tag ${r.active?'synced':''}">${r.active?'Active':'Deactivated'}</span>`}</td>
-        <td class="r">${r.fixed||!canEdit?'':typeof r.sb==='boolean'?`<button class="btn sm sbbtn" data-tip="${r.sb?`${esc(sbFirst(r))} can sign in, shows as an estimator and counts toward capacity`:`Back to standby. ${esc(sbFirst(r))} can&#8217;t sign in and leaves the estimator lists`}" onclick="${r.sb?'bringIn':'standDown'}(${r.i})">${r.sb?'Bring in':'Stand down'}</button>`:`<button class="linkbtn sm" onclick="setMember(${r.i}, 'active', ${!r.active})">${r.active?'Deactivate':'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>
-    <p class="mut sm" style="margin:10px 0 0">Access: Admin sees and changes everything. Team lead manages the team, the rate card, and the feedback inbox. Estimator works their own queue. In V3 this list syncs with the Client Solutions Hub.</p>`; }
+        <td class="w180">${r.fixed||!canEdit?`<span class="tag ${r.access==='Admin'?'pk':''}">${r.access}</span>`:selIn('tm.'+r.i, r.access, ['Estimator','Team lead','Admin', ...(r.sb===undefined&&r.active?[['Standby','Put on standby']]:[])], `setMember(${r.i}, 'access', this.value)`)}</td>
+        <td>${r.fixed?'<span class="tag synced">Active</span>':r.sb===true?'<span class="tag">Standby</span>':`<span class="tag ${r.active?'synced':''}">${r.active?'Active':'Deactivated'}</span>`}${AC?`<span class="actline">${tmAct(AC.get(r.email))}</span>`:''}</td>
+        <td class="r">${r.fixed||!canEdit?'':typeof r.sb==='boolean'?`<label class="tgl sbtgl" data-tip="${r.sb?`On standby. Switch on to bring ${esc(sbFirst(r))} in as an estimator`:`${esc(sbFirst(r))} is estimating and counts toward capacity. Switch off for standby`}"><input type="checkbox" role="switch" aria-label="${esc(r.name)} is an active estimator" ${r.sb?'':'checked'} onchange="sbToggle(${r.i}, this.checked)"><i></i></label>`:`<button class="linkbtn sm" onclick="setMember(${r.i}, 'active', ${!r.active})">${r.active?'Deactivate':'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>
+    <p class="mut sm" style="margin:10px 0 0">Access: Admin sees and changes everything. Team lead manages the team, the rate card, and the feedback inbox. Estimator works their own queue. In V3 this list syncs with the Client Solutions Hub.</p>${AC?'<p class="mut sm" style="margin:6px 0 0">Last active is the last time each person had the Estimating Hub open, signed in.</p>':''}`; }
+// Last active (Alex, Dec 14 2026): when a person last had the app open. x is undefined while it loads, null for no account, else {first, last}.
+const actDay = d => new Intl.DateTimeFormat('en-CA', {timeZone:'America/Los_Angeles'}).format(d);
+function actWhen(iso){ const d = new Date(iso); if (isNaN(d)) return ''; const day = actDay(d), now = new Date(), t = d.toLocaleTimeString('en-US', {timeZone:'America/Los_Angeles', hour:'numeric', minute:'2-digit'});
+  if (day===actDay(now)) return 'Today, '+t; if (day===actDay(new Date(now.getTime()-864e5))) return 'Yesterday, '+t; return dfmt(day); }
+function tmAct(x){ if (x===undefined) return '<span class="mut sm">&#8230;</span>'; if (x===null) return '<span class="mut sm">No account</span>'; if (!x.last) return '<span class="tag check">Not signed in yet</span>';
+  return `<span class="mut sm" data-tip="First signed in ${esc(actWhen(x.first))}">${esc(actWhen(x.last))}</span>`; }
 function addMember(){ const A2 = S.addMem; if (!A2.name.trim()) { toast('Add a name.'); return; } if (TEAM.some(t=>t.name.toLowerCase()===A2.name.trim().toLowerCase())) { toast('That person is already on the team.'); return; }
   TEAM.push({name:A2.name.trim(), role:A2.title.trim()||'Estimator', hub:A2.email.trim(), access:A2.access, active:true}); S.addMem = null; commit(); toast(`${A2.name.trim()} added. They show up in the queue and the estimator lists.`); }
 // Standby. Bring in makes the person an active estimator; Stand down puts them back, and is refused while they have open shows.
-// With an account behind it (window.EH_team, the Cloud adapter) the server ends or restores the sign-in, saves the status and logs it.
+// With the Cloud adapter (window.EH_team) the server saves the status and logs it. Sign-in and access are not changed by it.
 const sbFirst = t => String(t.name||'').split(' ')[0];
 const sbOpen = n => PROJ.filter(p=>isOpen(p) && p.est===n).map(p=>({id:p.id, client:p.client, show:p.show, here:true}));
-function bringIn(i){ const t = TEAM[i]; if (!t) return; confirmAsk({title:`Bring ${esc(sbFirst(t))} in?`, ok:'Bring in', body:`<p>${esc(t.pro||'They')}&#8217;ll appear as an estimator and can be assigned shows.</p>`}, ()=>sbGo(i, false)); }
+function sbToggle(i, on){ const t = TEAM[i]; if (!t) return; if (on) { sbGo(i, false); return; } const L = sbOpen(t.name); if (L.length) { render(); sbRefuse(t, L); return; } sbGo(i, true); }
 function standDown(i){ const t = TEAM[i]; if (!t) return; const L = sbOpen(t.name); if (L.length) { sbRefuse(t, L); return; }
-  confirmAsk({title:`Stand ${esc(sbFirst(t))} down?`, ok:'Stand down', body:`<p>${esc(sbFirst(t))} goes back on standby: no sign-in, and off the estimator lists. Past shows and time stay as they are.</p>`}, ()=>sbGo(i, true)); }
+  confirmAsk({title:`Stand ${esc(sbFirst(t))} down?`, ok:'Stand down', body:`<p>${esc(sbFirst(t))} goes back on standby: off the estimator lists and capacity. Sign-in and access stay as they are. Past shows and time stay as they are.</p>`}, ()=>sbGo(i, true)); }
 function sbRefuse(t, L){ const fn = esc(sbFirst(t)), n = L.length;
   confirmAsk({title:'Reassign first', ok:'OK', only:true, body:`<p>${fn} still has ${n} open show${n===1?'':'s'}. Reassign ${n===1?'it':'them'} first.</p><ul class="sblist">${L.map(x=>{ const l = esc([x.client, x.show].filter(Boolean).join(', ')); return `<li>${x.here?`<button class="linkbtn" onclick="cfmClose();openProj('${A(x.id)}')">${l}</button>`:`${l} <span class="mut sm">(${x.set==='sample'?'sample data':'live data'})</span>`}</li>`; }).join('')}</ul>`}, null); }
 async function sbGo(i, down){ const t = TEAM[i]; if (!t) return; const K = window.EH_team, fn = sbFirst(t), fail = 'That didn’t go through. Try again.';
   if (K) { if (S.sbBusy) return; S.sbBusy = true; let r = null; try { r = await K.standby(t.hub||'', t.name, down); } catch(e) {} S.sbBusy = false;
-    if (!r) { render(); toast(fail); return; } if (!r.ok) { if (r.shows && r.shows.length) sbRefuse(t, r.shows); else { render(); toast(r.why || fail); } return; } }
+    if (!r) { render(); toast(fail); return; } if (!r.ok) { render(); if (r.shows && r.shows.length) sbRefuse(t, r.shows); else toast(r.why || fail); return; } }
   else { t.active = !down; t.standby = down; commit(); }
   render(); toast(down ? `${fn} is on standby` : `${fn} is in. Assign shows from the queue.`); }
 function setMember(i, f, v){ const t = TEAM[i]; if (!t) return; if (f==='access' && v==='Standby') { standDown(i); return; } if (f==='active' && v===false && PROJ.some(p=>p.est===t.name && isOpen(p))) toast(`${t.name} still has open projects. Reassign them from the queue.`); t[f] = v;
   const u = USERS.find(x=>x.name===t.name); if (u && f==='access') u.role = v; commit(); }
+// Claude & MCP (Alex, Dec 14 2026): what Claude can do with the Hub, the connector address and the plugin downloads, for everyone. The content is the public overview page's own (window.EH_mcp).
+function mcpCopy(){ const M = window.EH_mcp; if (!M) return; try { navigator.clipboard.writeText(M.address).then(()=>toast('Address copied.'), ()=>toast('Copy did not work here. Select the address and copy it.')); } catch(e){ toast('Copy did not work here. Select the address and copy it.'); } }
+function setMcp(){ const M = window.EH_mcp, open = `<a class="btn" href="/mcp-overview" target="_blank" rel="noopener">${ico('ext')} Open the full page</a>`;
+  if (!M) return setHead('Claude & MCP', 'What Claude can do with the Estimating Hub, and what you need to connect it.', open);
+  const n = M.groups.reduce((a,g)=>a+g.tools.length, 0), w = M.groups.reduce((a,g)=>a+g.tools.filter(t=>t.writes).length, 0);
+  return setHead('Claude & MCP', `Claude can work in the Estimating Hub as you, through ${n} tools: ${n-w} only read, ${w} save after you approve a preview.`, open) + `
+    <div class="card mcpset"><h3>Connect Claude</h3><ol class="mcpsteps"><li><b>Add the connector.</b> Your Claude admin adds a custom connector named &#8220;${esc(M.name)}&#8221; for the company, with this address. This is done once for everyone.
+      <div class="mcpaddr"><code>${esc(M.address)}</code><button class="btn sm" onclick="mcpCopy()">${ico('copy')} Copy address</button></div></li>
+      <li><b>Connect and sign in.</b> In Claude, connect ${esc(M.name)} and sign in with your own Estimating Hub email and password. You do this once.</li>
+      <li><b>Install the plugin.</b> Download the plugin below and add it to Claude. Every estimator installs the first one. Admins install both.</li></ol></div>
+    <div class="card mcpset"><h3>Plugins</h3><div class="setlist">${M.plugins.map(p=>`<div class="setrow"><span><b>${esc(p.name)}</b><small class="mut">For ${esc(p.for)}</small><small class="mut">${p.skills.length} skills: ${p.skills.map(k=>esc(k.title)).join(', ')}. Version ${esc(p.version)}, ${esc(p.size)}.</small></span><a class="btn sm" href="/downloads/${encodeURIComponent(p.file)}" download>${ico('export')} Download</a></div>`).join('')}</div></div>
+    <div class="card mcpset"><h3>What Claude can do</h3>${M.groups.map(g=>`<h4>${esc(g.title)}</h4><p class="mut sm">${esc(g.about)}</p><ul class="mcptools">${g.tools.map(t=>`<li><b>${esc(t.title)}</b>${t.writes?'<span class="tag check">Saves after a preview</span>':''}<span class="mut">${esc(t.does)}</span></li>`).join('')}</ul>`).join('')}</div>
+    <div class="card mcpset"><h3>What Claude never does</h3><ul class="mcpnever">${M.never.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="mut sm" style="margin:10px 0 0">Those stay with a person in the app. The full page has the ground rules and what to say to Claude for each skill.</p></div>`; }
 // Job contacts: designers, account managers, brand reps
 function setContacts(){ const C = dirInit().contacts, tab = S.ctab || 'Designer', L = C.filter(c=>c.role===tab), N = S.newC;
   return setHead('Cross-department', 'The designers, account managers, and brand reps estimating works with. Pick them on New project and on Client Info. In V3 these lists sync with the Client Solutions Hub.', `<button class="btn dk" onclick="S.newC={name:'',email:'',avatar:''};render()">${ico('plus')} Add ${tab.toLowerCase()}</button>`) + `

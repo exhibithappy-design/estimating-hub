@@ -990,6 +990,33 @@ export type Database = {
           },
         ]
       }
+      user_activity: {
+        Row: {
+          first_seen_at: string
+          last_seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          first_seen_at?: string
+          last_seen_at?: string
+          user_id: string
+        }
+        Update: {
+          first_seen_at?: string
+          last_seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_activity_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       user_marks: {
         Row: {
           dataset: string
@@ -1170,6 +1197,7 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_team_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      mark_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
       may_publish_room: { Args: { _project_id: string }; Returns: boolean }
       person_delete: { Args: Record<PropertyKey, never>; Returns: boolean }
       public_capacity: { Args: { _token: string }; Returns: Json }
@@ -1182,6 +1210,14 @@ export type Database = {
       set_chip_current: { Args: { _id: string }; Returns: undefined }
       set_my_avatar_path: { Args: { _path: string }; Returns: undefined }
       set_my_notify: { Args: { _notify: Json }; Returns: undefined }
+      team_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          first_seen_at: string
+          last_seen_at: string
+        }[]
+      }
       upsert_hub_client: {
         Args: { _doc?: Json; _hub_client_id: string; _name: string }
         Returns: string

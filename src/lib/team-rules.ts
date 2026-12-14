@@ -1,6 +1,7 @@
 // Standby (Alex, Dec 13 2026): a team member who steps in when the team is at capacity. On
-// standby they cannot sign in and show nowhere but Settings > Team members; brought in, they
-// are an estimator like the others. The status lives on the live team record.
+// standby they are in no estimator list and show nowhere but Settings > Team members; brought
+// in, they are an estimator like the others. Since Dec 14 it changes nothing about the
+// person's account: sign-in and access stay as they are. The status lives on the live team record.
 export type TeamDoc = Record<string, unknown>;
 
 export interface TeamStatus {
@@ -44,14 +45,7 @@ export function liveStatuses(liveTeam: readonly TeamDoc[]): Map<string, TeamStat
   return found;
 }
 
-/** The account role a team record's access gives back when the person is brought in. */
-export function roleForAccess(access: unknown): "admin" | "team_lead" | "estimator" {
-  return access === "Admin" ? "admin" : access === "Team lead" ? "team_lead" : "estimator";
-}
-
-/** May this person be stood down? Never while they have open shows, and never by themselves. */
-export function standDownProblem(openShows: number, self: boolean): string | null {
-  if (self) return "You can’t put yourself on standby.";
-  if (openShows > 0) return "open shows";
-  return null;
+/** May this person be stood down? Never while they have open shows. */
+export function standDownProblem(openShows: number): "open shows" | null {
+  return openShows > 0 ? "open shows" : null;
 }

@@ -120,6 +120,13 @@
       "when": 1797142153652,
       "tag": "0016_data_health_and_gaps",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797278975046,
+      "tag": "0017_user_activity",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,6 @@
 
 # Standby (Bring in / Stand down)
 
-- `setTeamStandby` (`team.functions.ts`) is for admins and team leads (`is_team_admin`); `team.server.ts` changes the live team record (guarded on its `updated_at`), the account, and writes one `audit_log` line with tool `Bring in` or `Stand down` under the caller's name. Rules in `team-rules.ts`, tested.
-- On standby an account has no `user_roles` row and is banned through the auth admin API (never by editing `auth.users`); brought in, the ban is lifted and the role the record's access names is added. Why: no role means no access and no email, and the ban stops sign-in and ends sessions at their next refresh.
-- Stand down is refused while `projects` holds an open show (`active`, `hold`) for that estimator in either data set, and for oneself.
+- `setTeamStandby` (`team.functions.ts`) is for admins and team leads (`is_team_admin`); `team.server.ts` changes the live team record (guarded on its `updated_at`) and writes one `audit_log` line with tool `Bring in` or `Stand down` under the caller's name. Rules in `team-rules.ts`, tested.
+- It never touches the account, role or sign-in (Alex, Dec 14 2026). Why: standby is about estimating only; the standby person signs in as an admin either way.
+- Stand down is refused while `projects` holds an open show (`active`, `hold`) for that estimator in either data set.

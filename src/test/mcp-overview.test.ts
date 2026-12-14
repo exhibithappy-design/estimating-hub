@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { ALL_TOOLS, MCP_ADDRESS, TOOL_GROUPS, fileSize } from "../lib/mcp-overview/catalog";
 import plugins from "../lib/mcp-overview/plugins.json";
+import { mcpInfo } from "../legacy/mcp-info";
 
 type ManifestTool = { name: string; title: string; annotations?: { readOnlyHint?: boolean } };
 const manifest = JSON.parse(readFileSync(".lovable/mcp/manifest.json", "utf8")) as {
@@ -36,6 +37,16 @@ describe("MCP overview page", () => {
   it("gives every tool a description and every group a tool", () => {
     for (const group of TOOL_GROUPS) expect(group.tools.length, group.id).toBeGreaterThan(0);
     for (const tool of ALL_TOOLS) expect(tool.does.length, tool.name).toBeGreaterThan(20);
+  });
+
+  it("Settings > Claude & MCP shows the same tools and plugins as the page", () => {
+    const info = mcpInfo();
+    expect(info.address).toBe(MCP_ADDRESS);
+    expect(info.groups.flatMap((g) => g.tools.map((t) => t.title))).toEqual(ALL_TOOLS.map((t) => t.title));
+    expect(info.plugins.map((p) => p.file)).toEqual(plugins.map((p) => p.file));
+    const app = readFileSync("public/legacy/hub-app.js", "utf8");
+    // Under Workspace, so every team member has it, not only admins.
+    expect(app).toMatch(/\['Workspace', \[[^\n]*\['mcp','Claude & MCP'/);
   });
 
   it("describes the plugin files exactly as they are served", () => {

@@ -34,7 +34,6 @@ const PHOTO_SYNC_KEY = "eh-hub-photo-synced";
 const PHOTO_FAILED = "Your photo could not be saved. It stays in this browser only.";
 
 const MISMATCH = "That email and password don’t match.";
-const ON_STANDBY = "This account is on standby. Ask an admin to bring you in.";
 // Emailed links always open on the Hub's own domain, wherever the request was made.
 const RESET_URL = `https://${ESTIMATING_HOST}/reset-password`;
 
@@ -327,8 +326,7 @@ export function installAuthHooks(): void {
     void (async () => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        // An account on standby cannot sign in until an admin brings the person in.
-        w.toast(error.code === "user_banned" ? ON_STANDBY : MISMATCH);
+        w.toast(MISMATCH);
         return;
       }
       const next = await loadState();

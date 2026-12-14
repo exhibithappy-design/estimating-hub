@@ -9,6 +9,8 @@ import { installChipHistory } from "./chip-history";
 import { installPush } from "./push";
 import { installBamboo } from "./bamboo";
 import { installGaps } from "./gaps";
+import { installActivity } from "./activity";
+import { installMcpInfo } from "./mcp-info";
 import { installTeam } from "./team";
 import { LEGACY_SCRIPTS, LEGACY_STYLES, legacyUrl } from "./files";
 import { installStorage } from "./storage";
@@ -162,8 +164,11 @@ async function start(): Promise<void> {
   // "Last synced" and an admin's "Sync now" in the Out of office window.
   if (hasSession()) installBamboo();
   if (hasSession()) installGaps();
-  // Bring in and Stand down in Settings > Team members.
+  // The standby switch in Settings > Team members, and "Last active" beside it.
   if (hasSession()) installTeam();
+  if (hasSession()) installActivity();
+  // Settings > Claude & MCP.
+  if (hasSession()) installMcpInfo();
   // Chip's saved conversations, and the one this person left open.
   if (hasSession()) installChipHistory();
   // After the first draw: the first sign-in tour card, once per person.

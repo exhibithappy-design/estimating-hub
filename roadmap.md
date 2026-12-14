@@ -212,3 +212,11 @@
 - [x] Test keeps the page's tool list equal to the server's and the plugin details equal to the files
 - [x] Checked signed out: both downloads identical to Alex's files, no sign-in or data requests
 - [ ] Waiting on Alex: publish; the exact clicks for installing a plugin in Claude (the page says only "add it to Claude")
+
+## Adam as admin, standby switch, last active, Claude & MCP in Settings (Dec 14)
+- [x] Starting password corrected on the five accounts that had not chosen their own; Naomi's and Alex's left alone
+- [x] Adam: Admin access, signs in on standby or not (checked: sign-in reaches "Set your own password"); standby is a switch and no longer touches accounts
+- [x] Team members: last active or "Not signed in yet" under each status, admins and team leads only
+- [x] Settings > Claude & MCP for everyone: address, plugin downloads, all tools, link to the full page
+- [ ] Waiting on Alex: publish (the live app still has the old Bring in button, which would block Adam's sign-in if pressed)
+- [ ] Not checked: the pages as an estimator; the Team members table at phone size

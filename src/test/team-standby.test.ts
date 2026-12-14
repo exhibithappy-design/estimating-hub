@@ -1,6 +1,9 @@
 // Standby (Alex, Dec 13 2026): on standby a team member is on the team list in Settings and
 // nowhere else; brought in they are an estimator like the others; Stand down is refused while
 // they have open shows. Run against the server copy of the prototype's own script.
+import { readFileSync } from "node:fs";
+
+import { activityByEmail } from "../legacy/activity-rules";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngine, type HubEngine } from "../lib/mcp/engine";
@@ -8,7 +11,6 @@ import {
   liveStatuses,
   onStandby,
   putStatus,
-  roleForAccess,
   sameEmail,
   standDownProblem,
   withStandby,
@@ -78,17 +80,27 @@ describe("standby rules", () => {
     expect(withStandby(withStandby(doc, false), true)).toEqual(doc);
   });
 
-  it("stand down is refused with open shows and for oneself", () => {
-    expect(standDownProblem(2, false)).toBe("open shows");
-    expect(standDownProblem(0, true)).toBe("You can’t put yourself on standby.");
-    expect(standDownProblem(0, false)).toBeNull();
+  it("stand down is refused only with open shows", () => {
+    expect(standDownProblem(2)).toBe("open shows");
+    expect(standDownProblem(0)).toBeNull();
   });
 
-  it("a brought-in account gets the role its access names", () => {
-    expect(roleForAccess("Admin")).toBe("admin");
-    expect(roleForAccess("Team lead")).toBe("team_lead");
-    expect(roleForAccess("Estimator")).toBe("estimator");
-    expect(roleForAccess(undefined)).toBe("estimator");
+  // Alex, Dec 14 2026: standby is about estimating only. Adam signs in as an admin either way.
+  it("the standby person has admin access, and the switch never touches an account", () => {
+    const app = readFileSync("public/legacy/hub-app.js", "utf8");
+    expect(app).toMatch(/name:'Adam Forbes'[^}]*access:'Admin'[^}]*standby:true/);
+    const server = readFileSync("src/lib/team.server.ts", "utf8");
+    expect(server).not.toMatch(/user_roles|ban_duration|auth\.admin/);
+  });
+
+  it("someone with an account and no time on record has not signed in yet", () => {
+    const seen = activityByEmail([
+      { email: "NaomiM@exhibithappy.com ", first_seen_at: "2026-12-14T19:30:55+00:00", last_seen_at: "2026-12-14T20:10:00+00:00" },
+      { email: "sofiac@exhibithappy.com", first_seen_at: null, last_seen_at: null },
+    ]);
+    expect(seen.get("naomim@exhibithappy.com")).toEqual({ first: "2026-12-14T19:30:55+00:00", last: "2026-12-14T20:10:00+00:00" });
+    expect(seen.get("sofiac@exhibithappy.com")).toEqual({ first: null, last: null });
+    expect(seen.get("nobody@exhibithappy.com")).toBeUndefined();
   });
 
   it("the sample team shows the live status and keeps its own for saving", () => {

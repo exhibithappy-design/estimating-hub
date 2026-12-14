@@ -1764,6 +1764,12 @@ input.cell.num{padding-right:10px;padding-left:8px;text-overflow:clip}
 .sethead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px} .sethead>div:first-child{flex:1 1 0;min-width:0} .sethead>:not(:first-child){flex:none;white-space:nowrap} .sethead h2{margin:0;font-size:22px} .sethead p{margin:4px 0 0}
 .qav.img:has(img[src*="avatar-adam-forbes"]){border:0}
 .sblist{margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.7} .sblist .linkbtn{font-size:14px}
+.sbtgl{display:inline-block;vertical-align:middle} .settb .actline{display:block;margin-top:5px;white-space:nowrap}
+.mcpset{margin-top:14px} .mcpset h3{margin:0 0 10px} .mcpset h4{margin:16px 0 2px;font-size:14px} .mcpset h3+h4{margin-top:0} .mcpset h4+p{margin:0 0 8px} .mcpset .setrow small{display:block}
+.mcpsteps{margin:0;padding:0 0 0 20px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.5}
+.mcpaddr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px} .mcpaddr code{padding:8px 12px;border:1px solid var(--eh-border);border-radius:10px;background:var(--eh-surface-2);font-size:13px;overflow-wrap:anywhere}
+.mcptools{margin:0;padding:0;list-style:none;font-size:14px;line-height:1.5} .mcptools li{padding:8px 0;border-top:1px solid var(--eh-border)} .mcptools li>b{margin-right:8px} .mcptools li>.mut{display:block}
+.mcpnever{margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.7}
 .setlist{display:flex;flex-direction:column}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--eh-border)} .setrow:first-child{border-top:0;padding-top:0} .setrow>span:first-child{display:flex;flex-direction:column;gap:2px} .setrow small{font-size:12.5px}
 .tgl{position:relative;flex:none;width:38px;height:22px} .tgl input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
