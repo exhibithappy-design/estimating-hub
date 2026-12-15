@@ -2,7 +2,7 @@
 // prototype's own functions. Run after every BambooHR sync and, within a minute, after any
 // change to a live show, version, team member, setting or time-off entry. Nobody needs to
 // have the app open. A second copy, made the same way from the sample set, is the sample page
-// (/capacity/sample): practice shows with made-up clients, kept apart from the live copy.
+// (/capacity?sample=true): practice shows with made-up clients, kept apart from the live copy.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";

@@ -19,7 +19,6 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as ApiChipRouteImport } from './routes/api/chip'
 import { Route as CapacityIndexRouteImport } from './routes/capacity.index'
 import { Route as CapacityTokenRouteImport } from './routes/capacity.$token'
-import { Route as CapacitySampleRouteImport } from './routes/capacity.sample'
 import { Route as RoomTokenRouteImport } from './routes/room.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiPublicRoomConfirmedRouteImport } from './routes/api/public/room-confirmed'
@@ -80,11 +79,6 @@ const CapacityIndexRoute = CapacityIndexRouteImport.update({
 const CapacityTokenRoute = CapacityTokenRouteImport.update({
   id: '/capacity/$token',
   path: '/capacity/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CapacitySampleRoute = CapacitySampleRouteImport.update({
-  id: '/capacity/sample',
-  path: '/capacity/sample',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoomTokenRoute = RoomTokenRouteImport.update({
@@ -151,7 +145,6 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
-  '/capacity/sample': typeof CapacitySampleRoute
   '/room/$token': typeof RoomTokenRoute
   '/capacity/': typeof CapacityIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -174,7 +167,6 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
-  '/capacity/sample': typeof CapacitySampleRoute
   '/room/$token': typeof RoomTokenRoute
   '/capacity': typeof CapacityIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -198,7 +190,6 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
-  '/capacity/sample': typeof CapacitySampleRoute
   '/room/$token': typeof RoomTokenRoute
   '/capacity/': typeof CapacityIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -223,7 +214,6 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
     | '/capacity/$token'
-    | '/capacity/sample'
     | '/room/$token'
     | '/capacity/'
     | '/.lovable/oauth/consent'
@@ -246,7 +236,6 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
     | '/capacity/$token'
-    | '/capacity/sample'
     | '/room/$token'
     | '/capacity'
     | '/.lovable/oauth/consent'
@@ -269,7 +258,6 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
     | '/capacity/$token'
-    | '/capacity/sample'
     | '/room/$token'
     | '/capacity/'
     | '/.lovable/oauth/consent'
@@ -293,7 +281,6 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChipRoute: typeof ApiChipRoute
   CapacityTokenRoute: typeof CapacityTokenRoute
-  CapacitySampleRoute: typeof CapacitySampleRoute
   RoomTokenRoute: typeof RoomTokenRoute
   CapacityIndexRoute: typeof CapacityIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -377,13 +364,6 @@ declare module '@tanstack/react-router' {
       path: '/capacity/$token'
       fullPath: '/capacity/$token'
       preLoaderRoute: typeof CapacityTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/capacity/sample': {
-      id: '/capacity/sample'
-      path: '/capacity/sample'
-      fullPath: '/capacity/sample'
-      preLoaderRoute: typeof CapacitySampleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/room/$token': {
@@ -470,7 +450,6 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChipRoute: ApiChipRoute,
   CapacityTokenRoute: CapacityTokenRoute,
-  CapacitySampleRoute: CapacitySampleRoute,
   RoomTokenRoute: RoomTokenRoute,
   CapacityIndexRoute: CapacityIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

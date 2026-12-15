@@ -36,3 +36,14 @@ export function capacityDue(
   const stale = staleAt ? Date.parse(staleAt) : NaN;
   return Number.isFinite(stale) && stale >= last;
 }
+
+// The sample page is /capacity?sample=true. Anything else in the address is the live page.
+export function wantsSample(value: unknown): boolean {
+  return value === true || value === "true" || value === 1 || value === "1";
+}
+
+// Where an old /capacity/<something> address goes: "sample" to the sample page, every old
+// code to the live page.
+export function capacitySearch(token: string): { sample?: true } {
+  return token === "sample" ? { sample: true } : {};
+}

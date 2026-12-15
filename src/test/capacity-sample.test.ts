@@ -64,11 +64,23 @@ describe("the share box and the Unassigned mark", () => {
   it("offers live shows or sample data, each with its own permanent address", () => {
     expect(source).toContain("[['live','Live shows'],['sample','Sample data']]");
     expect(source).toContain("const capSrc = () => S.capsrc || (DMODE==='clean' ? 'live' : 'sample');");
-    expect(source).toContain("/capacity${src==='sample'?'/sample':''}");
+    expect(source).toContain("/capacity${src==='sample'?'?sample=true':''}");
   });
 
   it("keeps the avatar circle centred in the Gantt's estimator column", () => {
     expect(css).toContain(".qglab>span:not(.qav){display:flex;flex-direction:column");
     expect(css).not.toContain(".qglab>span{display:flex");
+  });
+});
+
+describe("the sample page's address", () => {
+  it("is /capacity?sample=true, and the first address is sent on to it", async () => {
+    const { capacitySearch, wantsSample } = await import("../lib/capacity-rules");
+    expect(wantsSample(true)).toBe(true);
+    expect(wantsSample("true")).toBe(true);
+    expect(wantsSample(undefined)).toBe(false);
+    expect(wantsSample("false")).toBe(false);
+    expect(capacitySearch("sample")).toEqual({ sample: true });
+    expect(capacitySearch("sdgync6d1axbk6cw4aqb9z27")).toEqual({});
   });
 });

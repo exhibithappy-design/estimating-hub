@@ -5614,9 +5614,9 @@ IC['ext'] = '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 
 const capCfg = () => { TCFG.cap = TCFG.cap || {on:true, names:true}; return TCFG.cap; };
 // The public page lives on the estimating domain at /capacity, always the live set; a preview address still hands out the real one.
 const capBase = () => /(^|\.)exhibithappy\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin : 'https://estimating.exhibithappy.com';
-// Two pages: the live one at /capacity and a sample one at /capacity/sample (Alex, Dec 15 2026). Neither address ever changes.
+// Two pages: the live one at /capacity and a sample one at /capacity?sample=true (Alex, Dec 15 2026). Neither address ever changes.
 const capSrc = () => S.capsrc || (DMODE==='clean' ? 'live' : 'sample');
-const capUrl = src => `${capBase()}/capacity${src==='sample'?'/sample':''}`;
+const capUrl = src => `${capBase()}/capacity${src==='sample'?'?sample=true':''}`;
 function capSet(k, v){ if (!can('team.output')) return; if (DMODE!=='clean') return; const c = capCfg(); c[k] = v; scheduleSave(); render(); }
 function capCopy(){ const u = capUrl(capSrc()); try { navigator.clipboard.writeText(u); toast('Link copied.'); } catch(e){ toast('Copy did not work here. Select the link and copy it.'); } }
 function capPop(){ if (!S.cappop) return ''; const c = capCfg(), src = capSrc(), smp = src==='sample', live = DMODE==='clean', off = live && !c.on;

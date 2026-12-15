@@ -77,7 +77,7 @@ async function readCapacity(sample: boolean): Promise<CapacityCopy | null> {
 }
 
 // One permanent address, /capacity: no code, and always the live set's published copy.
-// /capacity/sample is the same page drawn from the sample set's copy, marked "Sample data".
+// /capacity?sample=true is the same page drawn from the sample set's copy, marked "Sample data".
 export async function showCapacity(sample = false): Promise<void> {
   const found = await readCapacity(sample);
   const doc = found?.doc ?? null;
