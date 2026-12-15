@@ -30,9 +30,9 @@
 
 ## Public pages (no account)
 
-- `/capacity/$token` and `/room/$token` (and `/$slug` on the proposal host) run the prototype's own `capView()` / `clientPage()` through `loadLegacyPublic`: an in-memory `localStorage`, no auth or storage hooks, and a `render()` that draws only the public page (`src/legacy/public.ts`). Why: same code as the screens, and nothing a visitor does may touch the Hub's data in that browser.
+- `/capacity` and `/room/$token` (and `/$slug` on the proposal host) run the prototype's own `capView()` / `clientPage()` through `loadLegacyPublic`: an in-memory `localStorage`, no auth or storage hooks, and a `render()` that draws only the public page (`src/legacy/public.ts`). Why: same code as the screens, and nothing a visitor does may touch the Hub's data in that browser.
 - What they show is a published copy with named fields only, built by `PUBLIC_BRIDGE` in `storage.ts` from the live set: `capacity_page` (made on the server, see below; the browser no longer writes it) and `rooms` (written when a project's publish stamp changes, `roomStamp`). Why: no prices or time-off reasons on capacity, and of a version only what its room draws; the sample set is never published.
-- The public reads them only through `public_capacity(token)` and `public_room(slug)`; a room past `valid_until` (Los Angeles) comes back without `body`. Why: the link is the only key, and expiry is decided by the server, not the visitor's clock.
+- The public reads them only through `public_capacity_page()` and `public_room(slug)`; capacity is served only from the live set while `cap.on` is true, and a room past `valid_until` (Los Angeles) comes back without `body`. Why: nothing but the published copy may leave, and switches and expiry are decided by the server, not the visitor.
 - Proposal addresses include the project's persisted random room key; keyless published projects wait for their next deliberate publish. Why: a client name and job number are not sufficient proof to read a room.
 - Expired rooms remove the proposal body variant and inherit the legacy near-black page and white text. Why: no extra stylesheet or change to the committed prototype is needed.
 - Public pages use `publicClient()`, never the app's Supabase client. Why: it keeps no session, so a signed-in person's session is never refreshed into the throwaway store.
@@ -98,8 +98,8 @@
 
 ## Dec 13 additions, evening
 
-- The public capacity link is `https://estimating.exhibithappy.com/capacity/<code>` (`capUrl`, `capBase`); an old `/#capacity-<code>` link is sent on to it for everyone (`loader.ts`, and `route()` in the prototype). New and reset codes are 24 random characters (`capTok`); a shorter code made earlier works until someone makes a new link. Why: Alex wants a plain path and a code nobody can guess.
-- Making a new link asks first (`S.capreset`, "Make a new link? The current link will stop working."); the server checks the code against the live `TCFG` row, so the old link stops as soon as that save lands.
+- The public capacity link is one permanent address, `https://estimating.exhibithappy.com/capacity` (`capUrl`, `capBase`), with no code and no way to remake it; `/capacity/<anything>` and an old `/#capacity-<code>` link are sent on to it (`capacity.$token.tsx`, `loader.ts`, `route()` in the prototype). Why: Alex (Dec 15 2026) wants a link that is always the same and never has to be recreated.
+- The Share box's switches (`capSet`) work on live data only; with Sample data on the box shows the link and a note instead. Why: the page is always the live set, and the practice set's own settings must not look like the page's.
 - A line's note label comes from `nmLabel()`: a dropdown's picked option, a text box's value or placeholder, else the text, at most 80 characters. Tested from the committed file in `src/test/legacy-rules.test.ts`. Why: stripping tags from a dropdown listed every option.
 - On phones `.capt` switches keep their own size and get a 40 px press area (`tools/phone_hand.css`).
 - The site pins a browser to the version it first loaded for a day (`__dpl` cookie), so the worker's own update check never sees a new publish. `pwa.ts` compares the worker file with and without that cookie every 5 minutes and when the tab is shown (`newerVersion`), and the notice's Reload clears the cookie first. Why: found Dec 13 when the notice did not appear after three real publishes.

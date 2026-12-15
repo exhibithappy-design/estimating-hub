@@ -42,7 +42,7 @@ const DRAW =
 
 // The published copy holds the rows the prototype's public view lists (dates, status, load),
 // the planned hours for each, the team's names and time off without reasons. With no copy,
-// or the link switched off, the prototype's own "This link is off" page shows.
+// or the page switched off, the prototype's own "This page is switched off" page shows.
 const CAPACITY =
   "(function () { var D = window.__ehPublic, doc = D.doc, photos = D.photos || {};" +
   QUIET +
@@ -50,10 +50,10 @@ const CAPACITY =
   " PROJ = []; WBK = {}; NOTES = []; ALT = null; DMODE = 'clean'; DIR = null; W = null;" +
   " if (doc) { TEAM = doc.team.map(function (t) { return { name: t.name, role: t.role, active: t.active, avatar: photos[t.avatar] || '' }; });" +
   " TCFG = { weekHrs: doc.weekHrs, ooo: doc.ooo.map(function (e) { return { id: e.id, name: e.name, from: e.from, to: e.to, half: e.half, reason: '', src: 'manual', by: '' }; })," +
-  " cap: { on: true, names: doc.names, token: D.token } };" +
+  " cap: { on: true, names: doc.names } };" +
   " var rows = doc.rows; capRows = function () { return rows; }; qPlan = function (q) { return q.plan; }; }" +
-  " else { TEAM = []; TCFG = { weekHrs: 30, ooo: [], cap: { on: false, names: false, token: '' } }; }" +
-  " S.layer = 'home'; S.page = 'queue'; S.pub = true; S.pubTok = D.token; S.pubAt = D.at || '';" +
+  " else { TEAM = []; TCFG = { weekHrs: 30, ooo: [], cap: { on: false, names: false } }; }" +
+  " S.layer = 'home'; S.page = 'queue'; S.pub = true; S.pubAt = D.at || '';" +
   " render = function () { document.documentElement.classList.add('pubopen'); draw(capView());" +
   " var g = document.querySelector('.gscroll'); if (g) g.scrollLeft = S.gx != null ? S.gx : Math.max(0, +g.dataset.today - 320); };" +
   " render(); })();";
@@ -65,9 +65,8 @@ interface CapacityCopy {
   updated_at?: string;
 }
 
-async function readCapacity(token: string): Promise<CapacityCopy | null> {
-  if (!token) return null;
-  const { data, error } = await publicClient().rpc("public_capacity", { _token: token });
+async function readCapacity(): Promise<CapacityCopy | null> {
+  const { data, error } = await publicClient().rpc("public_capacity_page");
   if (error) {
     console.error(error.message);
     return null;
@@ -75,13 +74,13 @@ async function readCapacity(token: string): Promise<CapacityCopy | null> {
   return data as CapacityCopy | null;
 }
 
-export async function showCapacity(token: string): Promise<void> {
-  const safe = /^[a-z0-9]{6,40}$/.test(token) ? token : "";
-  const found = await readCapacity(safe);
+// One permanent address, /capacity: no code, and always the live set's published copy.
+export async function showCapacity(): Promise<void> {
+  const found = await readCapacity();
   const doc = found?.doc ?? null;
   const today = typeof doc?.["today"] === "string" ? doc["today"] : todayIn(new Date());
   await loadLegacyPublic(today, () => {
-    page().__ehPublic = { token: safe, doc, photos: found?.photos ?? {}, at: found?.updated_at ?? "" };
+    page().__ehPublic = { doc, photos: found?.photos ?? {}, at: found?.updated_at ?? "" };
     run(CAPACITY);
   });
 }

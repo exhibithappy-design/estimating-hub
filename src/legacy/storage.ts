@@ -148,7 +148,6 @@ interface Bridge {
   team0: () => Doc[];
   fresh: () => void;
   repair: () => boolean;
-  capToken: () => string;
   roomRows: (projectId: string) => RoomRow[];
   dealAsk: () => { id: string; quoted: number; lowest: number; note: string } | null;
 }
@@ -637,7 +636,6 @@ export async function prepareStorage(
 // live set. Only named fields leave: no prices on the capacity page, no reasons for time off,
 // and of a version only what its published room draws.
 const PUBLIC_BRIDGE =
-  " capToken: function () { return capCfg().token; }," +
   " roomRows: function (pid) { var pj = PROJ.find(function (p) { return p.id === pid; }); if (!pj || DMODE !== 'clean') return [];" +
   " if (!pj.roomKey) return []; var address = slug(pj.client) + '-' + String(pj.jobno || '').replace(/\\D/g, '') + '-' + pj.roomKey, out = [];" +
   " (conceptsOf(pj) || [null]).forEach(function (c) { var pub = pubOf(pj, c), wb = pub && WBK[pub.wbId]; if (!pub || !wb) return;" +

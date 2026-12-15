@@ -228,3 +228,5 @@
 ## Assignment dialog spacing (Dec 14)
 - [x] Widen only the assignment dialog to 960 px; give booked hours and time-off notes the full tile width.
 - [x] Checked five and six estimators at 1144, 1280, 820 and 390 px, light and dark; full-width details, no overflow, close works, no data writes; 245 tests pass.
+
+- [x] Capacity link is one permanent address, /capacity, with no code; old code links and #capacity- links are sent on; Make a new link removed; switches on live data only (Dec 15 2026)

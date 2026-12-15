@@ -1037,9 +1037,9 @@ html[data-eh="dark"] .pubbrand .lg-d{display:block} html[data-eh="dark"] .pubbra
 .cappop{position:fixed;top:120px;right:32px;width:min(440px,calc(100vw - 32px));z-index:120}
 .capsw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--eh-border)} .capsw>span{display:grid;gap:2px} .capsw small{color:var(--eh-muted);font-size:12px}
 .capt{position:relative;width:38px;height:22px;flex:none;border:0;border-radius:99px;background:var(--eh-border-strong);cursor:pointer;padding:0} .capt i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--eh-surface);transition:left .15s} .capt.on{background:var(--eh-ink)} .capt.on i{left:19px}
-.caplink{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:6px;margin-top:10px;padding-top:12px;border-top:1px solid var(--eh-border)} .caplink>span{color:var(--eh-muted);display:grid} .caplink svg{width:16px;height:16px} .caplink .in{font-size:12px;height:36px;min-width:0}
+.caplink{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;margin-top:10px;padding-top:12px;border-top:1px solid var(--eh-border)} .caplink>span{color:var(--eh-muted);display:grid} .caplink svg{width:16px;height:16px} .caplink .in{font-size:12px;height:36px;min-width:0}
 .caplink .btn.sm.icb{width:36px;height:36px;padding:0;flex:none} .caplink .btn.icb svg{width:18px;height:18px}
-.capconf{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--eh-border);border-radius:10px;background:var(--eh-surface-2);font-size:13px} .capconf>span:first-child{flex:1 1 180px;min-width:0} .capconfb{display:flex;gap:6px;flex:none}
+.capnote{margin:0;padding:10px 0;border-top:1px solid var(--eh-border)}
 .caplink.off .in{opacity:.5}
 @media (max-width:760px){.pubgauge{min-width:0;width:100%}.pubtitle h1{font-size:28px}.pubhd{padding:12px 16px}.pubin{padding:20px 16px 40px}.capp{grid-template-columns:1fr auto;gap:6px 10px}.capp .qbar{grid-column:1/-1}.capp>span:nth-child(2),.capp>span:last-child{display:none}}
 

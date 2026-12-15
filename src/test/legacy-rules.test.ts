@@ -24,11 +24,9 @@ const pieces = [
   lineStarting("const esc = "),
   lineStarting("const unesc = "),
   between("const nmLabel = ", "const nm = "),
-  lineStarting("function capTok()"),
 ].join("\n");
-const made = new Function(`${pieces}\nreturn { nmLabel, capTok, esc };`)() as {
+const made = new Function(`${pieces}\nreturn { nmLabel, esc };`)() as {
   nmLabel: Label;
-  capTok: () => string;
   esc: (s: string) => string;
 };
 
@@ -84,21 +82,25 @@ describe("a line's note label", () => {
 });
 
 describe("the public capacity link", () => {
-  it("has a random code of 24 letters and digits", () => {
-    const codes = new Set(Array.from({ length: 50 }, () => made.capTok()));
-    expect(codes.size).toBe(50);
-    for (const code of codes) expect(code).toMatch(/^[a-z0-9]{24}$/);
-  });
-
-  it("is a path, and an old #capacity- link is sent on to it", () => {
-    expect(source).toContain("const capUrl = () => `${capBase()}/capacity/${capCfg().token}`;");
-    expect(source).toContain("location.replace('/capacity/'+m[1])");
+  it("is one permanent address with no code, and old links are sent on to it", () => {
+    expect(source).toContain("const capUrl = () => `${capBase()}/capacity`;");
+    expect(source).toContain("location.replace('/capacity')");
     expect(source).not.toContain("#capacity-${");
+    expect(source).not.toContain("capTok");
+    expect(source).not.toContain(".token");
   });
 
-  it("shows client and show names from the start, and again on every new link", () => {
-    expect(lineStarting("const capCfg = ")).toContain("{on:true, names:true, token:capTok()}");
-    expect(lineStarting("function capSet(")).toContain("c.token = capTok(); c.names = true;");
+  it("can never be remade: there is no Make a new link", () => {
+    expect(source).not.toContain("Make a new link");
+    expect(source).not.toContain("capreset");
+  });
+
+  it("shows client and show names from the start", () => {
+    expect(lineStarting("const capCfg = ")).toContain("{on:true, names:true}");
+  });
+
+  it("has its switches on live data only, so practice settings never look like the page's", () => {
+    expect(lineStarting("function capSet(")).toContain("if (DMODE!=='clean') return;");
   });
 });
 

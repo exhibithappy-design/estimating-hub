@@ -17,6 +17,7 @@ import { Route as McpOverviewRouteImport } from './routes/mcp-overview'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiChipRouteImport } from './routes/api/chip'
+import { Route as CapacityIndexRouteImport } from './routes/capacity.index'
 import { Route as CapacityTokenRouteImport } from './routes/capacity.$token'
 import { Route as RoomTokenRouteImport } from './routes/room.$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -68,6 +69,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
 const ApiChipRoute = ApiChipRouteImport.update({
   id: '/api/chip',
   path: '/api/chip',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CapacityIndexRoute = CapacityIndexRouteImport.update({
+  id: '/capacity/',
+  path: '/capacity/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CapacityTokenRoute = CapacityTokenRouteImport.update({
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
+  '/capacity/': typeof CapacityIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
   '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
+  '/capacity': typeof CapacityIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
   '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/api/chip': typeof ApiChipRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
+  '/capacity/': typeof CapacityIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/room-confirmed': typeof ApiPublicRoomConfirmedRoute
   '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/api/chip'
     | '/capacity/$token'
     | '/room/$token'
+    | '/capacity/'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
     | '/api/public/jobs/bamboo-sync'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/api/chip'
     | '/capacity/$token'
     | '/room/$token'
+    | '/capacity'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
     | '/api/public/jobs/bamboo-sync'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/api/chip'
     | '/capacity/$token'
     | '/room/$token'
+    | '/capacity/'
     | '/.lovable/oauth/consent'
     | '/api/public/room-confirmed'
     | '/api/public/jobs/bamboo-sync'
@@ -270,6 +282,7 @@ export interface RootRouteChildren {
   ApiChipRoute: typeof ApiChipRoute
   CapacityTokenRoute: typeof CapacityTokenRoute
   RoomTokenRoute: typeof RoomTokenRoute
+  CapacityIndexRoute: typeof CapacityIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicRoomConfirmedRoute: typeof ApiPublicRoomConfirmedRoute
   ApiPublicJobsBambooSyncRoute: typeof ApiPublicJobsBambooSyncRoute
@@ -337,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chip'
       fullPath: '/api/chip'
       preLoaderRoute: typeof ApiChipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/capacity/': {
+      id: '/capacity/'
+      path: '/capacity'
+      fullPath: '/capacity/'
+      preLoaderRoute: typeof CapacityIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/capacity/$token': {
@@ -431,6 +451,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChipRoute: ApiChipRoute,
   CapacityTokenRoute: CapacityTokenRoute,
   RoomTokenRoute: RoomTokenRoute,
+  CapacityIndexRoute: CapacityIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicRoomConfirmedRoute: ApiPublicRoomConfirmedRoute,
   ApiPublicJobsBambooSyncRoute: ApiPublicJobsBambooSyncRoute,

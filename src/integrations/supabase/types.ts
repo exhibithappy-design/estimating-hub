@@ -1201,6 +1201,7 @@ export type Database = {
       may_publish_room: { Args: { _project_id: string }; Returns: boolean }
       person_delete: { Args: Record<PropertyKey, never>; Returns: boolean }
       public_capacity: { Args: { _token: string }; Returns: Json }
+      public_capacity_page: { Args: Record<PropertyKey, never>; Returns: Json }
       public_room: { Args: { _slug: string }; Returns: Json }
       room_confirm: {
         Args: { _concept: string; _confirmed: Json; _slug: string }

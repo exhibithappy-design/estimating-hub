@@ -134,14 +134,14 @@ function placeShell(shell: string): void {
 }
 
 // The public capacity page used to be linked as /#capacity-<token>. Old links still open:
-// everyone, signed in or not, is sent on to /capacity/<token>.
+// everyone, signed in or not, is sent on to /capacity, the page's one permanent address.
 const CAPACITY_HASH = /^#capacity-([a-z0-9]+)$/;
 
 async function start(): Promise<void> {
   // Before anything is fetched: an old link goes straight to the public page.
   const shared = CAPACITY_HASH.exec(window.location.hash);
   if (shared?.[1]) {
-    window.location.replace(`/capacity/${shared[1]}`);
+    window.location.replace("/capacity");
     return;
   }
   const today = todayIn(new Date());

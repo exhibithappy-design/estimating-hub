@@ -5606,33 +5606,29 @@ function oooModal(){ const F = S.ooo, P = oooPeople(), one = !F.to || F.from===F
         <p class="mut sm oofoot">Time off approved in BambooHR syncs in on its own every hour. Add here only what BambooHR doesn't have.</p></div></div></div></div>`; }
 
 // ---- Public capacity view: a read-only snapshot of the estimating department for anyone with the link ----
-// Lovable: route /capacity/:token, served without sign-in from a read-only view (no prices, no notes, no workbooks).
-// Admins turn it on or off, choose whether client and show names show, and can reset the link, which kills the old one.
+// Lovable: route /capacity, served without sign-in from a read-only view (no prices, no notes, no workbooks).
+// Admins turn it on or off and choose whether client and show names show. One permanent address (Alex, Dec 15 2026): no code, never remade.
 IC['share'] = '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>';
 IC['link'] = '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>';
 IC['ext'] = '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
-// The link's code: 24 random characters (Dec 13 2026). A code made before then keeps working until someone makes a new link.
-function capTok(){ const a = 'abcdefghijklmnopqrstuvwxyz0123456789', r = new Uint32Array(24); try { crypto.getRandomValues(r); } catch(e) { for (let i=0;i<24;i++) r[i] = Math.floor(Math.random()*1e9); } return Array.from(r, x => a[x % a.length]).join(''); }
-const capCfg = () => { TCFG.cap = TCFG.cap || {on:true, names:true, token:capTok()}; return TCFG.cap; };
-// The public page lives on the estimating domain at /capacity/<code>; a preview address still hands out the real one.
+const capCfg = () => { TCFG.cap = TCFG.cap || {on:true, names:true}; return TCFG.cap; };
+// The public page lives on the estimating domain at /capacity, always the live set; a preview address still hands out the real one.
 const capBase = () => /(^|\.)exhibithappy\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin : 'https://estimating.exhibithappy.com';
-const capUrl = () => `${capBase()}/capacity/${capCfg().token}`;
-function capSet(k, v){ if (!can('team.output')) return; const c = capCfg(); if (k==='reset') { S.capreset = false; c.token = capTok(); c.names = true; toast('New link made. The old one no longer opens.'); } else c[k] = v; scheduleSave(); render(); }
+const capUrl = () => `${capBase()}/capacity`;
+function capSet(k, v){ if (!can('team.output')) return; if (DMODE!=='clean') return; const c = capCfg(); c[k] = v; scheduleSave(); render(); }
 function capCopy(){ const u = capUrl(); try { navigator.clipboard.writeText(u); toast('Link copied.'); } catch(e){ toast('Copy did not work here. Select the link and copy it.'); } }
 function capPop(){ if (!S.cappop) return ''; const c = capCfg();
-  return `<div class="popscrim" onclick="S.cappop=false;S.capreset=false;render()"></div><div class="pop cappop" role="dialog" aria-label="Share department capacity" onclick="event.stopPropagation()">
+  return `<div class="popscrim" onclick="S.cappop=false;render()"></div><div class="pop cappop" role="dialog" aria-label="Share department capacity" onclick="event.stopPropagation()">
     <div class="poph"><b>Share department capacity</b><span class="mut sm">A read-only page anyone with the link can open, no sign-in. It shows load, dates, and status. Never prices.</span></div>
-    <label class="capsw"><span><b>Public link</b><small>${c.on?'On. Anyone with the link can view.':'Off. The link shows nothing.'}</small></span><button class="capt${c.on?' on':''}" role="switch" aria-checked="${c.on}" aria-label="Public link" onclick="capSet('on', ${!c.on})"><i></i></button></label>
-    <label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown. Client and show names are visible to anyone with the link.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>
-    <div class="caplink${c.on?'':' off'}"><span>${ico('link')}</span><input class="in" readonly value="${esc(capUrl())}" onclick="this.select()" aria-label="Public link">
-      <button class="btn sm icb" aria-label="Copy link" data-tip="Copy link" onclick="capCopy()" ${c.on?'':'disabled'}>${ico('copy')}</button>
-      <button class="btn sm icb" aria-label="Open" data-tip="Open" onclick="window.open(capUrl(), '_blank', 'noopener')" ${c.on?'':'disabled'}>${ico('ext')}</button>
-      <button class="btn sm icb" aria-label="Make a new link" data-tip="Make a new link" aria-expanded="${!!S.capreset}" onclick="S.capreset=!S.capreset;render()">${ico('reset')}</button></div>
-    ${S.capreset?`<div class="capconf" role="alertdialog" aria-label="Make a new link"><span>Make a new link? The current link will stop working.</span><span class="capconfb"><button class="btn sm" data-k="capreset.no" onclick="S.capreset=false;render()">Cancel</button><button class="btn sm pk" data-k="capreset.go" onclick="capSet('reset')">Make a new link</button></span></div>`:''}</div>`; }
+    ${DMODE==='clean'?`    <label class="capsw"><span><b>Public link</b><small>${c.on?'On. Anyone with the link can view.':'Off. The link shows nothing.'}</small></span><button class="capt${c.on?' on':''}" role="switch" aria-checked="${c.on}" aria-label="Public link" onclick="capSet('on', ${!c.on})"><i></i></button></label>
+    <label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown. Client and show names are visible to anyone with the link.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>`:`<p class="capnote mut sm">This link always opens the live page. Turn Sample data off to change its switches.</p>`}
+    <div class="caplink${c.on||DMODE!=='clean'?'':' off'}"><span>${ico('link')}</span><input class="in" readonly value="${esc(capUrl())}" onclick="this.select()" aria-label="Public link">
+      <button class="btn sm icb" aria-label="Copy link" data-tip="Copy link" onclick="capCopy()" ${c.on||DMODE!=='clean'?'':'disabled'}>${ico('copy')}</button>
+      <button class="btn sm icb" aria-label="Open" data-tip="Open" onclick="window.open(capUrl(), '_blank', 'noopener')" ${c.on||DMODE!=='clean'?'':'disabled'}>${ico('ext')}</button></div></div>`; }
 // Public rows: hide names unless the admin turned them on
 function capRows(){ const c = capCfg(); return qRows().filter(q=>q.state!=='client' && q.state!=='hold').map(q=>c.names ? q : {...q, p:{...q.p, client:`${q.p.w}x${q.p.d} booth`, show:q.p.city||'Show', jobno:'', efNo:''}}); }
-function capView(){ const c = capCfg(), tok = S.pubTok; const ok = c.on && tok===c.token;
-  if (!ok) return `<div class="pubv"><div class="pubhd"><div class="pubbrand">${brand()}</div></div><div class="pubempty"><h1>This link is not available</h1><p class="mut">Ask the estimating team for a current link.</p></div></div>`;
+function capView(){ const c = capCfg(); const ok = c.on;
+  if (!ok) return `<div class="pubv"><div class="pubhd"><div class="pubbrand">${brand()}</div></div><div class="pubempty"><h1>This page is switched off</h1><p class="mut">Ask the estimating team to switch it back on.</p></div></div>`;
   const rows = capRows(), view = S.capv || 'list', lim = isoOf(addDays(TODAY, 13)), cap2 = TCFG.weekHrs*2;
   const ppl = activeTeam().map(t=>{ const mine = rows.filter(q=>q.est===t.name && (qWork(q) || q.state==='design')); const h = mine.reduce((a,q)=>{ const pl = qPlan(q); return pl.s <= lim ? a + pl.hrs : a; }, 0);
     const next = mine.filter(qWork).map(q=>q.due).sort()[0]; return {n:t.name, mine, h, next, cap:Math.round(oooHrs(t.name, TODAY, lim))}; });
@@ -7323,7 +7319,7 @@ function home(pg){ if (pg==='rates') { S.stab = 'rates'; pg = 'settings'; } flus
 function openD(k){ if (k==='rates' && W) { openRates('job'); return; } S.drawer=k; render(); }
 function openRates(m){ S.drawer = null; S.rcm = m==='job' ? 'job' : 'master'; render(); }
 function route(){ const h=location.hash.slice(1); let m;
-  if ((m = h.match(/^capacity-([a-z0-9]+)$/))) { location.replace('/capacity/'+m[1]); return; } S.pub = false;
+  if ((m = h.match(/^capacity-([a-z0-9]+)$/))) { location.replace('/capacity'); return; } S.pub = false;
   if ((m = h.match(/^wb-(w\d+)-(.+)$/)) && WBK[m[1]] && TABS.some(t=>t[0]===m[2])) { S.layer='wb'; S.wbId=m[1]; W=WBK[m[1]]; S.projId=W.pid; S.tab=m[2]; }
   else if ((m = h.match(/^project-(p\d+)$/)) && PROJ.some(p=>p.id===m[1])) { S.layer='home'; S.page='project'; S.projId=m[1]; }
   else if ((m = h.match(/^client-(.+)$/)) && PROJ.some(p=>slug(p.client)===m[1])) { S.layer='home'; S.page='client'; S.clientId=PROJ.find(p=>slug(p.client)===m[1]).client; }

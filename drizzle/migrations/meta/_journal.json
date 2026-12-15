@@ -127,6 +127,13 @@
       "when": 1797278975046,
       "tag": "0017_user_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797361653327,
+      "tag": "0018_public_capacity_page_permanent",
+      "breakpoints": true
     }
   ]
 }
