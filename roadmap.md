@@ -224,3 +224,7 @@
 ## Settings stays in place (Dec 14)
 - [x] Keep shared heading and navigation stationary; independently scroll tab details and navigation on shorter screens.
 - [x] Checked all 14 tabs at 1142 × 974, 1280 × 1800 and 390 × 844, including long-to-short scrolling; no business-data writes.
+
+## Assignment dialog spacing (Dec 14)
+- [x] Widen only the assignment dialog to 960 px; give booked hours and time-off notes the full tile width.
+- [x] Checked five and six estimators at 1144, 1280, 820 and 390 px, light and dark; full-width details, no overflow, close works, no data writes; 245 tests pass.
