@@ -23,7 +23,7 @@ a.deckchip{min-height:40px}
 table.fixt{min-width:940px} table.gfxtb{min-width:1040px}
 .invlay{grid-template-columns:minmax(0,1fr)}
 .qgant{overflow-x:auto} .qgh,.qgr{grid-template-columns:150px minmax(0,1fr);min-width:820px}
-.qgh .qglab,.qgr .qglab{position:sticky;left:0;z-index:5;overflow:hidden;background:var(--eh-surface)} .qgh .qglab{background:var(--eh-surface-2)}
+.qgh .qglab,.qgr .qglab{position:sticky;left:0;z-index:5;overflow:hidden;padding:10px 8px;gap:8px;background:var(--eh-surface)} .qgh .qglab{background:var(--eh-surface-2)}
 .qcm{overflow-x:auto} .qcdow,.qwk{min-width:760px}
 /* The rate card: its list of sections sits above the rates instead of beside them. */
 .modal.rcm2 .rcm2body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
