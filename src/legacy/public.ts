@@ -12,6 +12,7 @@ type Doc = Record<string, unknown>;
 
 interface PublicWindow {
   __ehPublic?: unknown;
+  __ehCapacityTake?: (next: unknown) => void;
   __ehRoom?: () => { concept: string; confirmed: unknown };
   veConfirm: () => void;
   veUnconfirm: (id: string) => void;
@@ -44,19 +45,27 @@ const DRAW =
 // the planned hours for each, the team's names and time off without reasons. With no copy,
 // or the page switched off, the prototype's own "This page is switched off" page shows.
 const CAPACITY =
-  "(function () { var D = window.__ehPublic, doc = D.doc, photos = D.photos || {};" +
+  "(function () { var D = window.__ehPublic;" +
   QUIET +
   DRAW +
   " PROJ = []; WBK = {}; NOTES = []; ALT = null; DMODE = 'clean'; DIR = null; W = null;" +
+  // Called again whenever a newer copy arrives, so an open page follows the Hub without a reload.
+  " var take = function (D) { var doc = D.doc, photos = D.photos || {};" +
   " if (doc) { TEAM = doc.team.map(function (t) { return { name: t.name, role: t.role, active: t.active, avatar: photos[t.avatar] || '' }; });" +
   " TCFG = { weekHrs: doc.weekHrs, ooo: doc.ooo.map(function (e) { return { id: e.id, name: e.name, from: e.from, to: e.to, half: e.half, reason: '', src: 'manual', by: '' }; })," +
   " cap: { on: true, names: doc.names } };" +
   " var rows = doc.rows; capRows = function () { return rows; }; qPlan = function (q) { return q.plan; }; }" +
   " else { TEAM = []; TCFG = { weekHrs: 30, ooo: [], cap: { on: false, names: false } }; }" +
-  " S.layer = 'home'; S.page = 'queue'; S.pub = true; S.pubAt = D.at || ''; S.pubSample = !!D.sample;" +
+  " S.pubAt = D.at || ''; S.pubSample = !!D.sample; }; take(D);" +
+  " S.layer = 'home'; S.page = 'queue'; S.pub = true;" +
   " render = function () { document.documentElement.classList.add('pubopen'); draw(capView());" +
   " var g = document.querySelector('.gscroll'); if (g) g.scrollLeft = S.gx != null ? S.gx : Math.max(0, +g.dataset.today - 320); };" +
+  " window.__ehCapacityTake = function (D) { take(D); render(); };" +
   " render(); })();";
+
+// How often an open page asks whether the Hub has changed. The server remakes the copy within
+// a minute of a change, so the page follows it without a reload.
+const CAPACITY_CHECK_MS = 20_000;
 
 interface CapacityCopy {
   doc?: Doc;
@@ -86,6 +95,41 @@ export async function showCapacity(sample = false): Promise<void> {
     page().__ehPublic = { doc, photos: found?.photos ?? {}, at: found?.updated_at ?? "", sample };
     run(CAPACITY);
   });
+  followCapacity(sample, found?.updated_at ?? "", today);
+}
+
+// Keeps an open page current: asks for the copy while the tab is showing, and redraws in place
+// (same view, same scroll) when it is a newer one or the page was switched on or off. A new day
+// reloads, because the prototype's date is set once at load.
+function followCapacity(sample: boolean, at: string, today: string): void {
+  let shown = at;
+  let busy = false;
+  const check = async (): Promise<void> => {
+    if (busy || document.visibilityState !== "visible") return;
+    busy = true;
+    try {
+      const { data, error } = await publicClient().rpc(
+        sample ? "public_capacity_sample" : "public_capacity_page",
+      );
+      if (error) return; // offline or a blip: keep what is on screen and ask again later
+      const copy = data as CapacityCopy | null;
+      const stamp = copy?.updated_at ?? "";
+      if (stamp === shown) return;
+      const day = copy?.doc?.["today"];
+      if (typeof day === "string" && day !== today) {
+        window.location.reload();
+        return;
+      }
+      shown = stamp;
+      const next = { doc: copy?.doc ?? null, photos: copy?.photos ?? {}, at: stamp, sample };
+      page().__ehPublic = next;
+      page().__ehCapacityTake?.(next);
+    } finally {
+      busy = false;
+    }
+  };
+  window.setInterval(() => void check(), CAPACITY_CHECK_MS);
+  document.addEventListener("visibilitychange", () => void check());
 }
 
 // ---------- proposal room ----------

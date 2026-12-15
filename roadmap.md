@@ -1,3 +1,10 @@
+# Dec 15: public capacity page clean-up (Alex's 11 notes)
+
+- [x] Wider count tiles, no hours anywhere on the public page, logo in the page, no top bar, no Updated line, small Sample data mark, list without inner scroll and grouped by status or estimator, calendar without Next two weeks, Gantt names inside their column, styled hover card, page follows the Hub while open.
+- [x] Practice shows: P2E moved to 3 days before due (16 open shows). Waits on Alex's answer whether the due dates should move instead.
+- [x] Checked signed out at 1280 and 390, the live page, and the Hub Gantt as Alex with Sample data on. 257 tests pass.
+- [ ] Not checked: dark theme, and a real change in the Hub reaching an open page end to end (checked with a stand-in newer copy).
+
 # Dec 13: Standby status, Adam Forbes, Settings header
 
 - [x] Standby status with Bring in / Stand down (server changes the record, the account and the audit log together); Adam added on standby with his photo and account, no email.

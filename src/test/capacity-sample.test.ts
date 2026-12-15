@@ -84,3 +84,46 @@ describe("the sample page's address", () => {
     expect(capacitySearch("sdgync6d1axbk6cw4aqb9z27")).toEqual({});
   });
 });
+
+// Alex, Dec 15 2026: other teams must not see how many hours go to which shows, and the
+// practice shows' P2E date sits at most 3 days before their due date.
+describe("the public capacity page's content", () => {
+  const source = readFileSync("public/legacy/hub-app.js", "utf8");
+  const view = source.slice(source.indexOf("function capView(){"), source.indexOf("// Rep teams:"));
+  const gantt = source.slice(source.indexOf("function qGantt(rows){"), source.indexOf("// ---- Work blocks"));
+  const cal = source.slice(source.indexOf("function qCal(rows){"), source.indexOf("function qEmpty(){"));
+
+  it("shows no hours, no Updated line and no bar across the top", () => {
+    expect(view).not.toMatch(/ hrs\b|hours/i);
+    expect(view).not.toContain("Updated");
+    expect(view).not.toContain("pubhd");
+    expect(view).toContain("capLvl(p)");
+    expect(view).toContain("'Next due '");
+  });
+
+  it("keeps planned hours off the Gantt and calendar when the page is public", () => {
+    expect(gantt).not.toContain("title=");
+    expect(cal).not.toContain("title=");
+    expect(source).toContain("pl = S.pub || e.kind==='p2e' ? null : qPlan(q)");
+    expect(cal).toContain("wk.load[i] > 0.05 && !S.pub");
+    expect(cal).toContain("${S.pub ? '' : `<div class=\"card\"><h3>Next two weeks</h3>");
+  });
+
+  it("groups the list by status or by estimator, with no height cap", () => {
+    expect(view).toContain("[['status','Status'],['est','Estimator']]");
+    expect(readFileSync("public/legacy/hub-2.css", "utf8")).toContain(".pubbody .tw.flat{max-height:none");
+  });
+
+  it("puts every practice show's P2E date at most 3 days before its due date", () => {
+    const rows = (e.capSnap({}, { status: {} }) as unknown as {
+      doc: { rows: { due: string; p: { p2e: { date: string } } }[] };
+    }).doc.rows;
+    const dated = rows.filter((r) => r.p.p2e.date);
+    expect(dated.length).toBeGreaterThan(5);
+    for (const r of dated) {
+      const days = (Date.parse(r.due) - Date.parse(r.p.p2e.date)) / 864e5;
+      expect(days).toBeGreaterThanOrEqual(0);
+      expect(days).toBeLessThanOrEqual(3);
+    }
+  });
+});

@@ -131,7 +131,7 @@
 
 - `capacity_page` is written only by the server (`src/lib/capacity.server.ts`, the bridge's `capSnap` in `src/lib/mcp/engine-bridge.js`): after every BambooHR sync, and by the every-minute job `/api/public/jobs/capacity-refresh` when `capacityDue` says so. Why: the public page must never depend on someone having the app open.
 - Database triggers stamp `sync_state` key `capacity_stale` on any change to live projects, workbooks, team, settings, time off or profiles; the job compares it with `capacity.at`. A browser's write to `capacity_page` is skipped by a trigger, not refused. Why: an old open tab must neither overwrite the page nor show a save error.
-- The page shows "Updated [time]" from `capacity_page.updated_at` (`S.pubAt`), in the visitor's time zone.
+- The page shows no "Updated" time (Alex, Dec 15 2026). An open page asks for the copy every 20 seconds while its tab is showing (`followCapacity` in `public.ts`) and redraws in place through `window.__ehCapacityTake` when `updated_at` differs; a new day reloads. Why: Alex wants the page to follow the Hub without a reload, and `TODAY` is set once at load.
 - "Client and show names" starts on (`capCfg`) and is set on again by "Make a new link" (`capSet('reset')`); an admin's off choice holds for that link only. Tested in `src/test/legacy-rules.test.ts`. Why: Alex wants names shown unless an admin hides them; prices and time-off reasons are left out by `capSnap` whatever the switch says.
 
 ## Data health and data gaps (Dec 13, late)
@@ -154,3 +154,9 @@
 - The status is one live truth: sample team records show the live record's status (`mirrorLiveStatus`) and `teamDoc()` saves the one they were stored with. The sample set has no team rows, so the standby person is in `TEAM0`. Why: one person, one status, and stored sample rows must not change.
 - Stand down is refused while the person has open shows in either data set, by the page for the set on screen and by the server for both; the confirm box lists them (`sbRefuse`, `confirmAsk` with `only`).
 - The Settings header (`.sethead`) never wraps: the title and description take the remaining width, whatever follows keeps its size. Why: a longer button label dropped the button under the description.
+
+## Public capacity page content (Dec 15 2026)
+
+- `capView()` shows no hours: a meter and a word per estimator (`capLvl`), counts, "Next due". `qGantt` and `qCal` leave out planned hours, the day totals and "Next two weeks" when `S.pub`. Tested in `src/test/capacity-sample.test.ts`. Why: Alex does not want other teams to see how many hours go to which shows. The published copy still carries each show's planned hours (`plan`), because the meter and the bars are drawn from them.
+- Gantt and calendar bars carry `data-qt` (an index into `QT`, refilled on every draw) and never `title`; one handler in `hub-app.js` draws the `.qtcard` hover card (`qTipHtml`). Why: the plain tooltip listed hours and did not match the app.
+- The practice shows' P2E date is `due - 3 days` for every open show, in the seed (`freshData`, after `directory`) and in the stored sample rows. Why: Alex's rule that P2E to due is at most 3 days.
