@@ -1761,6 +1761,19 @@ input.cell.num{padding-right:10px;padding-left:8px;text-overflow:clip}
 .setnav button svg{width:17px;height:17px;flex:none} .setnav button:hover{background:var(--eh-surface-2);color:var(--eh-ink)} .setnav button.on{background:var(--eh-surface-3);color:var(--eh-ink);font-weight:600}
 .setnav button:focus-visible{outline:2px solid var(--eh-pink);outline-offset:-2px}
 .setmain{min-width:0;display:flex;flex-direction:column;gap:14px} .setmain>.card{margin:0}
+html.ehsettings,html.ehsettings body{height:100%;overflow:hidden}
+.ehsettings .shell{height:100dvh;min-height:0;overflow:hidden}
+.ehsettings .mainwrap{display:flex;flex-direction:column;min-height:0;padding-bottom:12px}
+.ehsettings .tbar{flex:none}
+.ehsettings #main{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.ehsettings #main>.page-head{flex:none}
+.ehsettings .setwrap{flex:1;min-height:0;overflow:hidden;align-items:stretch}
+.ehsettings .setnav{position:static;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.ehsettings .setnav button,.ehsettings .setg{flex:none}
+.ehsettings .setmain{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.ehsettings .setmain>*{flex-shrink:0}
+@media (max-width:820px){.ehsettings .shell{display:flex;flex-direction:column} .ehsettings .mainwrap{flex:1} .ehsettings .side{flex:none}}
+@media (max-width:860px){.ehsettings .setwrap{grid-template-rows:auto minmax(0,1fr)} .ehsettings .setnav{scrollbar-gutter:auto}}
 .sethead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px} .sethead>div:first-child{flex:1 1 0;min-width:0} .sethead>:not(:first-child){flex:none;white-space:nowrap} .sethead h2{margin:0;font-size:22px} .sethead p{margin:4px 0 0}
 .qav.img:has(img[src*="avatar-adam-forbes"]){border:0}
 .sblist{margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.7} .sblist .linkbtn{font-size:14px}

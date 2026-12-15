@@ -77,3 +77,5 @@ use the editor.
 - Keep the app share card as the supplied JPEG in public/ and its absolute URL in the index route only; never inherit it into proposal routes. Why: app and proposal previews are distinct.
 - Generate icon sizes from the unchanged public/icons/chip-source.png using tools/chip_icons.py; preserve proportions, transparency and the whole drawing, declare actual square sizes and keep maskable artwork inside the safe circle. Why: Chrome installability requires suitable icons, and Alex approved resizing without redrawing.
 
+
+- Settings owns its scrolling via `ehsettings`; tabs must not animate the frame.

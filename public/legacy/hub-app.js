@@ -6034,7 +6034,7 @@ const SET_NAV = [['Account', [['profile','Profile','user'],['notifications','Not
 function setNav(){ return SET_NAV.filter(([g])=>g!=='Admin' || isAdminish()); }
 function settingsView(){ const nav = setNav(), all = nav.flatMap(g=>g[1]); let t = S.stab; if (!all.some(x=>x[0]===t)) t = S.stab = 'profile';
   const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, mcp:setMcp, team:setTeamPage, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
-  return `<div class="setwrap"><nav class="setnav" aria-label="Settings">${nav.map(([g, items])=>`<p class="setg">${g}</p>${items.map(([k,l,ic])=>`<button class="${k===t?'on':''}" ${k===t?'aria-current="page"':''} onclick="S.stab='${k}';render()">${ico(ic)}<span>${l}</span>${k==='rewards'&&!rwCfg().on?'<em class="setoff">Off</em>':''}</button>`).join('')}`).join('')}</nav>
+  return `<div class="setwrap"><nav class="setnav" aria-label="Settings" data-sk="settings-nav">${nav.map(([g, items])=>`<p class="setg">${g}</p>${items.map(([k,l,ic])=>`<button class="${k===t?'on':''}" ${k===t?'aria-current="page"':''} onclick="S.stab='${k}';render()">${ico(ic)}<span>${l}</span>${k==='rewards'&&!rwCfg().on?'<em class="setoff">Off</em>':''}</button>`).join('')}`).join('')}</nav>
     <div class="setmain" data-sk="setmain:${t}">${body}</div></div>`; }
 const setHead = (title, lead, act='') => `<div class="sethead"><div><h2>${title}</h2>${lead?`<p class="mut">${lead}</p>`:''}</div>${act}</div>`;
 function setNotif(){ ME.np = ME.np || {}; const on = k => ME.np[k]!==false;
@@ -7300,6 +7300,7 @@ function render(){
   const SK = {}; document.querySelectorAll('[data-sk]').forEach(el=>{ SK[el.dataset.sk] = [el.scrollTop, el.scrollLeft]; });
   const ae = document.activeElement; const fk = ae && ae.dataset ? ae.dataset.k : null; const selS = ae && 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
   document.documentElement.setAttribute('data-eh', UI.theme);
+  document.documentElement.classList.toggle('ehsettings', S.layer==='home' && S.page==='settings');
   if (S.layer==='wb' && (!W || !projOf(W))) { const page = S.page; S.layer='home'; S.dataMissing=true; try { renderHome(); document.getElementById('tbar').innerHTML=tbar(); enhance(); timeSync(); } finally { S.layer='wb'; S.page=page; delete S.dataMissing; } return; }
   if (S.layer==='home') renderHome(); else renderWb();
   aiPaint(); fbPaint();
@@ -7309,7 +7310,7 @@ function render(){
   document.querySelectorAll('[data-sk]').forEach(el=>{ const v = SK[el.dataset.sk]; if (v) { el.scrollTop = v[0]; el.scrollLeft = v[1]; } });
   const LK = new Set(); document.querySelectorAll('.drawer,.modal,.mscrim,.scrim,.pop,.popscrim,.npanel,.cpwrap,.umenu,.toast,.fsm').forEach(el=>{ const k = el.classList[0] + '|' + (el.getAttribute('aria-label')||''); if (PREV_LAYERS.has(k)) el.classList.add('noanim'); LK.add(k); }); PREV_LAYERS = LK;
   // Motion (Dec 13 2026): the page draws in once when the page or step changes, never on a re-draw, and not during a tour (its highlight measures the page).
-  { const pk = S.layer==='home' ? ['h', S.page, S.page==='settings'?S.stab:'', S.page==='queue'?S.qview:'', S.page==='project'?S.projId:'', S.page==='client'?S.clientId:''].join('|') : ['w', S.wbId, S.tab].join('|');
+  { const pk = S.layer==='home' ? ['h', S.page, S.page==='queue'?S.qview:'', S.page==='project'?S.projId:'', S.page==='client'?S.clientId:''].join('|') : ['w', S.wbId, S.tab].join('|');
     const m = document.getElementById('main');
     if (m) { m.classList.remove('pgin'); if (pk!==PREV_PAGE && !TOUR) { void m.offsetWidth; m.classList.add('pgin'); } } PREV_PAGE = pk; }
   const g = document.querySelector('.gscroll'); if (g) g.scrollLeft = S.gx!=null ? S.gx : Math.max(0, +g.dataset.today - 320);

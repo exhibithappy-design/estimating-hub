@@ -220,3 +220,7 @@
 - [x] Settings > Claude & MCP for everyone: address, plugin downloads, all tools, link to the full page
 - [ ] Waiting on Alex: publish (the live app still has the old Bring in button, which would block Adam's sign-in if pressed)
 - [ ] Not checked: the pages as an estimator; the Team members table at phone size
+
+## Settings stays in place (Dec 14)
+- [x] Keep shared heading and navigation stationary; independently scroll tab details and navigation on shorter screens.
+- [x] Checked all 14 tabs at 1142 × 974, 1280 × 1800 and 390 × 844, including long-to-short scrolling; no business-data writes.
