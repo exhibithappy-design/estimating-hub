@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { capacityDue } from "@/lib/capacity-rules";
+import { capacityDue, laterStamp } from "@/lib/capacity-rules";
 
 const state = { at: "2026-12-13T05:00:00.000Z", day: "2026-12-12" };
 
@@ -20,5 +20,19 @@ describe("public capacity page refresh", () => {
   });
   it("refreshes when the day has turned", () => {
     expect(capacityDue(state, null, "2026-12-13")).toBe(true);
+  });
+});
+
+describe("the sample capacity page refresh", () => {
+  it("goes by whichever changed last: a sample show or the live team", () => {
+    const sample = "2026-12-13T05:00:30.000Z";
+    const live = "2026-12-13T04:00:00.000Z";
+    expect(laterStamp(sample, live)).toBe(sample);
+    expect(laterStamp(live, sample)).toBe(sample);
+    expect(laterStamp(null, live)).toBe(live);
+    expect(laterStamp(sample, null)).toBe(sample);
+    expect(laterStamp(null, null)).toBeNull();
+    expect(capacityDue(state, laterStamp(sample, live), "2026-12-12")).toBe(true);
+    expect(capacityDue(state, laterStamp(null, live), "2026-12-12")).toBe(false);
   });
 });

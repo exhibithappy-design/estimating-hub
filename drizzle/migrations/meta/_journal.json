@@ -134,6 +134,13 @@
       "when": 1797361653327,
       "tag": "0018_public_capacity_page_permanent",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797362474775,
+      "tag": "0019_public_capacity_sample_page",
+      "breakpoints": true
     }
   ]
 }

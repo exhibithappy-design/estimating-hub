@@ -83,7 +83,7 @@ describe("a line's note label", () => {
 
 describe("the public capacity link", () => {
   it("is one permanent address with no code, and old links are sent on to it", () => {
-    expect(source).toContain("const capUrl = () => `${capBase()}/capacity`;");
+    expect(source).toContain("const capUrl = src => `${capBase()}/capacity${src==='sample'?'/sample':''}`;");
     expect(source).toContain("location.replace('/capacity')");
     expect(source).not.toContain("#capacity-${");
     expect(source).not.toContain("capTok");

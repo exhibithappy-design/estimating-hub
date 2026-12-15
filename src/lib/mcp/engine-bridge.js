@@ -64,7 +64,12 @@ function __capacity() { const lim = isoOf(addDays(TODAY, 13)), all = qRows();
       unassigned_shows: all.filter(q => q.est === 'Unassigned' && (qWork(q) || q.state === 'design')).length}}; }
 // The public capacity page's published copy: named fields only, no prices and no time-off
 // reasons. `saved` is everyone's saved profile photo by name, shown in place of a team photo.
-function __capSnap(saved) { saved = saved || {}; if (DMODE !== 'clean' || !TCFG.cap) return null;
+// `sample` (the sample set's page) carries the live team's standby status by name, as the app
+// shows it; its made-up names always show. Nothing here is saved.
+function __capSnap(saved, sample) { saved = saved || {};
+  if (sample) { if (DMODE === 'clean') return null; TCFG.cap = {on: true, names: true};
+    TEAM.forEach(t => { const s = (sample.status || {})[t.name]; if (s) { t.active = s.active; t.standby = s.standby; } }); }
+  else if (DMODE !== 'clean' || !TCFG.cap) return null;
   const c = TCFG.cap, keys = {}, photos = {}; let n = 0;
   const face = name => { const s = saved[name] || avSrc(name); if (!s) return ''; if (!keys[s]) { keys[s] = 'f' + (n++); photos[keys[s]] = s; } return keys[s]; };
   const rows = capRows().map(q => { const p = q.p, v = q.cur, r = q.req; return {

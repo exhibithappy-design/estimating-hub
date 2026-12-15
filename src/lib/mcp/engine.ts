@@ -15,8 +15,14 @@ export interface HubEngine {
   findWorkbook(ref: WorkbookRef): { id: string; pid: string; deck: string } | null;
   queue(filter: Json): Json;
   capacity(): Json;
-  /** The public capacity page's copy (live set only); null when no link has been made. */
-  capSnap(photos: Record<string, string>): { doc: Json; photos: Json } | null;
+  /**
+   * The public capacity page's copy; null when no link has been made. With `sample`, the
+   * sample set's page, shown with the live team's standby status.
+   */
+  capSnap(
+    photos: Record<string, string>,
+    sample?: { status: Record<string, { active: unknown; standby: unknown }> },
+  ): { doc: Json; photos: Json } | null;
   timeOff(filter: Json): Json;
   project(ref: string): Json | null;
   workbook(ref: WorkbookRef, steps: string[]): Json | null;

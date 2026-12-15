@@ -5614,17 +5614,20 @@ IC['ext'] = '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 
 const capCfg = () => { TCFG.cap = TCFG.cap || {on:true, names:true}; return TCFG.cap; };
 // The public page lives on the estimating domain at /capacity, always the live set; a preview address still hands out the real one.
 const capBase = () => /(^|\.)exhibithappy\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin : 'https://estimating.exhibithappy.com';
-const capUrl = () => `${capBase()}/capacity`;
+// Two pages: the live one at /capacity and a sample one at /capacity/sample (Alex, Dec 15 2026). Neither address ever changes.
+const capSrc = () => S.capsrc || (DMODE==='clean' ? 'live' : 'sample');
+const capUrl = src => `${capBase()}/capacity${src==='sample'?'/sample':''}`;
 function capSet(k, v){ if (!can('team.output')) return; if (DMODE!=='clean') return; const c = capCfg(); c[k] = v; scheduleSave(); render(); }
-function capCopy(){ const u = capUrl(); try { navigator.clipboard.writeText(u); toast('Link copied.'); } catch(e){ toast('Copy did not work here. Select the link and copy it.'); } }
-function capPop(){ if (!S.cappop) return ''; const c = capCfg();
+function capCopy(){ const u = capUrl(capSrc()); try { navigator.clipboard.writeText(u); toast('Link copied.'); } catch(e){ toast('Copy did not work here. Select the link and copy it.'); } }
+function capPop(){ if (!S.cappop) return ''; const c = capCfg(), src = capSrc(), smp = src==='sample', live = DMODE==='clean', off = live && !c.on;
   return `<div class="popscrim" onclick="S.cappop=false;render()"></div><div class="pop cappop" role="dialog" aria-label="Share department capacity" onclick="event.stopPropagation()">
     <div class="poph"><b>Share department capacity</b><span class="mut sm">A read-only page anyone with the link can open, no sign-in. It shows load, dates, and status. Never prices.</span></div>
-    ${DMODE==='clean'?`    <label class="capsw"><span><b>Public link</b><small>${c.on?'On. Anyone with the link can view.':'Off. The link shows nothing.'}</small></span><button class="capt${c.on?' on':''}" role="switch" aria-checked="${c.on}" aria-label="Public link" onclick="capSet('on', ${!c.on})"><i></i></button></label>
-    <label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown. Client and show names are visible to anyone with the link.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>`:`<p class="capnote mut sm">This link always opens the live page. Turn Sample data off to change its switches.</p>`}
-    <div class="caplink${c.on||DMODE!=='clean'?'':' off'}"><span>${ico('link')}</span><input class="in" readonly value="${esc(capUrl())}" onclick="this.select()" aria-label="Public link">
-      <button class="btn sm icb" aria-label="Copy link" data-tip="Copy link" onclick="capCopy()" ${c.on||DMODE!=='clean'?'':'disabled'}>${ico('copy')}</button>
-      <button class="btn sm icb" aria-label="Open" data-tip="Open" onclick="window.open(capUrl(), '_blank', 'noopener')" ${c.on||DMODE!=='clean'?'':'disabled'}>${ico('ext')}</button></div></div>`; }
+    <div class="capsw capsrc"><span><b>Data to show</b><small>${smp?'Sample data. Practice shows with made-up clients, for demos.':'Live shows. The team&#39;s real queue.'}</small></span><div class="seg sm" role="group" aria-label="Data to show">${[['live','Live shows'],['sample','Sample data']].map(([k,l])=>`<button class="${src===k?'on':''}" aria-pressed="${src===k}" onclick="S.capsrc='${k}';render()">${l}</button>`).join('')}</div></div>
+    ${live?`    <label class="capsw"><span><b>Public link</b><small>${c.on?'On. Anyone with the link can view.':'Off. The link shows nothing.'}</small></span><button class="capt${c.on?' on':''}" role="switch" aria-checked="${c.on}" aria-label="Public link" onclick="capSet('on', ${!c.on})"><i></i></button></label>
+    ${smp?`<p class="capnote mut sm">Public link switches the sample page on and off too. Its made-up client and show names always show.</p>`:`<label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown. Client and show names are visible to anyone with the link.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>`}`:`<p class="capnote mut sm">${smp?'This link opens the sample page: practice shows with made-up clients. Turn Sample data off to switch the public pages on or off.':'This link always opens the live page. Turn Sample data off to change its switches.'}</p>`}
+    <div class="caplink${off?' off':''}"><span>${ico('link')}</span><input class="in" readonly value="${esc(capUrl(src))}" onclick="this.select()" aria-label="Public link">
+      <button class="btn sm icb" aria-label="Copy link" data-tip="Copy link" onclick="capCopy()" ${off?'disabled':''}>${ico('copy')}</button>
+      <button class="btn sm icb" aria-label="Open" data-tip="Open" onclick="window.open(capUrl(capSrc()), '_blank', 'noopener')" ${off?'disabled':''}>${ico('ext')}</button></div></div>`; }
 // Public rows: hide names unless the admin turned them on
 function capRows(){ const c = capCfg(); return qRows().filter(q=>q.state!=='client' && q.state!=='hold').map(q=>c.names ? q : {...q, p:{...q.p, client:`${q.p.w}x${q.p.d} booth`, show:q.p.city||'Show', jobno:'', efNo:''}}); }
 function capView(){ const c = capCfg(); const ok = c.on;
@@ -5640,7 +5643,7 @@ function capView(){ const c = capCfg(); const ok = c.on;
       ${G.map(([k,l])=>{ const L = rows.filter(q=>q.state===k).sort((a,b)=>a.due.localeCompare(b.due)); return L.length ? `<tr class="sub"><td colspan="6">${l} <span class="mut">${L.length}</span></td></tr>` + L.map(q=>{ const st = QSTYLE[q.style];
         return `<tr><td><b>${esc(q.p.client)}</b><div class="mut sm">${esc(q.p.show)}${c.names?` &#183; ${q.p.w}x${q.p.d}`:''}</div></td><td><span class="avn">${qAv(q.est,'sm')}${esc(q.est)}</span></td><td><span class="qsty-d" style="--qc:${st.color}"><i></i>${st.name}</span></td>
           <td>${q.p.p2e.date?dshort(q.p.p2e.date):'<span class="mut">Not set</span>'}</td><td>${dshort(q.due)}</td><td>${qTurn(q)}</td></tr>`; }).join('') : ''; }).join('')}</tbody></table></div></div>`; };
-  return `<div class="pubv" data-sk="pubv"><div class="pubhd"><div class="pubbrand">${brand()}</div><span class="mut sm">Read only &#183; ${S.pubAt ? 'Updated '+new Date(S.pubAt).toLocaleString('en-US',{month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'}) : 'updated '+new Date(TODAY+'T12:00:00').toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric'})}</span></div>
+  return `<div class="pubv" data-sk="pubv"><div class="pubhd"><div class="pubbrand">${brand()}</div><span class="mut sm">${S.pubSample?'<b class="pubsample">Sample data</b>':''}Read only &#183; ${S.pubAt ? 'Updated '+new Date(S.pubAt).toLocaleString('en-US',{month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short'}) : 'updated '+new Date(TODAY+'T12:00:00').toLocaleDateString('en-US',{weekday:'long', month:'long', day:'numeric'})}</span></div>
     <div class="pubin"><div class="pubtitle"><div><span class="lbl">Estimating department</span><h1>Capacity</h1><p class="mut">How busy estimating is right now and over the next two weeks. Planned hours come from the team's own averages for each type and booth size.</p></div>
       <div class="pubgauge ${lvl[1]}"><b>${Math.round(pct*100)}%</b><span>${lvl[0]}</span><small>${Math.round(tot)} of ${capAll} hrs booked, next two weeks</small><i style="--p:${Math.min(100, pct*100).toFixed(0)}%"></i></div></div>
       <div class="qstats pubstats">${kp.map(([l,v])=>`<div class="qtile"><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>
@@ -5648,7 +5651,7 @@ function capView(){ const c = capCfg(); const ok = c.on;
         <span class="qbar"><i class="${p>1?'late':p>0.8?'soon':'ok'}" style="width:${Math.min(100, p*100).toFixed(0)}%"></i></span><span class="num sm">${Math.round(x.h)} of ${x.cap} hrs</span><span class="mut sm">${x.next?'Next due '+dshort(x.next):'Nothing due'}</span></div>`; }).join('')}</div>
       <div class="capseg"><div class="seg">${[['list','List'],['gantt','Gantt'],['calendar','Calendar']].map(([k,l])=>`<button class="${view===k?'on':''}" onclick="S.capv='${k}';render()">${l}</button>`).join('')}</div></div>
       <div class="pubbody">${(view==='gantt' ? qGantt(rows) : view==='calendar' ? qCal(rows) : list()).replace(/<button class="(qbarb|qcb|qside)([^>]*?) onclick="[^"]*"/g, '<button class="$1$2')}</div>
-      <p class="mut sm pubfoot">Exhibit Happy by Steelhead. Read only. No pricing is shown.</p></div></div>`; }
+      <p class="mut sm pubfoot">Exhibit Happy by Steelhead. Read only. No pricing is shown.${S.pubSample?' These are practice shows with made-up clients.':''}</p></div></div>`; }
 
 
 

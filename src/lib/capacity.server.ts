@@ -1,7 +1,8 @@
 // The public capacity page's published copy, made on the server from live data by the
 // prototype's own functions. Run after every BambooHR sync and, within a minute, after any
 // change to a live show, version, team member, setting or time-off entry. Nobody needs to
-// have the app open. The sample set is never published.
+// have the app open. A second copy, made the same way from the sample set, is the sample page
+// (/capacity/sample): practice shows with made-up clients, kept apart from the live copy.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -11,17 +12,24 @@ import {
   buildRCS,
   buildTimeOff,
   modeOf,
+  sampleShift,
+  shiftDates,
+  type Dataset,
   type RateCardRow,
 } from "@/legacy/storage-rules";
 import { todayIn } from "@/legacy/today";
 
 import {
   CAPACITY_KEY,
+  CAPACITY_SAMPLE_KEY,
+  CAPACITY_SAMPLE_STALE_KEY,
   CAPACITY_STALE_KEY,
   capacityDue,
+  laterStamp,
   type CapacityState,
 } from "./capacity-rules";
 import { ME_KEY, STORE_KEY, startEngine, type HubEngine } from "./mcp/engine";
+import { liveStatuses, type TeamStatus } from "./team-rules";
 
 const admin = supabaseAdmin as unknown as SupabaseClient;
 type Doc = Record<string, unknown>;
@@ -29,28 +37,42 @@ type Doc = Record<string, unknown>;
 // The page is drawn for nobody in particular: no person's own photo or queue filter applies.
 const NOBODY = { key: "server", name: "Capacity page", email: "", role: "Admin" } as const;
 
-/** The live Hub as the server reads it. */
-async function openLive(today: string): Promise<HubEngine> {
-  const [projects, workbooks, rates, team, contacts, settings, off] = await Promise.all([
-    admin.from("projects").select("id,doc").eq("dataset", "live").order("seq"),
-    admin.from("workbooks").select("id,doc").eq("dataset", "live").order("seq"),
+interface Opened {
+  engine: HubEngine;
+  /** The live team's standby status by name, which the sample team shows too. */
+  status: Record<string, TeamStatus>;
+}
+
+/**
+ * One data set as the server reads it, put together as the app does: the sample set's dates
+ * moved forward to today, its own team and settings, the live people, and time off on live only.
+ */
+async function openSet(dataset: Dataset, today: string): Promise<Opened> {
+  const live = dataset === "live";
+  const [projects, workbooks, rates, team, liveTeam, contacts, settings, off] = await Promise.all([
+    admin.from("projects").select("id,doc").eq("dataset", dataset).order("seq"),
+    admin.from("workbooks").select("id,doc").eq("dataset", dataset).order("seq"),
     admin
       .from("rate_cards")
       .select("version,status,published_at,published_by,note,doc,meta")
       .order("updated_at"),
+    admin.from("team").select("name,doc").eq("dataset", dataset).order("sort_order"),
     admin.from("team").select("name,doc").eq("dataset", "live").order("sort_order"),
     admin.from("contacts").select("id,doc").eq("dataset", "live").order("seq"),
-    admin.from("settings").select("key,doc").eq("dataset", "live").eq("key", "TCFG"),
+    admin.from("settings").select("key,doc").eq("dataset", dataset).eq("key", "TCFG"),
     // Dates only: the reasons are never read here.
     admin.from("time_off").select("id,doc").order("created_at").order("id"),
   ]);
-  const failed = [projects, workbooks, rates, team, contacts, settings, off].find((r) => r.error);
+  const failed = [projects, workbooks, rates, team, liveTeam, contacts, settings, off].find(
+    (r) => r.error,
+  );
   if (failed?.error) throw new Error(failed.error.message);
 
-  const PROJ = ((projects.data ?? []) as { doc: Doc }[]).map((r) => r.doc);
+  const days = sampleShift(dataset, today);
+  const PROJ = ((projects.data ?? []) as { doc: Doc }[]).map((r) => shiftDates(r.doc, days));
   const WBK: Record<string, Doc> = {};
   for (const r of (workbooks.data ?? []) as { id: string; doc: Doc }[])
-    WBK[r.id] = r.doc;
+    WBK[r.id] = shiftDates(r.doc, days);
   const RCS = buildRCS((rates.data ?? []) as RateCardRow[]);
   if (!RCS) throw new Error("No published rate card was found");
   const ooo = buildTimeOff(
@@ -62,17 +84,24 @@ async function openLive(today: string): Promise<HubEngine> {
   const contactRows = (contacts.data ?? []) as { doc: Doc }[];
   const blob = buildBlob({
     RCS,
-    mode: modeOf("live"),
+    mode: modeOf(dataset),
     current: { PROJ, WBK, NOTES: [], MARKS: null },
     alt: null,
     TEAM: teamRows.length ? teamRows.map((r) => r.doc) : null,
-    DIR: contactRows.length ? { contacts: contactRows.map((r) => r.doc), feedback: [] } : null,
-    TCFG: { ...(tcfg ?? { weekHrs: 30 }), ooo },
+    DIR:
+      !live || contactRows.length
+        ? { contacts: contactRows.map((r) => r.doc), feedback: [] }
+        : null,
+    TCFG: live ? { ...(tcfg ?? { weekHrs: 30 }), ooo } : (tcfg ?? { weekHrs: 30 }),
   });
-  return startEngine(today, {
+  const engine = await startEngine(today, {
     [STORE_KEY]: JSON.stringify(blob),
     [ME_KEY]: JSON.stringify(mergeMe(null, { ...NOBODY })),
   });
+  const status = Object.fromEntries(
+    liveStatuses(((liveTeam.data ?? []) as { doc: Doc }[]).map((r) => r.doc)),
+  );
+  return { engine, status };
 }
 
 /** Everyone's saved profile photo by name, as the app shows it in place of a team photo. */
@@ -103,7 +132,7 @@ async function readState(key: string): Promise<{ doc: Doc; updated_at: string } 
 export async function refreshCapacity(): Promise<boolean> {
   const started = new Date();
   const today = todayIn(started);
-  const [engine, photos] = await Promise.all([openLive(today), savedPhotos()]);
+  const [{ engine }, photos] = await Promise.all([openSet("live", today), savedPhotos()]);
   const snap = engine.capSnap(photos);
   // No link has been made yet: there is no page to refresh.
   if (snap) {
@@ -130,5 +159,49 @@ export async function refreshCapacityIfDue(): Promise<boolean> {
     todayIn(new Date()),
   );
   if (due) await refreshCapacity();
+  return due;
+}
+
+/** Makes the sample page's copy again from the sample set and saves it. Live data is only read. */
+export async function refreshSampleCapacity(): Promise<boolean> {
+  const started = new Date();
+  const today = todayIn(started);
+  const [{ engine, status }, photos] = await Promise.all([openSet("sample", today), savedPhotos()]);
+  const snap = engine.capSnap(photos, { status });
+  if (snap) {
+    const saved = await admin
+      .from("capacity_sample_page")
+      .upsert(
+        { id: true, doc: snap.doc, photos: snap.photos, updated_at: new Date().toISOString() },
+        { onConflict: "id" },
+      );
+    if (saved.error) throw new Error(saved.error.message);
+  }
+  const state = await admin.from("sync_state").upsert({
+    key: CAPACITY_SAMPLE_KEY,
+    doc: { at: started.toISOString(), day: today },
+    updated_at: new Date().toISOString(),
+  });
+  if (state.error) throw new Error(state.error.message);
+  return Boolean(snap);
+}
+
+/**
+ * The sample page's turn in the every-minute check: due when a sample show changed, when
+ * anything the live page watches changed (the team, photos), or when the day turned, since the
+ * sample set's dates move with today.
+ */
+export async function refreshSampleCapacityIfDue(): Promise<boolean> {
+  const [state, sample, live] = await Promise.all([
+    readState(CAPACITY_SAMPLE_KEY),
+    readState(CAPACITY_SAMPLE_STALE_KEY),
+    readState(CAPACITY_STALE_KEY),
+  ]);
+  const due = capacityDue(
+    (state?.doc as CapacityState | undefined) ?? null,
+    laterStamp(sample?.updated_at ?? null, live?.updated_at ?? null),
+    todayIn(new Date()),
+  );
+  if (due) await refreshSampleCapacity();
   return due;
 }

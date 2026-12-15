@@ -230,3 +230,9 @@
 - [x] Checked five and six estimators at 1144, 1280, 820 and 390 px, light and dark; full-width details, no overflow, close works, no data writes; 245 tests pass.
 
 - [x] Capacity link is one permanent address, /capacity, with no code; old code links and #capacity- links are sent on; Make a new link removed; switches on live data only (Dec 15 2026)
+
+## Sample capacity page and the Unassigned mark (Dec 15)
+- [x] Share box: "Data to show", Live shows or Sample data; Sample data gives /capacity/sample, the page drawn from the practice shows and marked "Sample data"; the live page and its link are untouched
+- [x] The "?" on Unassigned sits in the middle of its circle in the Gantt, in the app and on the public pages
+- [x] Checked signed out at 1280 and 390 (no prices, no sign-in, no writes) and as Alex (box on live and with Sample data on, no saves); 252 tests pass
+- [ ] Waiting on Alex: publish (the sample address and its refresh only exist on the published site after that)

@@ -53,7 +53,7 @@ const CAPACITY =
   " cap: { on: true, names: doc.names } };" +
   " var rows = doc.rows; capRows = function () { return rows; }; qPlan = function (q) { return q.plan; }; }" +
   " else { TEAM = []; TCFG = { weekHrs: 30, ooo: [], cap: { on: false, names: false } }; }" +
-  " S.layer = 'home'; S.page = 'queue'; S.pub = true; S.pubAt = D.at || '';" +
+  " S.layer = 'home'; S.page = 'queue'; S.pub = true; S.pubAt = D.at || ''; S.pubSample = !!D.sample;" +
   " render = function () { document.documentElement.classList.add('pubopen'); draw(capView());" +
   " var g = document.querySelector('.gscroll'); if (g) g.scrollLeft = S.gx != null ? S.gx : Math.max(0, +g.dataset.today - 320); };" +
   " render(); })();";
@@ -65,8 +65,10 @@ interface CapacityCopy {
   updated_at?: string;
 }
 
-async function readCapacity(): Promise<CapacityCopy | null> {
-  const { data, error } = await publicClient().rpc("public_capacity_page");
+async function readCapacity(sample: boolean): Promise<CapacityCopy | null> {
+  const { data, error } = await publicClient().rpc(
+    sample ? "public_capacity_sample" : "public_capacity_page",
+  );
   if (error) {
     console.error(error.message);
     return null;
@@ -75,12 +77,13 @@ async function readCapacity(): Promise<CapacityCopy | null> {
 }
 
 // One permanent address, /capacity: no code, and always the live set's published copy.
-export async function showCapacity(): Promise<void> {
-  const found = await readCapacity();
+// /capacity/sample is the same page drawn from the sample set's copy, marked "Sample data".
+export async function showCapacity(sample = false): Promise<void> {
+  const found = await readCapacity(sample);
   const doc = found?.doc ?? null;
   const today = typeof doc?.["today"] === "string" ? doc["today"] : todayIn(new Date());
   await loadLegacyPublic(today, () => {
-    page().__ehPublic = { doc, photos: found?.photos ?? {}, at: found?.updated_at ?? "" };
+    page().__ehPublic = { doc, photos: found?.photos ?? {}, at: found?.updated_at ?? "", sample };
     run(CAPACITY);
   });
 }

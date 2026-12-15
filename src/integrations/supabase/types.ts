@@ -85,6 +85,28 @@ export type Database = {
         }
         Relationships: []
       }
+      capacity_sample_page: {
+        Row: {
+          doc: NonNullable<Json>
+          id: boolean
+          photos: Json | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          id?: boolean
+          photos?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          id?: boolean
+          photos?: Json | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chip_conversations: {
         Row: {
           about_show: string | null
@@ -1202,6 +1224,10 @@ export type Database = {
       person_delete: { Args: Record<PropertyKey, never>; Returns: boolean }
       public_capacity: { Args: { _token: string }; Returns: Json }
       public_capacity_page: { Args: Record<PropertyKey, never>; Returns: Json }
+      public_capacity_sample: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       public_room: { Args: { _slug: string }; Returns: Json }
       room_confirm: {
         Args: { _concept: string; _confirmed: Json; _slug: string }

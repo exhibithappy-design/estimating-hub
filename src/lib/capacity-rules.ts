@@ -4,6 +4,15 @@
 export const CAPACITY_KEY = "capacity";
 /** Stamped by the database whenever live data the page shows changes. */
 export const CAPACITY_STALE_KEY = "capacity_stale";
+/** The sample page's own refresh record, and the stamp for changes to the sample set. */
+export const CAPACITY_SAMPLE_KEY = "capacity_sample";
+export const CAPACITY_SAMPLE_STALE_KEY = "capacity_sample_stale";
+
+/** The later of two stamps: the sample page shows the sample shows and the live team. */
+export function laterStamp(a: string | null, b: string | null): string | null {
+  if (!a || !b) return a ?? b;
+  return Date.parse(b) > Date.parse(a) ? b : a;
+}
 
 export interface CapacityState {
   /** When the last refresh started. */
