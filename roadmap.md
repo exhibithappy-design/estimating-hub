@@ -243,3 +243,12 @@
 - [x] The "?" on Unassigned sits in the middle of its circle in the Gantt, in the app and on the public pages
 - [x] Checked signed out at 1280 and 390 (no prices, no sign-in, no writes) and as Alex (box on live and with Sample data on, no saves); 252 tests pass
 - [ ] Waiting on Alex: publish (the sample address and its refresh only exist on the published site after that)
+
+## Open proposals, expiry, rush warning and proposal fonts (Dec 15)
+- [x] Proposal documents (room and PDF) draw in Natom Pro and Poppins again; no line can fall back to a serif
+- [x] Dashboard: "Open proposals" section and count, expiry countdown, expired state with "Price it again", rush warning, "Open room" in one click, "Email <rep>" draft
+- [x] Checked as Alex with Sample data on, every write stopped: list, room, fonts, expiring soon, expired, rush warning, phone width, dark; 271 tests pass
+- [ ] Waiting on Alex: which date Chau means for rush fees (graphics due date in use), and whether the BDM is the Brand rep (in use)
+- [ ] Not checked: a real published client link on proposal.exhibithappy.com (live has no shows), the downloaded PDF itself, the email draft opening in a mail app
+- [ ] Expiry reminder emails still reach only Alex until he says otherwise
+- [ ] Waiting on Alex: publish

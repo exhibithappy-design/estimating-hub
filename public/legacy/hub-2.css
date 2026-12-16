@@ -1868,6 +1868,18 @@ html.ehsettings,html.ehsettings body{height:100%;overflow:hidden}
 .drec img{width:56px;height:34px;object-fit:cover;border-radius:6px;border:1px solid var(--eh-border);flex:none;background:var(--eh-surface-2)}
 .drec > span:last-child{display:grid;min-width:0} .drec b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cpdot{width:9px;height:9px;border-radius:50%;background:var(--eh-muted-soft);flex:none;margin:0 4px} .cpdot.soon{background:var(--eh-pink)} .cpdot.late{background:#E5484D}
+/* open proposals on the dashboard (Alex, Dec 15 2026) */
+.dopen{scroll-margin-top:80px}
+.dopen .opn{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:8px;padding:0 7px;border-radius:99px;background:var(--eh-surface-3);color:var(--eh-ink-soft);font-family:var(--body);font-size:12px;font-weight:600;vertical-align:2px}
+.oprow{display:grid;grid-template-columns:auto minmax(120px,1fr) auto;align-items:center;gap:4px 14px;padding:10px 0;border-top:1px solid var(--eh-border-soft)}
+.dch + .oprow{border-top:0} .dopen .dch h3{white-space:nowrap}
+.oprow .pthumb{grid-row:1/3;align-self:start} .oprow .drt{grid-column:2;align-self:end}
+.opt{display:flex;align-items:center;gap:8px;min-width:0} .opt .linkbtn{min-width:0}
+.opexp{grid-column:2;grid-row:2;align-self:start;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0} .opexp b{font-size:13px;font-weight:600;white-space:nowrap} .opexp.soon b{color:var(--eh-pink-dark)} .opexp.late b{color:#E5484D}
+.oprush{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:2px 8px;border-radius:99px;background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink);font-size:11.5px;font-weight:600;white-space:nowrap} .oprush svg{width:12px;height:12px;flex:none}
+.oprush.in{background:color-mix(in srgb,#E5484D 12%,transparent);color:#b3262f} :root[data-eh="dark"] .oprush.in{color:#ff8b8f}
+.opact{grid-column:3;grid-row:1/3;display:flex;align-items:center;justify-content:flex-end;gap:8px 12px;flex-wrap:wrap;max-width:250px}
+@media (max-width:700px){.oprow{grid-template-columns:auto minmax(0,1fr)} .oprow .pthumb{grid-row:1} .oprow .drt{align-self:center} .oprow .opexp{grid-column:1/-1;grid-row:auto} .oprow .opact{grid-column:1/-1;grid-row:auto;justify-content:flex-start;max-width:none} .oprush{white-space:normal;border-radius:10px}}
 .dashas{gap:8px} .dashas .sel{min-width:180px}
 @media (max-width:1100px){.dgrid2{grid-template-columns:1fr}}
 @media (max-width:700px){.drow{grid-template-columns:auto minmax(0,1fr);row-gap:8px} .drow .qsty,.drow .drturn{grid-column:2} .drow .dract{grid-column:1/-1;justify-content:stretch} .drow .dract .btn{width:100%;justify-content:center} .drev .drow{grid-template-columns:auto minmax(0,1fr)}}

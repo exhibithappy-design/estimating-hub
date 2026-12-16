@@ -4274,9 +4274,14 @@ function validateP(P, draft){
 }
 
 // ---------- HTML, matching cover_html and body_html ----------
-function proposalFaces(){ const css = [...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
-  // Only the bold cut, declared for 700 to 900 the way render.py does, so the browser never fakes a heavier weight.
-  return (css.match(/@font-face\s*{[^}]*Natom Pro[^}]*}/g)||[]).filter(f=>/font-weight:\s*700/.test(f)).map(f=>f.replace(/font-family:\s*"Natom Pro"/,"font-family:'EHHead'").replace(/font-weight:\s*700/,'font-weight:700 900')).join('\n'); }
+// The heading font for the proposal documents, which draw in a frame of their own. The app links its stylesheets and the
+// single-file prototype carried them inline, so both are read. Only the bold cut, declared for 700 to 900 the way render.py
+// does, so the browser never fakes a heavier weight.
+let PFACES = '';
+function proposalFaces(){ if (PFACES) return PFACES; const cut = f => f.replace(/font-family:\s*["']?Natom Pro["']?/,"font-family:'EHHead'").replace(/font-weight:\s*(?:700|bold)/,'font-weight:700 900'), bold = f => /Natom Pro/.test(f) && /font-weight:\s*(?:700|bold)/.test(f), out = [];
+  try { [...(document.styleSheets||[])].forEach(sh=>{ let rs = null; try { rs = sh.cssRules; } catch(e){} [...(rs||[])].forEach(r=>{ if (r.type===5 && bold(r.cssText)) out.push(cut(r.cssText)); }); }); } catch(e){}
+  if (!out.length) { const css = [...document.querySelectorAll('style')].map(s=>s.textContent).join('\n'); (css.match(/@font-face\s*{[^}]*Natom Pro[^}]*}/g)||[]).filter(bold).forEach(f=>out.push(cut(f))); }
+  if (out.length) PFACES = out.join('\n'); return out.join('\n'); }
 function proposalHTML(P, draft, imgUrl){
   const ppl = (P.people||[]).slice(0,4), rep = ppl[0]||{}, c = P.contact||{}, RW = P.rewards, RWU = RW && RW.use > 0;
   const npt = n => Math.round(n||0).toLocaleString('en-US');
@@ -4340,46 +4345,46 @@ function proposalHTML(P, draft, imgUrl){
 * { box-sizing:border-box; margin:0; padding:0; }
 :root { --pink:#ff0069; --ink:#241f21; --char:#7a787a; --onyx:#454545; --rule:#d9d4cc; }
 body { font-family:'Poppins', Arial, sans-serif; color:var(--ink); font-weight:300; font-size:9.3pt; line-height:1.48; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-h1, h2, .head { font-family:'EHHead', Arial, sans-serif; font-weight:800; letter-spacing:.005em; word-spacing:.06em; }
-.lbl { font-family:'EHHead', Arial, sans-serif; font-weight:700; font-size:7.2pt; letter-spacing:.24em; text-transform:uppercase; color:var(--char); }
+h1, h2, .head { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; letter-spacing:.005em; word-spacing:.06em; }
+.lbl { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:7.2pt; letter-spacing:.24em; text-transform:uppercase; color:var(--char); }
 .lbl.pink { color:var(--pink); } .link { color:var(--pink); text-decoration:underline; font-weight:500; } .note { font-size:8pt; color:var(--char); font-style:italic; }
 .page { width:8.5in; height:10.25in; padding:.62in .72in 0; position:relative; overflow:hidden; page:cover; break-after:page; }
 .logo { height:27px; display:block; } .top { display:flex; justify-content:space-between; gap:24px; } .top .r { text-align:right; font-size:10pt; line-height:1.45; }
-.num { font-family:'EHHead'; font-weight:800; font-size:25pt; line-height:1; margin-top:6px; } .date { color:var(--char); font-size:9.5pt; margin-bottom:20px; }
-.client { font-family:'EHHead'; font-weight:800; font-size:12pt; margin-bottom:8px; } .cover-title { font-size:23pt; line-height:1.1; margin:24px 0 16px; }
+.num { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:25pt; line-height:1; margin-top:6px; } .date { color:var(--char); font-size:9.5pt; margin-bottom:20px; }
+.client { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:12pt; margin-bottom:8px; } .cover-title { font-size:23pt; line-height:1.1; margin:24px 0 16px; }
 .hero { display:grid; grid-template-columns:1fr 2.6in; gap:14px; } .hero img, .ph { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; }
 .ph { background:#deded9; position:relative; } .ph span { position:absolute; left:18px; bottom:14px; }
 .promise { border:4px solid var(--pink); padding:20px 20px 16px; display:flex; flex-direction:column; justify-content:space-between; } .promise .head { font-size:13pt; line-height:1.3; display:flex; flex-direction:column; } .promise .head span { white-space:nowrap; }
 .ms { border:1.5px solid var(--ink); margin-top:14px; padding:14px 18px 16px; } .ms-row { display:flex; justify-content:space-between; position:relative; margin-top:12px; }
 .ms-row::before { content:''; position:absolute; left:8%; right:8%; top:5px; border-top:1px solid var(--ink); } .ms-i { flex:1; text-align:center; position:relative; }
-.ms-i .dot { width:11px; height:11px; border-radius:50%; background:var(--pink); margin:0 auto 7px; } .ms-i .n { font-family:'EHHead'; font-weight:700; font-size:6.8pt; letter-spacing:.06em; text-transform:uppercase; line-height:1.25; } .ms-i .d { font-size:8.8pt; margin-top:2px; }
+.ms-i .dot { width:11px; height:11px; border-radius:50%; background:var(--pink); margin:0 auto 7px; } .ms-i .n { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:6.8pt; letter-spacing:.06em; text-transform:uppercase; line-height:1.25; } .ms-i .d { font-size:8.8pt; margin-top:2px; }
 .band { background:var(--ink); color:#fff; display:grid; grid-template-columns:1fr 1fr; margin-top:16px; } .band > div { padding:22px 26px 20px; } .band > div + div { border-left:1px solid #454545; }
-.band .big { font-family:'EHHead'; font-weight:800; font-size:30pt; line-height:1.1; margin:8px 0 6px; } .band .mid { font-family:'EHHead'; font-weight:800; font-size:17pt; line-height:1.2; margin:8px 0 8px; }
+.band .big { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:30pt; line-height:1.1; margin:8px 0 6px; } .band .mid { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:17pt; line-height:1.2; margin:8px 0 8px; }
 .band p { color:#c7c2b8; font-size:8.8pt; line-height:1.5; } .band .lbl { color:#abb2b2; } .band .lbl.pink { color:var(--pink); }
 .people { display:grid; gap:22px; margin-top:20px; align-items:start; } .pcard { display:flex; gap:12px; align-items:center; border-bottom:1.5px solid var(--ink); padding-bottom:11px; }
-.avatar { width:34px; height:34px; border-radius:50%; background:var(--ink); color:#fff; font-family:'EHHead'; font-weight:700; font-size:9pt; display:flex; align-items:center; justify-content:center; flex:none; overflow:hidden; } .avatar img { width:100%; height:100%; object-fit:cover; }
-.rwpay { width:100%; border-collapse:collapse; margin:2px 0 8px; } .rwpay td { color:#c7c2b8; font-size:9pt; padding:3px 0; } .rwpay td.v { text-align:right; color:#fff; font-family:'EHHead'; font-weight:700; } .rwpay tr.due td { color:#fff; border-top:1px solid #454545; padding-top:6px; font-family:'EHHead'; font-weight:800; font-size:11pt; } .rwpay tr.due td.v { color:var(--pink); }
-.rwbox { break-inside:avoid; margin-top:14px; border:1.5px solid var(--pink); padding:14px 18px; } .rwg { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin:10px 0 8px; } .rwg .lbl { white-space:nowrap; } .rwg b { display:block; font-family:'EHHead'; font-weight:800; font-size:12.5pt; margin-top:4px; }
-.pname { font-family:'EHHead'; font-weight:800; font-size:11pt; line-height:1.2; } .people p { font-size:8.9pt; color:var(--onyx); margin-top:9px; }
+.avatar { width:34px; height:34px; border-radius:50%; background:var(--ink); color:#fff; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:9pt; display:flex; align-items:center; justify-content:center; flex:none; overflow:hidden; } .avatar img { width:100%; height:100%; object-fit:cover; }
+.rwpay { width:100%; border-collapse:collapse; margin:2px 0 8px; } .rwpay td { color:#c7c2b8; font-size:9pt; padding:3px 0; } .rwpay td.v { text-align:right; color:#fff; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; } .rwpay tr.due td { color:#fff; border-top:1px solid #454545; padding-top:6px; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:11pt; } .rwpay tr.due td.v { color:var(--pink); }
+.rwbox { break-inside:avoid; margin-top:14px; border:1.5px solid var(--pink); padding:14px 18px; } .rwg { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin:10px 0 8px; } .rwg .lbl { white-space:nowrap; } .rwg b { display:block; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:12.5pt; margin-top:4px; }
+.pname { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:11pt; line-height:1.2; } .people p { font-size:8.9pt; color:var(--onyx); margin-top:9px; }
 .status { border-left:3px solid var(--pink); padding:2px 0 2px 14px; font-size:8.8pt; color:var(--onyx); } .status .lbl { display:block; margin-bottom:4px; }
-.stamp { position:absolute; top:.3in; right:.3in; background:var(--pink); color:#fff; font-family:'EHHead'; font-weight:800; font-size:9pt; letter-spacing:.2em; padding:4px 10px; }
+.stamp { position:absolute; top:.3in; right:.3in; background:var(--pink); color:#fff; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:9pt; letter-spacing:.2em; padding:4px 10px; }
 .sec { margin-bottom:18px; } .sec h2 { font-size:16pt; line-height:1.15; margin:3px 0 7px; break-after:avoid; } .sec > p.intro { color:var(--onyx); margin-bottom:9px; } .lbl { break-after:avoid; }
 table { width:100%; border-collapse:collapse; } tr { break-inside:avoid; }
 .scope td { border-top:1px solid var(--rule); padding:4px 8px 4px 0; vertical-align:top; font-size:8.9pt; line-height:1.42; }
-.scope td.k { width:1.7in; font-family:'EHHead'; font-weight:700; font-size:9pt; } .scope td.q { width:.5in; font-family:'EHHead'; font-weight:700; font-size:9.5pt; } .scope td.dot { width:.3in; }
+.scope td.k { width:1.7in; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:9pt; } .scope td.q { width:.5in; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:9.5pt; } .scope td.dot { width:.3in; }
 .scope td.dot i { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--pink); margin-top:5px; } .scope tr:last-child td { border-bottom:1px solid var(--rule); }
 .feat { display:grid; grid-template-columns:1fr 1fr; column-gap:22px; margin-top:4px; } .feat div { border-top:1px solid var(--rule); padding:3px 0 3px 14px; position:relative; font-size:8.9pt; break-inside:avoid; }
 .feat div::before { content:''; position:absolute; left:0; top:10px; width:6px; height:6px; background:var(--pink); border-radius:50%; } .sub-lbl { margin-top:12px; }
-.price { margin:10px 0 0 auto; width:3.6in; break-inside:avoid; } .price td { padding:3px 0; font-size:9.2pt; } .price td.v { text-align:right; font-family:'EHHead'; font-weight:700; font-size:10pt; }
-.price tr.disc td { color:var(--pink); } .price tr.sub td { border-top:1.5px solid var(--ink); padding-top:6px; font-family:'EHHead'; font-weight:800; font-size:10.5pt; }
+.price { margin:10px 0 0 auto; width:3.6in; break-inside:avoid; } .price td { padding:3px 0; font-size:9.2pt; } .price td.v { text-align:right; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:10pt; }
+.price tr.disc td { color:var(--pink); } .price tr.sub td { border-top:1.5px solid var(--ink); padding-top:6px; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:10.5pt; }
 .keep { break-inside:avoid; } .newpage { break-before:page; }
-.sum td { padding:5px 0; border-top:1px solid var(--rule); font-size:10pt; } .sum td.n { width:.35in; font-family:'EHHead'; font-weight:800; color:var(--pink); }
-.sum td.v { text-align:right; font-family:'EHHead'; font-weight:700; font-size:10.5pt; } .sum tr.sub td { border-top:1.5px solid var(--ink); font-family:'EHHead'; font-weight:800; font-size:11pt; }
+.sum td { padding:5px 0; border-top:1px solid var(--rule); font-size:10pt; } .sum td.n { width:.35in; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; color:var(--pink); }
+.sum td.v { text-align:right; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:10.5pt; } .sum tr.sub td { border-top:1.5px solid var(--ink); font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:11pt; }
 .opt { border:1.5px solid var(--ink); padding:11px 18px; margin-top:8px; display:grid; grid-template-columns:1fr auto; gap:6px 20px; break-inside:avoid; } .opt .head { font-size:11.5pt; }
-.opt .v { font-family:'EHHead'; font-weight:800; font-size:12pt; text-align:right; } .opt p { font-size:8.8pt; color:var(--onyx); } .init { font-size:8.5pt; text-align:right; white-space:nowrap; margin-top:14px; }
+.opt .v { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:12pt; text-align:right; } .opt p { font-size:8.8pt; color:var(--onyx); } .init { font-size:8.5pt; text-align:right; white-space:nowrap; margin-top:14px; }
 .tband { background:var(--ink); color:#fff; margin-top:14px; display:grid; grid-template-columns:1fr 1.2fr; break-inside:avoid; } .tband > div { padding:18px 22px; } .tband > div + div { border-left:1px solid #454545; }
-.tband .big { font-family:'EHHead'; font-weight:800; font-size:26pt; line-height:1.1; margin-top:6px; } .tband p { color:#c7c2b8; font-size:8.4pt; margin-top:4px; } .tband .lbl { color:#abb2b2; } .tband .lbl.pink { color:var(--pink); }
-.pay td { color:#fff; padding:4px 0; font-size:9pt; } .pay td.v { text-align:right; font-family:'EHHead'; font-weight:700; font-size:10.5pt; } .pay .s { display:block; color:#abb2b2; font-size:7.6pt; }
+.tband .big { font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:800; font-size:26pt; line-height:1.1; margin-top:6px; } .tband p { color:#c7c2b8; font-size:8.4pt; margin-top:4px; } .tband .lbl { color:#abb2b2; } .tband .lbl.pink { color:var(--pink); }
+.pay td { color:#fff; padding:4px 0; font-size:9pt; } .pay td.v { text-align:right; font-family:'EHHead','Poppins',Arial,sans-serif; font-weight:700; font-size:10.5pt; } .pay .s { display:block; color:#abb2b2; font-size:7.6pt; }
 .auth { break-inside:avoid; margin-top:16px; } .sig { display:grid; grid-template-columns:1.6fr 1fr; gap:28px; margin-top:22px; } .sig div { border-top:1.5px solid var(--ink); padding-top:6px; }
 .terms { column-count:2; column-gap:24px; font-size:7.25pt; line-height:1.5; color:var(--onyx); } .terms p { margin-bottom:5px; }
 @page { size:Letter; margin:1.22in .72in .75in;
@@ -4717,17 +4722,17 @@ const cpYear = () => new Date().getFullYear();
 function gcDocParts(s){ let img = ''; try { img = cpRender(s) || ''; } catch(e){} const P = s.P || {}, g = s.gc, c = P.contact || {}, rep = (P.people||[])[0] || {}, d0 = pd(P.date || TODAY), m = n => cpMoney(n);
   const right = [s.show, s.venue, s.booth, s.boothNo ? `Booth # ${s.boothNo}` : ''].filter(Boolean).map(pe).join('<br>');
   const css = `.gcd{padding:.1in 0} .gcd .gtop{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;padding-bottom:18px;border-bottom:1.5px solid #241f21}
-.gcd .glogo{height:19px;display:block} .gcd .glbl{font-family:'EHHead',Arial,sans-serif;font-weight:700;font-size:7.2pt;letter-spacing:.24em;text-transform:uppercase;color:#7a787a} .gcd .gpink{color:#ff0069}
-.gcd .gh1{font-family:'EHHead',Arial,sans-serif;font-weight:800;font-size:25pt;line-height:1.05;margin:6px 0 4px} .gcd .gright{text-align:right;font-size:9pt;line-height:1.5}
+.gcd .glogo{height:19px;display:block} .gcd .glbl{font-family:'EHHead','Poppins',Arial,sans-serif;font-weight:700;font-size:7.2pt;letter-spacing:.24em;text-transform:uppercase;color:#7a787a} .gcd .gpink{color:#ff0069}
+.gcd .gh1{font-family:'EHHead','Poppins',Arial,sans-serif;font-weight:800;font-size:25pt;line-height:1.05;margin:6px 0 4px} .gcd .gright{text-align:right;font-size:9pt;line-height:1.5}
 .gcd .gmeta{display:flex;gap:36px;margin:16px 0 20px;font-size:9pt} .gcd .gmeta b{display:block;font-weight:500}
 .gcd .gband{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;margin-bottom:18px;background:#f4f1ec;border-left:3px solid #ff0069;font-size:9pt}
-.gcd table{width:100%;border-collapse:collapse;font-size:9.2pt} .gcd th{font-family:'EHHead',Arial,sans-serif;font-weight:700;font-size:7pt;letter-spacing:.18em;text-transform:uppercase;color:#7a787a;text-align:left;padding:7px 6px;border-bottom:1px solid #241f21}
+.gcd table{width:100%;border-collapse:collapse;font-size:9.2pt} .gcd th{font-family:'EHHead','Poppins',Arial,sans-serif;font-weight:700;font-size:7pt;letter-spacing:.18em;text-transform:uppercase;color:#7a787a;text-align:left;padding:7px 6px;border-bottom:1px solid #241f21}
 .gcd td{padding:8px 6px;border-bottom:1px solid #d9d4cc;vertical-align:top} .gcd .r{text-align:right} .gcd td small{display:block;color:#7a787a}
 .gcd .gtot td{border-bottom:0;border-top:1.5px solid #241f21;font-weight:600;font-size:10.5pt;padding-top:10px}
 .gcd .gnote{margin:14px 0 22px;font-size:8.6pt;color:#454545}
 .gcd .gfit{display:grid;grid-template-columns:1fr auto;gap:6px 18px;max-width:4.6in;margin-left:auto;font-size:9.2pt} .gcd .gfit .k small{color:#7a787a}
-.gcd .gfit .t{font-weight:600;border-top:1.5px solid #241f21;padding-top:6px;margin-top:2px} .gcd .gfit .tv{font-family:'EHHead',Arial,sans-serif;font-weight:800;font-size:15pt;color:#ff0069;border-top:1.5px solid #241f21;padding-top:4px;margin-top:2px}
-.gcd .ggrp td{padding:14px 6px 6px;border-bottom:1px solid #241f21;font-family:'EHHead',Arial,sans-serif;font-weight:700;font-size:8pt;letter-spacing:.12em;text-transform:uppercase} .gcd .ggrp td small{font-family:inherit;text-transform:none;letter-spacing:0;font-weight:400;font-size:8.4pt;margin-top:3px}
+.gcd .gfit .t{font-weight:600;border-top:1.5px solid #241f21;padding-top:6px;margin-top:2px} .gcd .gfit .tv{font-family:'EHHead','Poppins',Arial,sans-serif;font-weight:800;font-size:15pt;color:#ff0069;border-top:1.5px solid #241f21;padding-top:4px;margin-top:2px}
+.gcd .ggrp td{padding:14px 6px 6px;border-bottom:1px solid #241f21;font-family:'EHHead','Poppins',Arial,sans-serif;font-weight:700;font-size:8pt;letter-spacing:.12em;text-transform:uppercase} .gcd .ggrp td small{font-family:inherit;text-transform:none;letter-spacing:0;font-weight:400;font-size:8.4pt;margin-top:3px}
 .gcd .gsub td{border-bottom:0;padding:5px 6px 2px;font-size:8.6pt;color:#454545} .gcd .gfoot{margin-top:28px;font-size:7.4pt;color:#7a787a} .gcd .grender{display:block;width:100%;height:2.4in;object-fit:cover;margin:0 0 18px;border-radius:2px;background:#f4f1ec}
 @media screen and (max-width:600px){body{padding:.3in .25in!important} .gcd .gtop{flex-direction:column} .gcd .gright{text-align:left} .gcd .gmeta{flex-wrap:wrap;gap:12px 24px} .gcd .gfit{max-width:none}}`;
   const body = `<section class="gcd"><div class="gtop"><div><img class="glogo" src="${PLOGO}" alt="Exhibit Happy"><div class="glbl gpink" style="margin-top:22px">GC services</div><div class="gh1">ESTIMATE</div><div class="glbl">Accompanies proposal ${pe(P.number||'')}</div></div><div class="gright">${right}</div></div>
@@ -6259,12 +6264,62 @@ function dRow(q){ const p = q.p, st = QSTYLE[q.style];
   return `<div class="drow"><button class="pthumb sm" onclick="openProj('${p.id}')" aria-label="Open ${esc(p.show)}">${th}</button>
     <div class="drt"><button class="linkbtn strong" onclick="openProj('${p.id}')">${esc(p.client)}</button><span class="mut sm">${esc(p.show)} &#183; ${p.w}x${p.d}</span></div>
     <span class="qsty ro" style="--qc:${st.color}"><i></i>${st.name}</span><span class="drturn">${qTurn(q)}</span><span class="dract">${qAction(q)}</span></div>`; }
+// ---- Open proposals (Alex, Dec 15 2026): sent to the client and not signed yet. One list on the dashboard with when each
+// expires, a rush warning from the Timeline settings, and one click into its proposal room.
+// Graphics due for a version, the same date the Timeline step shows, read without building the project's timeline:
+// drawing the dashboard must never change a show.
+function opGfx(w){ const pj = projOf(w), T = pj && pj.tl && pj.tl.v===1 ? pj.tl : null, J = w.job || {}; let ms = T ? (T.ms || {}) : {};
+  if (!T && pj) { const nw = Object.values(WBK).filter(v=>v.pid===pj.id).sort((a,b)=>(b.vno||0)-(a.vno||0))[0], o = (nw && nw.job && nw.job.ms) || {}; TL_MS_KEYS.forEach(k=>{ if (o[k]) ms = {...ms, [k]:o[k]}; }); }
+  const M = {...(J.ms||{}), ...ms}; if (M.gfx) return M.gfx; if (!M.pre && !J.installStart) return '';
+  const pre = M.pre || isoOf(addDays(J.installStart, (CITIES[J.city]||{}).local ? -7 : -14)); return isoOf(addDays(pre, -7*(tlCfg().rushWeeks||3))); }
+// Expiry: late once the valid-until day has passed, soon in its last 5 business days. Rush: 'in' once today is past the
+// graphics due date, so signing now lands inside the rush window; 'near' while the proposal stays valid past that date.
+const opFlags = (exp, gfx, today, left) => ({exp: exp < today ? 'late' : left <= 5 ? 'soon' : '', rush: !gfx ? '' : today > gfx ? 'in' : exp > gfx ? 'near' : ''});
+// One row per show: the published room when there is one, otherwise the issued version the client holds. Ballparks are not proposals.
+function opRows(who){ const out = [];
+  pviews().filter(p=>p.est===who && isOpen(p)).forEach(p=>{ const q = qOf(p), pb = pubOf(baseProj(p), p.concept), pw = pb && pb.snap && pb.snap.kind!=='ballpark' ? WBK[pb.wbId] : null;
+    const sent = q && q.state==='client' && q.cur && q.cur.issuedAt ? q.cur : null, w = pw || sent; if (!w || w.signedAt) return;
+    let exp = pw ? pb.snap.expires : '', gfx = ''; if (!exp) { try { exp = withW(w, propExpiry); } catch(e){} } if (!exp) return; try { gfx = opGfx(w); } catch(e){}
+    const left = bizDaysLeft(exp); out.push({p, q, w, pub:pw ? pb : null, exp, left, gfx, at:pw ? opDay(pb.at) : w.issuedAt, f:opFlags(exp, gfx, TODAY, left)}); });
+  return out.sort((a,b)=>a.exp.localeCompare(b.exp)); }
+// The day a room was published, on the reader's own calendar (the stamp is kept in UTC)
+const opDay = at => { const d = new Date(at); return at && !isNaN(d) ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : ''; };
+const opRep = p => p.brandRep && p.brandRep!=='Unassigned' ? p.brandRep : '';
+function opRow(x){ const p = x.p, w = x.w, late = x.f.exp==='late', rep = opRep(p), wk = tlCfg().rushWeeks || 3, st = x.q ? x.q.state : '';
+  const th = `<img src="${imgSrc(w)}" alt="">`;
+  const when = late ? `Expired ${dshort(x.exp)}` : x.left===0 ? 'Expires today' : `${x.left} business day${x.left===1?'':'s'} left`;
+  const rush = x.f.rush==='in' ? `<span class="oprush in" data-tip="Graphics were due ${dshort(x.gfx)}, ${wk} week${wk===1?'':'s'} before pre-stage. A signature now lands inside the rush window. Set the rush fee note on the Timeline step.">${ico('alert')}In the rush window since ${dshort(x.gfx)}</span>`
+    : x.f.rush==='near' ? `<span class="oprush" data-tip="Graphics are due ${dshort(x.gfx)}, ${wk} week${wk===1?'':'s'} before pre-stage. Signed after that day, the rush fee applies.">${ico('alert')}Rush window opens ${dshort(x.gfx)}</span>` : '';
+  const main = x.pub ? `<button class="btn dk sm" onclick="opRoom('${x.pub.wbId}')">${ico('spark')} Open room</button>` : `<button class="btn sm" onclick="S.tab='proposal';openWb('${w.id}')">Open v${w.vno}</button>`;
+  const next = st==='client' ? (late ? `<button class="btn sm" data-tip="Queues a new version on today's rate card. The expired one stays as it is." onclick="opReprice('${p.id}')">Price it again</button>` : `<button class="linkbtn sm" onclick="qRevise('${p.id}')">Client asked for changes</button>`)
+    : `<span class="mut sm">${st==='hold' ? 'On hold' : st==='progress' ? 'New version in progress' : 'New version queued'}</span>`;
+  const nudge = rep && x.f.exp ? `<button class="linkbtn sm" data-tip="Opens a draft in your mail app. Nothing sends until you press send." onclick="opNudge('${p.id}')">Email ${esc(firstName(rep))}</button>` : '';
+  return `<div class="oprow ${x.f.exp}"><button class="pthumb sm" onclick="openProj('${p.id}')" aria-label="Open ${esc(p.show)}">${th}</button>
+    <div class="drt"><span class="opt"><button class="linkbtn strong" onclick="openProj('${p.id}')">${esc(p.client)}</button>${ctag(p)}${x.pub?'':'<span class="tag">Room not published</span>'}</span><span class="mut sm">${esc(p.show)} &#183; v${w.vno}</span></div>
+    <div class="opexp ${x.f.exp}"><b>${when}</b><span class="mut sm">${[late?'':`Valid until ${dshort(x.exp)}`, x.at?`${x.pub?'published':'sent'} ${dshort(x.at)}`:''].filter(Boolean).join(' &#183; ')}</span>${rush}</div>
+    <div class="opact">${main}${next}${nudge}</div></div>`; }
+function opCard(L, self){ const late = L.filter(x=>x.f.exp==='late').length, soon = L.filter(x=>x.f.exp==='soon').length, rin = L.filter(x=>x.f.rush==='in').length, near = L.filter(x=>x.f.rush==='near').length;
+  const sum = [soon?`${soon} expiring soon`:'', late?`${late} expired`:'', rin?`${rin} in the rush window`:'', near?`${near} near the rush window`:''].filter(Boolean).join(' &#183; ');
+  return `<div class="card dcard dopen" id="dopen"><div class="dch"><h3>Open proposals<span class="opn num">${L.length}</span></h3><span class="mut sm">${sum || (L.length ? 'With the client, waiting on a signature' : '')}</span></div>
+    ${L.length ? L.map(opRow).join('') : `<p class="mut sm dempty">${self ? 'Nothing out with a client right now. Proposals you send show up here until they are signed.' : 'Nothing out with a client right now.'}</p>`}</div>`; }
+// Straight into the room the client sees, from the version it was published from
+function opRoom(id){ if (!WBK[id]) return; S.tab = 'proposal'; openWb(id); if (W && pubOf(projOf(W), W.concept)) openCP('pub'); }
+// An expired proposal is priced again: a new version, which starts on the published rate card of that day
+function opReprice(pid){ const p = projById(pid); if (!p) return; p.req = {style:'revision', n:p.wbs.length, at:TODAY}; p.due = qBiz(TODAY, 5); commit(); toast(`${p.client} is queued to be priced again, due ${dshort(p.due)}. Start the new version from your work.`); }
+// A draft to the brand rep, from the estimator's own mail app. Nothing sends from here.
+function opNudge(pid){ const p = projById(pid), x = p && opRows(p.est).find(y=>y.p.id===pid), rep = p ? opRep(p) : ''; if (!x || !rep) return;
+  const c = ((DIR && DIR.contacts) || []).find(k=>k.name===rep && k.email), to = (c && c.email) || personEmail(rep), late = x.f.exp==='late';
+  const link = x.pub && WBK[x.pub.wbId] ? '\n\nhttps://' + withW(WBK[x.pub.wbId], cpLink) : '';
+  const rush = x.f.rush==='in' ? `\n\nGraphics were due ${dshort(x.gfx)}, so a signature now falls inside the rush window.` : x.f.rush==='near' ? `\n\nGraphics are due ${dshort(x.gfx)}. Signed after that day, the rush fee applies.` : '';
+  const sub = `${late?'Proposal expired':'Proposal expiring'}: ${p.client} at ${p.show}`;
+  const body = `Hi ${firstName(rep)},\n\nThe proposal for ${p.client} at ${p.show} ${late ? `expired on ${dfmt(x.exp)}` : `is valid until ${dfmt(x.exp)}`} and is not signed yet. ${late ? 'If they still want to go ahead, I will price it again.' : 'Can you check where they are with it?'}${rush}${link}\n\n${ME.name}`;
+  const a = document.createElement('a'); a.href = `mailto:${to}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  toast(to ? 'Email draft opened.' : `Email draft opened. Add ${firstName(rep)}'s address, it is not in Cross-department.`); }
 function dashView(hh){
   const who = dashWho(), self = who===ME.name, rows = qRows().filter(q=>q.est===who);
-  const work = rows.filter(qWork).sort((a,b)=>a.due.localeCompare(b.due)), design = rows.filter(q=>q.state==='design').sort((a,b)=>String(a.p.p2e.date||'9').localeCompare(String(b.p.p2e.date||'9'))), client = rows.filter(q=>q.state==='client');
-  const tiles = [['active', 'Active', work.length], ['week', 'Due this week', rows.filter(QM.week[1]).length], ['overdue', 'Overdue', rows.filter(QM.overdue[1]).length], ['design', 'Coming from design', design.length], ['client', 'With client', client.length]];
-  const toQueue = k => `S.qscope='mine';S.me='${A(who)}';S.qest='All';S.qmetric=${k==='active'||k==='client'?'null':`'${k}'`};home('queue')`;
-  const pages = pviews().filter(p=>p.est===who).map(p=>({p, pb:pubOf(baseProj(p), p.concept)})).filter(x=>x.pb && x.pb.snap && x.pb.snap.expires).map(({p, pb})=>({p, exp:pb.snap.expires, left:bizDaysLeft(pb.snap.expires)})).filter(x=>x.exp < TODAY || x.left<=10).sort((a,b)=>a.exp.localeCompare(b.exp));
+  const work = rows.filter(qWork).sort((a,b)=>a.due.localeCompare(b.due)), design = rows.filter(q=>q.state==='design').sort((a,b)=>String(a.p.p2e.date||'9').localeCompare(String(b.p.p2e.date||'9'))), open = opRows(who);
+  const tiles = [['active', 'Active', work.length], ['week', 'Due this week', rows.filter(QM.week[1]).length], ['overdue', 'Overdue', rows.filter(QM.overdue[1]).length], ['design', 'Coming from design', design.length], ['client', 'Open proposals', open.length]];
+  const toQueue = k => k==='client' ? `var e=document.getElementById('dopen');if(e)e.scrollIntoView({behavior:'smooth',block:'center'})` : `S.qscope='mine';S.me='${A(who)}';S.qest='All';S.qmetric=${k==='active'?'null':`'${k}'`};home('queue')`;
   const rec = self ? recentList().slice(0, 5) : [];
   const rev = isAdminish() && self ? needsReview() : [], un = isAdminish() && self ? qRows().filter(q=>q.est==='Unassigned' && q.state!=='client' && q.state!=='hold').length : 0;
   const day = new Date(TODAY+'T12:00:00').toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'});
@@ -6280,12 +6335,11 @@ function dashView(hh){
     ${self ? dashRemind() : ''}
     <div class="dgrid2"><div class="dcol">
       ${card(self?'Your work':'Their work', work.length ? work.map(dRow).join('') : empty(self ? 'Nothing queued or in progress for you. New shows land here when the Hub assigns them.' : 'Nothing queued or in progress.'), `<button class="linkbtn sm" onclick="${toQueue('active')}">Open in the queue</button>`)}
+      ${opCard(open, self)}
       ${card('Coming from design', design.length ? design.map(dRow).join('') : empty('No shows waiting on design.'))}
-      ${card('With the client', client.length ? client.map(dRow).join('') : empty('Nothing out with a client right now.'))}
     </div><div class="dcol dside">
       ${card('Time today', `<div class="dtime"><b class="num">${fmtHM(secsToday(who))}</b><span class="mut sm">${TIMER && TIMER.u===who ? 'Timer running' : 'Logged across all workbooks'}</span></div>`)}
       ${self ? card('Recently opened', rec.length ? rec.map(id=>{ const w = WBK[id], p = projOf(w); return `<button class="drec" onclick="openWb('${id}')"><img src="${imgSrc(w)}" alt=""><span><b>${esc(p.client)}</b>${w && w.concept && conceptsOf(p) ? ctag({concept:w.concept}) : ''}<span class="mut sm">v${w.vno} &#183; ${vLabel(w)}</span></span></button>`; }).join('') : empty('Workbooks you open show up here.')) : ''}
-      ${card('Proposal rooms', pages.length ? pages.map(x=>`<button class="drec" onclick="openProj('${x.p.id}')"><span class="cpdot ${x.exp<TODAY?'late':x.left<=5?'soon':''}"></span><span><b>${esc(x.p.client)}</b>${ctag(x.p)}<span class="mut sm">${x.exp<TODAY?'Expired '+dshort(x.exp):`Valid until ${dshort(x.exp)}, ${x.left} business day${x.left===1?'':'s'} left`}</span></span></button>`).join('') : empty('No published proposal rooms expiring in the next two weeks.'))}
     </div></div>`; }
 
 // ---------- Phone: the sidebar becomes a top bar with a menu drawer ----------
