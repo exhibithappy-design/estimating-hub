@@ -1196,7 +1196,7 @@ tr.sechd svg{width:16px;height:16px;flex:none;color:var(--eh-muted)}
 .sides{white-space:nowrap} td.r:has(.sides){min-width:150px}
 /* Beta feedback, Dec 2026: I&D weekdays, queue sorting, timer by step, notes on flags, import conflicts, hub settings */
 .iddw{display:flex;align-items:center;gap:10px} .iddow{flex:none;width:84px;font-size:12.5px;font-weight:500;white-space:nowrap;text-align:left;color:var(--eh-ink-soft)} .iddow.wk{color:var(--eh-ink);font-weight:600}
-tr.idwk>td{background:var(--eh-surface-2)} .iddc{width:1%;white-space:nowrap} .iddc .datein{flex:none;width:148px} td.idin .cell,td.idin .cell.num{text-align:left;min-width:62px}
+tr.idwk>td{background:var(--eh-surface-2)} .iddc{width:1%;white-space:nowrap} .iddc .datein{flex:none;width:140px} td.idin .cell,td.idin .cell.num{text-align:left;min-width:52px}
 .qctl{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap} .qsortsel{display:inline-block;min-width:170px} .qdirb{font-size:15px;line-height:1}
 .qth{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer} .qth .qar{font-size:12px;line-height:1;opacity:.35} .qth.on{color:var(--eh-ink)} .qth.on .qar{opacity:1;color:var(--eh-pink)} .qth:focus-visible{outline:2px solid var(--eh-pink);outline-offset:2px;border-radius:4px}
 .qtable th.qrepc .qth{gap:2px} .qtable th.qrepc .qth:not(.on) .qar{display:none}
