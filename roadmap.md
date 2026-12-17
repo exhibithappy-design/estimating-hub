@@ -1,3 +1,11 @@
+# Dec 17: beta feedback (three phases, one per go-ahead)
+
+- [x] Phase 1, pricing: Constru connectors follow the length (1 per 10 ft, rounded up; spacing and rounding in Rate cards > General settings), a typed quantity is kept and marked Manual; Sides lit drop-down on the Constru line, default 1, lighting length = length x sides lit.
+- [x] Checked: 306 tests; as Alex on a practice draft with saving blocked (typed quantity kept and total unchanged, cleared line follows the length, 25 ft gives 3, sides lit, phone width, rate card settings).
+- [ ] Not checked: dark theme, a brand-new first version made in the app, connectors written by Claude.
+- [ ] Phase 2, workflow fixes (items 3 to 10): waits on Alex's go-ahead.
+- [ ] Phase 3, HubSpot read only and win rate (items 11 to 17): waits on Alex's go-ahead; HubSpot is not connected yet.
+
 # Dec 17: queue sync through Claude, capacity defaults, out of office on the public page
 
 - [x] Two new tools: add or update queue shows (up to 50, preview first, never overwrites a person's field, never a duplicate, conflicts returned), and close shows as delivered or cancelled. Undo by batch. No delete.

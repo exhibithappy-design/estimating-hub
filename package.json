@@ -21,7 +21,7 @@
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0",
     "@hookform/resolvers": "^5.2.2",
-    "@lovable.dev/ai-gateway": "^0.2.1",
+    "@lovable.dev/ai-gateway": "0.3.7",
     "@lovable.dev/email-js": "0.17.0",
     "@lovable.dev/mcp-js": "^3.7.1",
     "@lovable.dev/webhooks-js": "0.0.3",

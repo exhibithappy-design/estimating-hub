@@ -157,6 +157,8 @@ if (!RC0.glossary) RC0.glossary = [];
 [{k:'mu_local', label:'Markup, Las Vegas freight', v:1.5, fmt:'x', grp:'freight'},
  {k:'rc_review_days', label:'Remind to review the master rate card after (days)', v:120, fmt:'n', grp:'general'},
  {k:'inv_refresh_days', label:'Remind to refresh inventory from ExhibitForce after (days)', v:30, fmt:'n', grp:'general'},
+ {k:'constru_conn_spacing', label:'Constru connectors: one for every this many feet of Constru', v:10, fmt:'n', grp:'general'},
+ {k:'constru_conn_round', label:'Constru connectors: rounding', v:1, fmt:'n', grp:'general'},
 ].forEach(g=>{ if (!RC0.global.some(x=>x.k===g.k)) RC0.global.push(g); });
 (RC0.global.find(g=>g.k==='mu_long')||{}).label = 'Markup, outside Las Vegas freight';
 // GC: the line order and standard wording come from Estimating's GC tab. Rate x quantity per job. [VERIFY order and lines against the Master Pricing Tool GC tab]
@@ -230,7 +232,7 @@ function makeW(p, o = {}){
   const det = tier(RC.tier_det, p.w*p.d), dr = Math.round(det*0.4), ge = Math.round(det*0.25);
   const tasks = {'Flight Plan-Preflight-Launch':2, 'Drawings':dr, 'Graphic Elevations':ge, 'Flooring':1, 'Electrical':1, 'Setup':2, 'Revisions / Client Changes':Math.max(0, det-dr-ge-6)};
   return {
-    _v:4, edits:{}, lnotes:{}, taxOv:{}, construSides:4, avVendor:'TST', avVendorName:'', id:o.id, pid:p.id, deck:'', meetings:[], vno:o.vno||1, created:o.created||TODAY, issuedAt:o.issuedAt||null, img:o.img||{kind:'sample'}, rcv:'2026.11',
+    _v:4, edits:{}, lnotes:{}, taxOv:{}, construSides:4, connMan:true, avVendor:'TST', avVendorName:'', id:o.id, pid:p.id, deck:'', meetings:[], vno:o.vno||1, created:o.created||TODAY, issuedAt:o.issuedAt||null, img:o.img||{kind:'sample'}, rcv:'2026.11',
     job:{client:p.client, show:p.show, venue:p.venue, city:p.city, w:p.w, d:p.d, rep:p.rep, repEmail:'rep@example.com', repPhone:'(702) 555-0100', jobno:p.jobno, showOpen:p.showOpen, installStart:p.installStart, created:o.created||TODAY, budget:p.budget, deposit:70, po:'', contact:p.contact||'', edited:{}},
     version:{phase:o.phase||'C&C', round:o.round||0, status:o.status||'Draft'},
     items, preLoaded:!!o.pre, reviewed:{},
@@ -460,9 +462,13 @@ const n0 = v => +v || 0;
 
 // Rental Misc lines that 2.5 calculates (A10, A11) and the labor lines it derives (A12:A36)
 const MISC = {endcaps:['2.44 ENDCAPS (linear ft)','4.88 ENDCAPS (linear ft)','7.87 ENDCAPS (linear ft)'], lit:['2.55 Lit Endcaps - Aluvision (linear ft)','C90 Lit Endcaps (linear ft)'],
-  constru:'Constru (linear ft)', strip:'Constru Lighting premium strip', cmisc:'Constu Misc', infill:['White - 1/8" - 4x8 - PVC','White - 1/8" - 4x10 - PVC'],
+  constru:'Constru (linear ft)', conn:'Constru Connectors (QTY)', strip:'Constru Lighting premium strip', cmisc:'Constu Misc', infill:['White - 1/8" - 4x8 - PVC','White - 1/8" - 4x10 - PVC'],
   backer:['Backers - Plywood - Shop Maple - 1/2" - 4x8','Backers - Plywood - Shop Maple - 1/2" - 4x10'], clad:'Per sqft of cladding', ceil:'# of Ceiling Panels'};
 const MISC_CALC = new Set([MISC.strip, MISC.cmisc]);
+// Dec 2026 (beta feedback): connectors follow the Constru length unless a person typed a quantity. Spacing and rounding are rate card settings.
+const CONN_ROUND = [[1,'Round up'],[2,'Nearest'],[3,'Round down']];
+function construConn(ft, per, rule){ ft = n0(ft); per = n0(per) > 0 ? n0(per) : 10; if (ft <= 0) return 0; const x = +(ft/per).toPrecision(12); return +rule===2 ? Math.round(x) : +rule===3 ? Math.floor(x) : Math.ceil(x); }
+const connMan = w => !!w.connMan || !!((w.ai||{})['m:misc:'+MISC.conn]);
 // Rental Misc groups, the same headings as the 2.5 tab
 const MISC_CATS = ['End caps and Alley Vision', 'Infills', 'Backers', 'Cladding and ceilings', 'Acrylic', 'Misc'];
 function miscCat(d){ if (MISC.endcaps.includes(d) || MISC.lit.includes(d) || [MISC.constru, MISC.strip, MISC.cmisc].includes(d) || /constru/i.test(d)) return MISC_CATS[0];
@@ -586,6 +592,8 @@ function normW(w){
   if (w && w.floorTaxSet==null) w.floorTaxSet = !!(w.version && w.version.status && w.version.status!=='Draft');
   // Dec 2026: drafts move to the GC template (Melissa's tab order). Issued and signed versions keep the GC lines they were sent with.
   if (w && !w.gcT2 && Array.isArray(w.gc) && w.version && w.version.status==='Draft' && typeof gcBuild==='function') { w.gc = gcBuild(w.gc, gcTpl(w)); w.gcT2 = true; }
+  // Dec 2026 (beta feedback): a connector quantity already on a version stays as typed, and issued and signed versions keep theirs. New and cleared lines follow the Constru length.
+  if (w && w.connMan==null) w.connMan = !(w.version && w.version.status==='Draft') || n0((w.misc||{})[MISC.conn])>0;
   if (!w || w._v===4) return w;
   if (w._v!==3) normW3(w);
   // v4 (Nov 10 review): per-job edits and line notes, tax column, labor adjustments, onsite note, travel from the show city, Constru sides, AV vendor
@@ -743,6 +751,7 @@ function compute(Wb = W, RCo){
   const endc = MISC.endcaps.reduce((a,d)=>a+mq(d),0), litc = MISC.lit.reduce((a,d)=>a+mq(d),0) + mq(MISC.constru), inf = MISC.infill.reduce((a,d)=>a+mq(d),0);
   const sides = Wb.construSides!=null && Wb.construSides!=='' ? n0(Wb.construSides) : 4;
   const mcalc = {[MISC.strip]: mq(MISC.constru)*sides, [MISC.cmisc]: RUP(mq(MISC.constru)/8)};       // A10 (2.5 fixes 4 sides), A11
+  const cnMan = connMan(Wb), cnQ = cnMan ? mqOwn(MISC.conn) : construConn(mq(MISC.constru), g('constru_conn_spacing'), g('constru_conn_round'));   // connectors: typed, or one per so many feet
   const ml = {endcap: endc===0 ? 0 : Math.max(1, RUP(endc/10)), lit: litc===0 ? 0 : Math.max(2, RUP(litc/10*2)),   // A12, A13
     infShow: inf===0 ? 0 : inf<10 ? 1 : RUP(inf/20), infProd: inf===0 ? 0 : inf<10 ? 1 : RUP(inf/10),               // A19, A20
     backer: MISC.backer.reduce((a,d)=>a+mq(d),0), cladProd: mq(MISC.clad)/4, cladDet: mq(MISC.clad)/8, ceilProd: mq(MISC.ceil)*3, ceilDet: mq(MISC.ceil)};
@@ -792,7 +801,7 @@ function compute(Wb = W, RCo){
   R.labor = {roles, onsite, feed, ml, runH, whH, hangH, I3, tasks, draws, gNew, cost: inc.reduce((a,x)=>a+x.cost,0)+onsite.reduce((a,x)=>a+x.cost,0), price: inc.reduce((a,x)=>a+x.price,0)+onsite.reduce((a,x)=>a+x.price,0)};
 
   // ---- Rental Misc. ODC C73 = (SUM(F3:F72) + Labor B2 + Newbuild N3) x 4%; F73 = ODC - 0.01
-  const mrows = RC.misc.map(m=>{ const q = MISC_CALC.has(m.desc) ? mcalc[m.desc] : mqOwn(m.desc); return ed('misc:'+m.desc, {n:m.desc, q, c:+m.cost, mu:+m.mu, cost:q*m.cost, price:q*m.cost*m.mu, calc:MISC_CALC.has(m.desc), cat:m.cat||miscCat(m.desc)}); });
+  const mrows = RC.misc.map(m=>{ const cn = m.desc===MISC.conn, q = MISC_CALC.has(m.desc) ? mcalc[m.desc] : cn ? cnQ : mqOwn(m.desc); return ed('misc:'+m.desc, {n:m.desc, q, c:+m.cost, mu:+m.mu, cost:q*m.cost, price:q*m.cost*m.mu, calc:MISC_CALC.has(m.desc), cat:m.cat||miscCat(m.desc), ...(cn ? {auto:!cnMan, man:cnMan && (q>0 || mq(MISC.constru)>0)} : m.desc===MISC.strip ? {ft:mq(MISC.constru), sides} : {})}); });
   (Wb.miscSplit||[]).forEach((x,ix)=>{ const p = mrows.find(r=>r.n===x.desc); if (!p) return; const q = n0(x.qty);
     mrows.push({n:x.desc, label:p.label, key:'o:miscSplit.'+ix, q, c:p.c, mu:p.mu, cost:q*p.c, price:q*p.c*p.mu, split:ix, cat:p.cat}); });
   const mrowsAll = mrows
@@ -977,7 +986,7 @@ function setDay(i, f, raw){ const R = compute(); if (!W.idd.days) W.idd.days = c
 function addDay(){ const R = compute(); if (!W.idd.days) W.idd.days = clone(R.sched); const last = W.idd.days[W.idd.days.length-1]; const d = last ? isoOf(addDays(last.date,1)) : W.job.installStart;
   W.idd.days.push({kind: last?last.kind:'Install', date:d, stP:0, stH:8, otP:0, otH:0}); commit(); }
 function delDay(i){ const R = compute(); if (!W.idd.days) W.idd.days = clone(R.sched); W.idd.days.splice(i,1); commit(); }
-const src = k => `<span class="src ${k}">${({hub:'Hub', pre:'Pre-estimator', calc:'Calculated', typed:'Typed', ex:'Check', edit:'Edited', ovr:'Override'})[k]||k}</span>`;
+const src = k => `<span class="src ${k}">${({hub:'Hub', pre:'Pre-estimator', calc:'Calculated', typed:'Typed', ex:'Check', edit:'Edited', ovr:'Override', man:'Manual'})[k]||k}</span>`;
 const lock = () => W.version.status==='Issued' || !!W.signedAt || !isOpen(projOf(W)) || (typeof notPicked==='function' && notPicked(W));
 
 // ---------- Lines filled by Claude (the MCP write tools). A mark stays on a line until a person accepts it. ----------
@@ -1191,7 +1200,7 @@ function newVersion(pid, fromId, phaseLabel, con){
   const p = PROJ.find(x=>x.id===pid); const c = conceptsOf(p) ? (fromId ? (WBK[fromId].concept || 'A') : (con || 'A')) : null; const id = 'w' + (Math.max(0, ...Object.keys(WBK).map(k=>+k.slice(1)||0)) + 1);
   let w;
   if (fromId) { w = clone(WBK[fromId]); w.reviewed = {}; w.img = clone(WBK[fromId].img); }
-  else { w = makeW(p, {phase:'C&C', round:1}); if (p.img) w.img = clone(p.img); }
+  else { w = makeW(p, {phase:'C&C', round:1}); if (p.img) w.img = clone(p.img); w.construSides = 1; w.connMan = false; }
   const [ph, rd] = phaseLabel==='Big Idea' ? ['Big Idea', 0] : phaseLabel.split(' ');
   Object.assign(w, {id, pid, vno:chainIds(p, c).length+1, created:TODAY, issuedAt:null, rcv:latest().v}); if (c) w.concept = c; else delete w.concept;
   w.version = {phase:ph, round:+rd||0, status:'Draft'}; w.job.created = TODAY;
@@ -1768,10 +1777,16 @@ function addFrQuote(fromLane){ const fr = W.freight, R = compute(); fr.quotes = 
   fr.quotes.push({id:'q'+Math.random().toString(36).slice(2,8), city: lane ? lane.city : (R.city.local ? '' : W.job.city), note: lane ? 'From the rate card lane. Replace with the quote.' : 'Quoted, see network', each: lane ? Math.round(lane.used/2*100)/100 : '', trucks:null, at: lane ? lane.updated||null : null}); commit();
   setTimeout(()=>{ const el = document.querySelector(`[data-k="freight.quotes.${fr.quotes.length-1}.each"]`); if (el) el.focus(); }, 40); }
 function setFrQ(i, f, raw){ const q = W.freight.quotes[i]; q[f] = String(raw).trim()==='' ? (f==='each'?'':null) : num(raw); if (f==='each') q.at = TODAY; commit(); }
-function miscRowHTML(R, x){ const i = R.RC.misc.findIndex(m=>m.desc===x.n); const strip = x.n===MISC.strip, ro = lock();
-  const qc = strip ? `<span class="sides"><span class="num">${n0(W.misc[MISC.constru])} ft x</span><span class="w64">${cellN('construSides', W.construSides??4, `setW('construSides', this.value, 'o')`, '4')}</span><span class="mut sm">sides</span></span>` : x.calc ? `<span class="num">${+x.q.toFixed(2)}</span>` : cellN('misc#'+i, x.q, `setMap('misc', ${i}, this.value)`);
+function setConn(raw){ W.misc[MISC.conn] = num(raw); W.connMan = true; commit(); }
+function clrConn(key){ W.misc[MISC.conn] = 0; W.connMan = false; if (W.ai) delete W.ai['m:misc:'+MISC.conn]; if (W.edits) delete W.edits[key]; if (S.erow===key) S.erow = null; commit(); }
+function setSides(raw){ W.construSides = Math.max(1, Math.min(4, Math.round(num(raw))||1)); commit(); }
+function sidesSel(){ const v = n0(W.construSides ?? 4), opts = [1,2,3,4].includes(v) ? [1,2,3,4] : [1,2,3,4,v];
+  return `<label class="sidesl"><span class="mut sm">Sides lit</span><select class="in sm" data-k="construSides" aria-label="Sides lit" ${lock()?'disabled':''} onchange="setSides(this.value)">${opts.map(o=>`<option value="${o}" ${o===v?'selected':''}>${o}</option>`).join('')}</select></label>`; }
+function miscRowHTML(R, x){ const i = R.RC.misc.findIndex(m=>m.desc===x.n); const strip = x.n===MISC.strip, conn = x.n===MISC.conn, ro = lock();
+  const qc = strip ? `<span class="sides"><span class="num">${+n0(x.ft).toFixed(2)} ft x ${n0(x.sides)} = ${+x.q.toFixed(2)} ft</span></span>` : x.calc ? `<span class="num">${+x.q.toFixed(2)}</span>` : cellN('misc#'+i, x.q, conn ? `setConn(this.value)` : `setMap('misc', ${i}, this.value)`);
   const dup = x.calc || strip || ro ? '' : `<button class="icon-btn" title="Duplicate this line to put some of the quantity in another booth section" aria-label="Duplicate ${esc(x.label||x.n)}" onclick="dupMisc('${A(x.n)}')">${ico('copy')}</button>`;
-  return `<tr class="${x.q?'':'zero'}${isEd(x.key)?' editing':''}" data-erow="${esc(x.key)}"><td>${nm(x.key, esc(x.label))}</td><td class="r ${strip?'':'w100'}">${qc}</td>${cols(x)}${actCell(x.key, x.edited?edTag(x):strip&&n0(W.construSides)!==4?src('edit'):x.calc?src('calc'):'', dup + (x.calc||strip?'':clrBtn(!!(n0(W.misc[x.n])||x.edited), `clrLine('misc', ${i}, '${A(x.key)}')`)))}</tr>`; }
+  const tag = (x.edited ? edTag(x) : '') + (x.man ? src('man') : x.edited ? '' : x.calc || x.auto ? src('calc') : '');
+  return `<tr class="${x.q?'':'zero'}${isEd(x.key)?' editing':''}" data-erow="${esc(x.key)}"><td>${nm(x.key, esc(x.label))}${x.n===MISC.constru ? sidesSel() : ''}</td><td class="r ${strip?'':'w100'}">${qc}</td>${cols(x)}${actCell(x.key, tag, dup + (x.calc||strip?'':conn?clrBtn(!!(x.man||x.edited), `clrConn('${A(x.key)}')`, 'Back to the calculated quantity'):clrBtn(!!(n0(W.misc[x.n])||x.edited), `clrLine('misc', ${i}, '${A(x.key)}')`)))}</tr>`; }
 function miscSplitHTML(y){ const ix = y.split, ro = lock();
   return `<tr class="msplit${y.q?'':' zero'}"><td>${nm(y.key, `<span class="mut">&#8627;</span> ${esc(y.label||y.n)} <span class="mut sm">second line</span>`)}</td><td class="r w100">${cellN('miscSplit.'+ix+'.qty', (W.miscSplit[ix]||{}).qty??'', `setW('miscSplit.${ix}.qty', this.value, 'n')`)}</td><td class="r num">${money2(y.c)}</td><td class="r num">${y.mu}</td><td class="r num">${money(y.cost)}</td><td class="r num">${money(y.price)}</td><td class="actc"><span class="actw"><span class="tagw"></span><span class="racts">${ro?'':`<button class="icon-btn del" title="Remove this line" aria-label="Remove this line" onclick="W.miscSplit.splice(${ix},1);commit()">${ico('trash')}</button>`}</span></span></td></tr>`; }
 function dupMisc(desc){ W.miscSplit = W.miscSplit || []; W.miscSplit.push({desc, qty:''}); commit(); const ix = W.miscSplit.length-1; setTimeout(()=>{ const el = document.querySelector(`[data-k="miscSplit.${ix}.qty"]`); if (el) el.focus(); }, 40); toast('Second line added. Give it a quantity and pick its booth section.'); }
@@ -1983,7 +1998,7 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
   <p class="mut sm" style="margin-top:10px">Showroom = I&amp;D person-hours on install days and the first five dismantle days (${R.id.ph13.toFixed(1)}) x ${R.id.ph13>200?'1.1':'1.2'}, plus infill and backer labor from Rental Misc, less hanging sign hours. Design and Creative Resources stay out of the total, the same as 2.5.</p>`; },
 
 'rental-misc': (R, head) => { const f = R.labor.feed, ml = R.labor.ml;
-  return head('Rental Misc', 'Rental Misc', 'Same lines as 2.5, with unit costs from the rate card. Type over a unit cost, markup, or price to change it on this job. Constru lighting is Constru feet times the sides you set. The labor lines below feed Rental Labor.', `${hideToggle()}`) + `
+  return head('Rental Misc', 'Rental Misc', 'Same lines as 2.5, with unit costs from the rate card. Type over a unit cost, markup, or price to change it on this job. Constru lighting is Constru feet times the sides lit. Connectors follow the Constru feet; type a quantity to set your own. The labor lines below feed Rental Labor.', `${hideToggle()}`) + `
   <div class="tw"><table class="fixt"><colgroup><col><col style="width:132px"><col style="width:104px"><col style="width:84px"><col style="width:100px"><col style="width:112px"><col style="width:184px"></colgroup><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Unit cost</th><th class="r">M/U</th><th class="r">Cost</th><th class="r">Price</th><th></th></tr></thead><tbody>${lock()?'':addTop('miscCustom','misc','Add custom line',7)}
   ${W.miscCustom.map((m,i)=>`<tr class="custom"><td>${nm('o:miscCustom.'+i, wT(`miscCustom.${i}.desc`, m.desc, 'Custom item'))}</td><td class="r w100">${wN(`miscCustom.${i}.qty`, m.qty)}</td><td class="r w100">${wN(`miscCustom.${i}.cost`, m.cost)}</td><td class="r w80">${wN(`miscCustom.${i}.mu`, m.mu)}</td><td class="r num">${money(n0(m.qty)*n0(m.cost))}</td><td class="r num">${money(n0(m.qty)*n0(m.cost)*n0(m.mu))}</td>${delTd('miscCustom', i)}</tr>`).join('')}
   ${MISC_CATS.map(cat=>{ const base = R.misc.rows.filter(x=>x.custom==null && x.split==null && x.cat===cat); const vis = base.filter(x=>!S.hideEmpty || x.q>0 || R.misc.rows.some(y=>y.split!=null && y.n===x.n));
@@ -6993,7 +7008,7 @@ function invChips(){ const F = S.iflt || {}, any = S.icat || S.isub || Object.va
 function rcEditor(t){ if (t==='terms') return tcEditor();
   const D = RCS.draft; const rows = rcRows(D, t); const title = RTABLES.flatMap(g=>g[1]).find(x=>x[0]===t)?.[1] || t;
   if (isGlobal(t)) return `<div class="card rc-card"><div class="rc-head"><h3>${title}</h3><button class="btn" onclick="agentFor('${t}')">${ico('spark')} Update with the assistant</button></div><div class="tw flat"><table class="rc"><thead><tr><th>Setting</th><th class="r">Value</th></tr></thead><tbody>
-    ${rows.map(r=>{ const i = D.global.indexOf(r); const shown = r.fmt==='pct' ? +(r.v*100).toFixed(4) : r.v; return `<tr><td>${esc(r.label)}</td><td class="r w150 ${cellChanged(t,i,'v')?'chg':''}"><span class="unitwrap">${r.fmt==='money'?'<i>$</i>':''}${cellN('rc.'+t+'.'+i, shown, `rcSet('${t}', ${i}, 'v', this.value, 'n')`)}${r.fmt==='pct'?'<i>%</i>':r.fmt==='x'?'<i>x</i>':''}</span></td></tr>`; }).join('')}
+    ${rows.map(r=>{ const i = D.global.indexOf(r); const shown = r.fmt==='pct' ? +(r.v*100).toFixed(4) : r.v; return `<tr><td>${esc(r.label)}</td><td class="r w150 ${cellChanged(t,i,'v')?'chg':''}"><span class="unitwrap">${r.fmt==='money'?'<i>$</i>':''}${r.k==='constru_conn_round' ? selIn('rc.'+t+'.'+i, [1,2,3].includes(+r.v)?+r.v:1, CONN_ROUND, `rcSet('${t}', ${i}, 'v', this.value, 'n')`) : cellN('rc.'+t+'.'+i, shown, `rcSet('${t}', ${i}, 'v', this.value, 'n')`)}${r.fmt==='pct'?'<i>%</i>':r.fmt==='x'?'<i>x</i>':''}</span></td></tr>`; }).join('')}
     </tbody></table></div></div>`;
   const cols = RCOLS[t]; const q = S.rq.trim().toLowerCase(); const big = rows.length > 25;
   const inv = t==='inventory', invOk = inv ? invPass(D) : ()=>true;

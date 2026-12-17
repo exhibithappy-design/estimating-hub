@@ -1194,6 +1194,7 @@ tr.sechd svg{width:16px;height:16px;flex:none;color:var(--eh-muted)}
 .toolbar .sel{flex:0 0 auto;width:auto;min-width:280px}
 .namefld .cell,.namefld .cell:focus,.namefld .cell:hover{border:0!important;box-shadow:none!important;background:transparent!important;outline:0}
 .sides{white-space:nowrap} td.r:has(.sides){min-width:150px}
+.sidesl{display:flex;align-items:center;gap:8px;margin-top:6px;white-space:nowrap} .sidesl .sel,.sidesl select.in{flex:none;width:auto;min-width:64px} .src.man{background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink)}
 
 /* ===== Nov 11 follow-ups ===== */
 /* Checkboxes drawn to the theme, the same in every mode */

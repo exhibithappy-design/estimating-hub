@@ -176,3 +176,9 @@
 - Planned hours: `qExp(q)` is the show's own `p.planHrs`, else `TCFG.capDef[style][band]` (Settings > Capacity defaults, `setCapDef`, bands `capBand`), else the team's average (`expectedSecs`). `capDefAt` never writes `TCFG.capDef`; only `capDefSet` does. Why: start-up defaults are never saved on their own, and a default of 0 must not plan a show at no hours.
 - `delivered` and `cancelled` are closed statuses (`STATUS`); `isOpen` is false for them, so they leave the queue, capacity and the public page, and show under "Closed" on the client's page. Why: closed through Claude, never deleted.
 - Public capacity page: `capOut` draws the "Out" badge with dates beside an estimator, `capAvail` the "Team capacity …: N of M estimators available" line for the window on screen (`capWin`); the public calendar shades a day when anyone is out (`pout`). Dates only, never a reason. Tested in `src/test/mcp-queue.test.ts`.
+
+## Constru connectors and lighting (beta feedback Part A, Dec 17 2026)
+
+- Connectors are `construConn(length, spacing, rule)` unless `connMan(w)` is true (a person typed a quantity, or Claude's stamp `m:misc:<connectors>` is on the line); spacing and rounding are rate card globals `constru_conn_spacing` and `constru_conn_round` (1 up, 2 nearest, 3 down). Why: an admin changes them in the rate card, never in code.
+- `normW` sets `connMan` once: true on issued and signed versions and on drafts that already hold a quantity. `makeW` (sample and benchmark versions) keeps `connMan:true` and four sides; only `newVersion`'s first version starts at one side lit and calculated connectors. Why: no existing total may move, and the V2.5 parity cases price four sides.
+- Tests: `src/test/constru.test.ts`.
