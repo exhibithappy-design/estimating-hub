@@ -3,6 +3,7 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
 
 import checkAvailability from "./tools/check-availability";
+import closeQueueProjects from "./tools/close-queue-projects";
 import compareToBallpark from "./tools/compare-to-ballpark";
 import diffVersions from "./tools/diff-versions";
 import findComparables from "./tools/find-comparables";
@@ -29,6 +30,7 @@ import suggestDataFixes from "./tools/suggest-data-fixes";
 import tracePrice from "./tools/trace-price";
 import undoBatch from "./tools/undo-batch";
 import upsertLines from "./tools/upsert-lines";
+import upsertQueueProjects from "./tools/upsert-queue-projects";
 
 // Vite inlines the project ref at build time; the sentinel only lets the tool list be read
 // without it and can never validate a real token.
@@ -37,9 +39,9 @@ const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-u
 export default defineMcp({
   name: "exhibit-happy-estimating-hub",
   title: "Exhibit Happy | Estimating Hub",
-  version: "0.3.0",
+  version: "0.4.0",
   instructions:
-    'Tools for the Exhibit Happy Estimating Hub. Every call runs as the signed-in person, with the same permissions as the app. Data is live by default; pass dataset: "sample" only when asked for the sample set. Reading: start with list_queue or get_project to find a show and its version ids, then get_summary for money, get_workbook for lines, get_flags for what needs checking; trace_price explains one line, diff_versions and compare_to_ballpark explain movement, check_availability and match_items help with inventory. Writing: write tools change draft versions only, and only for the show\'s estimator or an admin. Each one is two steps: call it first as a dry run (the default), show the person exactly what it would change and what it does to the total, and only when they agree call it again with the same arguments, dry_run false and the preview_id. A preview lasts 15 minutes. Lines a person entered or edited are never overwritten; they come back as skipped. Every line written shows "Filled by Claude" in the app until a person accepts it there; accepting, issuing, publishing and signing are done by people in the app, never here. Each saved change returns a batch_id that undo_batch can reverse. Money is in US dollars to the cent, dates are YYYY-MM-DD, margins and markups are decimals (0.44 is 44%). Queue and capacity tools never return prices. Data health: get_data_health reads the gaps in the published rate card; suggest_data_fixes proposes values and, with dry_run false, files them as reports for an admin to accept in the app. No tool changes the rate card.',
+    'Tools for the Exhibit Happy Estimating Hub. Every call runs as the signed-in person, with the same permissions as the app. Data is live by default; pass dataset: "sample" only when asked for the sample set. Reading: start with list_queue or get_project to find a show and its version ids, then get_summary for money, get_workbook for lines, get_flags for what needs checking; trace_price explains one line, diff_versions and compare_to_ballpark explain movement, check_availability and match_items help with inventory. Writing: write tools change draft versions only, and only for the show\'s estimator or an admin. Each one is two steps: call it first as a dry run (the default), show the person exactly what it would change and what it does to the total, and only when they agree call it again with the same arguments, dry_run false and the preview_id. A preview lasts 15 minutes. Lines a person entered or edited are never overwritten; they come back as skipped. Every line written shows "Filled by Claude" in the app until a person accepts it there; accepting, issuing, publishing and signing are done by people in the app, never here. Each saved change returns a batch_id that undo_batch can reverse. Keeping the queue current from outside the Hub (the P2E channel, a photo of the whiteboard): upsert_queue_projects adds or updates shows that have no version yet, up to 50 in one call, and close_queue_projects moves delivered or cancelled shows out of the queue and capacity. Both are dry run first; show the person every row and wait for their go; show the candidates of a conflict to the person and never pick one yourself. No tool deletes a show. Money is in US dollars to the cent, dates are YYYY-MM-DD, margins and markups are decimals (0.44 is 44%). Queue and capacity tools never return prices. Data health: get_data_health reads the gaps in the published rate card; suggest_data_fixes proposes values and, with dry_run false, files them as reports for an admin to accept in the app. No tool changes the rate card.',
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
@@ -70,6 +72,8 @@ export default defineMcp({
     importFastLane,
     saveMeetingNotes,
     undoBatch,
+    upsertQueueProjects,
+    closeQueueProjects,
     getDataHealth,
     suggestDataFixes,
   ],

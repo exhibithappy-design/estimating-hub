@@ -2,13 +2,13 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 
 import { TWO_STEP, WRITES, datasetArg, writeArgs } from "../tool-helpers";
-import { runWrite } from "../write";
+import { BATCH, runWrite } from "../write";
 
 export default defineTool({
   name: "undo_batch",
   title: "Undo one batch",
   description:
-    "Reverse one saved batch from a write tool, by the batch_id it returned: its lines are removed or put back as they were. Use it when the person says a load or change was wrong. It is refused, and nothing changes, if anyone edited one of those lines since; accepting a line does not count as editing it." +
+    "Reverse one saved batch from a write tool, by the batch_id it returned: its lines are removed or put back as they were. Use it when the person says a load or change was wrong. It is refused, and nothing changes, if anyone edited one of those lines since; accepting a line does not count as editing it. For a batch from upsert_queue_projects or close_queue_projects it puts each show's fields back; a show that batch added is closed as cancelled, never deleted." +
     TWO_STEP,
   inputSchema: {
     batch_id: z.string().uuid().describe("The batch_id a write tool returned when it saved."),
@@ -59,6 +59,8 @@ export default defineTool({
           };
         if (undone.data?.length)
           return { ok: false as const, error: "That batch was already undone." };
+        // A queue batch covers several shows; the shows it added are closed, never deleted.
+        if (row.target_id === BATCH) return hub.engine.planQueueUndo(meta, row.undo ?? []);
         return hub.engine.planUndo(row.target_table, row.target_id, meta, row.undo ?? []);
       },
     }),

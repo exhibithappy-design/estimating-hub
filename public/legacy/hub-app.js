@@ -421,7 +421,7 @@ const vLabel = w => w.version.phase==='R&A' ? 'Revise and Authorize, round '+w.v
 // ---------- project lifecycle ----------
 const PC = new Map(); // price cache for list views; cleared on every save
 function wsum(w){ let r = PC.get(w.id); if (!r) { const R = compute(w); const list = R.main.rows.reduce((a,x)=>a+x.adj,0); r = {sub:R.main.sub, margin:R.main.margin, list, listMargin: list ? 1 - R.main.cost/list : 0}; PC.set(w.id, r); } return r; }
-const STATUS = {active:['Active','synced'], hold:['On hold','check'], signed:['Signed, in production','prod'], lost:['Lost',''], archived:['Archived','']};
+const STATUS = {active:['Active','synced'], hold:['On hold','check'], signed:['Signed, in production','prod'], lost:['Lost',''], archived:['Archived',''], delivered:['Delivered','synced'], cancelled:['Cancelled','']};
 const stTag = p => `<span class="tag st-${p.status} ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>`;
 const isOpen = p => p.status==='active' || p.status==='hold';
 const raOf = p => p.raAlloc!=null ? p.raAlloc : (p.hub && p.hub.revAllow!=null) ? p.hub.revAllow : gv(latest().data,'ra_rounds');
@@ -5303,6 +5303,23 @@ function qOf(p){
   return {p, style, state, cur, req, start: start > p.due ? p.due : start, due:p.due, est:p.est && p.est!=='You' ? p.est : 'Unassigned'};
 }
 function qRows(){ return pviews().map(qOf).filter(Boolean); }
+// ---------- Queue entries from outside the Hub (Dec 17 2026) ----------
+// Claude adds a show to the queue from the P2E channel, a photo of the whiteboard, or by hand (p.src). The label stays until a
+// person links the entry to a project they create, or starts its first version.
+const SRC_LBL = {p2e_channel:'From P2E channel', whiteboard:'From whiteboard', manual:'Manual'};
+const srcOn = p => !!(p && p.src && p.src.made && SRC_LBL[p.src.kind] && !p.src.linked && !p.wbs.length);
+const srcTag = p => srcOn(p) ? `<span class="tag srctag"${p.src.notes?` data-tip="${esc(p.src.notes)}"`:''}>${SRC_LBL[p.src.kind]}</span> ` : '';
+const srcSame = (a, b) => String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+const srcMatch = o => PROJ.find(p=>isOpen(p) && srcOn(p) && ((o.jobno && srcSame(p.jobno, o.jobno)) || (srcSame(p.client, o.client) && srcSame(p.show, o.show)))) || null;
+const srcAsk = (hit, yes, no) => confirmAsk({title:'This matches a queue entry. Link to it?', ok:'Link', alt:'Keep separate', body:`<p><b>${esc(hit.client)}, ${esc(hit.show)}</b> is already in the queue (${SRC_LBL[hit.src.kind].toLowerCase()}). Linking keeps its history and removes the label. Nothing is added twice.</p>`}, yes, no);
+// Planned hours: a show's own, else the Settings default for its pricing type and booth size, else the team's average for that type and size.
+const CAP_BANDS = [['s','Small','up to 400 sq ft'],['m','Medium','401 to 1,200 sq ft'],['l','Large','over 1,200 sq ft']];
+const capBand = sq => sq<=400 ? 's' : sq<=1200 ? 'm' : 'l';
+const capDefAt = (style, b) => Math.max(0, +(((TCFG.capDef||{})[style]||{})[b]) || 0);
+const capDefUnset = () => Object.keys(QSTYLE).some(k=>CAP_BANDS.some(([b])=>!capDefAt(k, b)));
+function capDefSet(style, b, v){ const D = TCFG.capDef = TCFG.capDef || {}; (D[style] = D[style] || {})[b] = Math.max(0, Math.round((+v||0)*10)/10); commit(); }
+const qHrs = q => { const own = +q.p.planHrs || 0; return own > 0 ? {hrs:own, def:false} : {hrs:capDefAt(q.style, capBand(q.p.w*q.p.d)), def:true}; };
+function qSetHrs(pid, v){ const p = PROJ.find(x=>x.id===String(pid).split('~')[0]); if (!p) return; const n = Math.max(0, Math.round((+v||0)*10)/10); if (n) p.planHrs = n; else delete p.planHrs; commit(); toast(n ? `${p.client}: ${n} planned hours.` : `${p.client}: back to the default hours.`); }
 const qWork = q => q.state==='queued' || q.state==='progress';
 function qTurn(q){ if (q.state==='client') { const at = q.cur && q.cur.issuedAt; return `<span class="qturn">With client${at?' since '+dshort(at):''}</span>`; }
   if (q.state==='hold') return `<span class="qturn">On hold</span>`;
@@ -5639,6 +5656,18 @@ function capPop(){ if (!S.cappop) return ''; const c = capCfg(), src = capSrc(),
 function capRows(){ const c = capCfg(); return qRows().filter(q=>q.state!=='client' && q.state!=='hold').map(q=>c.names ? q : {...q, p:{...q.p, client:`${q.p.w}x${q.p.d} booth`, show:q.p.city||'Show', jobno:'', efNo:''}}); }
 // No hours anywhere on this page (Alex, Dec 15 2026): counts, a meter and a word for load, dates and status only.
 const capLvl = p => p > 1 ? ['Over capacity','late'] : p > 0.8 ? ['Near capacity','soon'] : p > 0.5 ? ['Busy','ok'] : ['Has room','ok'];
+// Dates only, never a reason (the published copy carries none).
+const capOut = n => { const L = oooNext(n, 13).filter(e=>!onStandby(e.name)); return L.length ? `<span class="tag capout">${ico('ooo')}Out ${L.map(oooRange).join(', ')}</span>` : ''; };
+// The window the visitor is looking at: this week in the list, the weeks on the Gantt, the month on the calendar; never before today.
+function capWin(view){ const t0 = qFwd(TODAY);
+  if (view==='gantt') { const weeks = S.qweeks || 4, from0 = S.qfrom || weekStart(TODAY), last = isoOf(addDays(from0, weeks*7-1)); return {from: from0 > t0 ? from0 : t0, to:last, lbl: S.qfrom && from0!==weekStart(TODAY) ? 'in the weeks shown' : `over the next ${weeks} weeks`}; }
+  if (view==='calendar') { const m = S.qm || TODAY.slice(0,7), [y, mo] = m.split('-').map(Number), a = `${m}-01`, b = isoOf(new Date(y, mo, 0, 12)); return {from: a > t0 ? a : t0, to:b, lbl: m===TODAY.slice(0,7) ? 'for the rest of this month' : 'in '+new Date(a+'T12:00:00').toLocaleDateString('en-US',{month:'long'})}; }
+  return {from:t0, to:isoOf(addDays(weekStart(t0), 4)), lbl: t0 > isoOf(addDays(weekStart(TODAY), 6)) ? 'next week' : 'this week'}; }
+// An estimator counts as available when they are in for at least half of the window's working days.
+function capAvail(view){ const w = capWin(view), names = activeTeam().map(t=>t.name); if (!names.length || w.from > w.to) return null;
+  const days = []; let d = w.from; while (d <= w.to) { if (qWd(d)) days.push(d); d = isoOf(addDays(d, 1)); } if (!days.length) return null;
+  const inFor = n => days.reduce((s, x)=>s + 1 - oooDay(n, x), 0), ok = names.filter(n=>inFor(n)*2 >= days.length);
+  return {n:names.length, ok:ok.length, lbl:w.lbl, out:names.filter(n=>!ok.includes(n))}; }
 function capView(){ const c = capCfg(); const ok = c.on;
   if (!ok) return `<div class="pubv"><div class="pubempty"><div class="pubbrand">${brand()}</div><h1>This page is switched off</h1><p class="mut">Ask the estimating team to switch it back on.</p></div></div>`;
   const rows = capRows(), view = S.capv || 'list', grp = S.capgrp || 'status', lim = isoOf(addDays(TODAY, 13)), cap2 = TCFG.weekHrs*2;
@@ -5646,19 +5675,19 @@ function capView(){ const c = capCfg(); const ok = c.on;
     const next = mine.filter(qWork).map(q=>q.due).sort()[0]; return {n:t.name, mine, h, next, cap:Math.round(oooHrs(t.name, TODAY, lim))}; });
   const tot = ppl.reduce((a,x)=>a+x.h, 0), capAll = Math.max(1, ppl.reduce((a,x)=>a+x.cap, 0)), pct = tot/capAll;
   const kp = [['Active', rows.filter(qWork).length], ['In progress', rows.filter(q=>q.state==='progress').length], ['Queued', rows.filter(q=>q.state==='queued').length], ['Due this week', rows.filter(QM.week[1]).length], ['Coming from design', rows.filter(q=>q.state==='design').length]];
-  const lvl = pct > 1 ? ['Over capacity','late'] : pct > 0.8 ? ['Near capacity','soon'] : pct > 0.5 ? ['Busy','ok'] : ['Room to take work','ok'];
+  const lvl = pct > 1 ? ['Over capacity','late'] : pct > 0.8 ? ['Near capacity','soon'] : pct > 0.5 ? ['Busy','ok'] : ['Room to take work','ok'], av = capAvail(view);
   const list = () => { const est = grp==='est', names = [...activeTeam().map(t=>t.name), 'Unassigned']; rows.forEach(q=>{ if (!names.includes(q.est)) names.push(q.est); });
-    const G = est ? names.map(n=>[q=>q.est===n, `<span class="avn">${qAv(n,'sm')}${n==='Unassigned'?'Needs an estimator':esc(n)}</span>`]) : [['progress','In progress'],['queued','Queued'],['design','Coming from design']].map(([k,l])=>[q=>q.state===k, l]);
+    const G = est ? names.map(n=>[q=>q.est===n, `<span class="avn">${qAv(n,'sm')}${n==='Unassigned'?'Needs an estimator':esc(n)}</span>${n==='Unassigned'?'':capOut(n)}`]) : [['progress','In progress'],['queued','Queued'],['design','Coming from design']].map(([k,l])=>[q=>q.state===k, l]);
     return `<div class="card" style="padding:0"><div class="tw flat"><table class="pubtb"><thead><tr><th>Project</th><th>${est?'Status':'Estimator'}</th><th>Pricing</th><th>P2E</th><th>Due</th><th>Turnaround</th></tr></thead><tbody>
       ${G.map(([f,l])=>{ const L = rows.filter(f).sort((a,b)=>a.due.localeCompare(b.due)); return L.length ? `<tr class="sub"><td colspan="6">${l} <span class="mut">${L.length}</span></td></tr>` + L.map(q=>{ const st = QSTYLE[q.style];
         return `<tr><td><b>${esc(q.p.client)}</b><div class="mut sm">${esc(q.p.show)}${c.names?` &#183; ${q.p.w}x${q.p.d}`:''}</div></td><td>${est?`<span class="qstate ${q.state}">${QSTATE[q.state]}</span>`:`<span class="avn">${qAv(q.est,'sm')}${esc(q.est)}</span>`}</td><td><span class="qsty-d" style="--qc:${st.color}"><i></i>${st.name}</span></td>
           <td>${q.p.p2e.date?dshort(q.p.p2e.date):'<span class="mut">Not set</span>'}</td><td>${dshort(q.due)}</td><td>${qTurn(q)}</td></tr>`; }).join('') : ''; }).join('')}</tbody></table></div></div>`; };
   return `<div class="pubv" data-sk="pubv">
     <div class="pubin"><div class="pubtop"><div class="pubbrand">${brand()}</div>${S.pubSample?'<span class="pubsample">Sample data</span>':''}</div>
-      <div class="pubtitle"><div><span class="lbl">Estimating department</span><h1>Capacity</h1><p class="mut">How busy estimating is right now and over the next two weeks.</p></div>
+      <div class="pubtitle"><div><span class="lbl">Estimating department</span><h1>Capacity</h1><p class="mut">How busy estimating is right now and over the next two weeks.</p>${av?`<p class="pubavail"><b>Team capacity ${av.lbl}: ${av.ok} of ${av.n} estimator${av.n===1?'':'s'} available.</b>${av.out.length?` <span class="mut">Out: ${av.out.map(n=>esc(firstName(n))).join(', ')}.</span>`:''}</p>`:''}</div>
       <div class="pubgauge ${lvl[1]}"><b>${Math.round(pct*100)}%</b><span>${lvl[0]}</span><small>Share of the team's time that is booked, next two weeks</small><i style="--p:${Math.min(100, pct*100).toFixed(0)}%"></i></div></div>
       <div class="qstats pubstats">${kp.map(([l,v])=>`<div class="qtile"><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>
-      <div class="card pubppl"><h3>By estimator</h3>${ppl.map(x=>{ const p = x.cap ? x.h/x.cap : (x.h ? 2 : 0), lv = capLvl(p); return `<div class="capp"><span class="avn">${qAv(x.n,'sm')}<b>${esc(x.n)}</b></span><span class="mut sm">${x.mine.filter(qWork).length} active${x.mine.some(q=>q.state==='design')?`, ${x.mine.filter(q=>q.state==='design').length} coming`:''}${oooNext(x.n).length?` &#183; out ${oooNext(x.n).map(oooRange).join(', ')}`:''}</span>
+      <div class="card pubppl"><h3>By estimator</h3>${ppl.map(x=>{ const p = x.cap ? x.h/x.cap : (x.h ? 2 : 0), lv = capLvl(p); return `<div class="capp"><span class="avn">${qAv(x.n,'sm')}<b>${esc(x.n)}</b>${capOut(x.n)}</span><span class="mut sm">${x.mine.filter(qWork).length} active${x.mine.some(q=>q.state==='design')?`, ${x.mine.filter(q=>q.state==='design').length} coming`:''}</span>
         <span class="qbar" role="img" aria-label="${lv[0]}"><i class="${lv[1]}" style="width:${Math.min(100, p*100).toFixed(0)}%"></i></span><span class="caplv ${lv[1]}">${lv[0]}</span><span class="mut sm">${x.next?'Next due '+dshort(x.next):'Nothing due'}</span></div>`; }).join('')}</div>
       <div class="capseg"><div class="seg">${[['list','List'],['gantt','Gantt'],['calendar','Calendar']].map(([k,l])=>`<button class="${view===k?'on':''}" onclick="S.capv='${k}';render()">${l}</button>`).join('')}</div>${view==='list'?`<div class="capgrp"><span class="lbl">Group by</span><div class="seg" role="group" aria-label="Group by">${[['status','Status'],['est','Estimator']].map(([k,l])=>`<button class="${grp===k?'on':''}" aria-pressed="${grp===k}" onclick="S.capgrp='${k}';render()">${l}</button>`).join('')}</div></div>`:''}</div>
       <div class="pubbody">${(view==='gantt' ? qGantt(rows) : view==='calendar' ? qCal(rows) : list()).replace(/<button class="(qbarb|qcb|qside)([^>]*?) onclick="[^"]*"/g, '<button class="$1$2')}</div>
@@ -5703,13 +5732,14 @@ function qEstPop(){ const P = S.qep; if (!P) return ''; const p = projById(P.pid
     <div class="qrpl">${activeTeam().map(t=>{ const x = qLoad(t.name); return `<button class="${t.name===cur?'on':''}" onclick="S.qep=null;setOwner('${p.id}','${A(t.name)}')">${qAv(t.name,'sm')}<span>${esc(t.name)}<small class="qrph">${Math.round(x.hrs)} of ${x.cap} hrs booked${oooNext(t.name).length?` &#183; out ${oooRange(oooNext(t.name)[0])}`:''}</small></span>${t.name===cur?ico('check'):''}</button>`; }).join('')}
     ${cur!=='Unassigned' ? `<button onclick="S.qep=null;setOwner('${p.id}','Unassigned')"><span class="qav un sm">?</span><span>Unassigned</span></button>` : ''}</div></div>`; }
 
-function qWin(q){ const p = q.p; const req = q.req && q.req.style==='revision';
+function qWin(q){ const p = q.p, H = qHrs(q); const req = q.req && q.req.style==='revision';
   const sLbl = req ? 'Asked' : 'P2E', sIso = req ? q.req.at : p.p2e.date; const sState = req ? '' : p.p2e.status==='done' ? '' : p.p2e.date ? 'scheduled' : '';
   const bd = sIso ? bizBetween(sIso, p.due) : null;
   return `<div class="qwin"><span class="lbl">${sLbl}</span><span>${sIso?dshort(sIso):'<span class="mut">Not set</span>'}${sState?` <span class="mut sm">${sState}</span>`:''}</span>
-    <span class="lbl">Due</span><span><button class="linkbtn qdue" onclick="qDuePop(event,'${p.id}')">${dshort(p.due)}</button></span></div>`; }
+    <span class="lbl">Due</span><span><button class="linkbtn qdue" onclick="qDuePop(event,'${p.id}')">${dshort(p.due)}</button></span>
+    <span class="lbl">Hours</span><span class="qhrs"><input class="cell num qhin" inputmode="decimal" aria-label="Planned hours for ${esc(p.client)}" value="${H.def?'':H.hrs}" placeholder="${+(qExp(q)/3600).toFixed(1)}" onchange="qSetHrs('${p.id}',this.value)"></span>${H.def?`<span></span><span class="qdef" data-tip="${H.hrs?'From Settings, Capacity defaults.':'No default is set for this type and size yet, so this is the team&#39;s average.'} Type the hours this show needs.">default hours</span>`:''}</div>`; }
 function qRow(q){ const p = q.p, st = QSTYLE[q.style], fl = flOf(p);
-  return `<tr><td><div class="qproj"><button class="pthumb sm" onclick="openProj('${p.id}')">${q.cur?`<img src="${imgSrc(q.cur)}" alt="">`:p.img?`<img src="${p.img.data}" alt="">`:`<span class="mut sm">No render</span>`}</button><div class="qpt"><button class="linkbtn strong" onclick="openProj('${p.id}')">${esc(p.client)}</button><div class="mut sm">${esc(p.show)} &#183; ${p.w}x${p.d}${ctag(p)}</div><div class="mut sm">Design: ${esc(p.designer||'not set')}${fl && q.style!=='fastlane' ? ` &#183; <span class="flhint" title="Fast Lane ${money(fl.low)} to ${money(fl.high)}">Fast Lane ${money(fl.total)}</span>` : ''}</div></div></div></td>
+  return `<tr><td><div class="qproj"><button class="pthumb sm" onclick="openProj('${p.id}')">${q.cur?`<img src="${imgSrc(q.cur)}" alt="">`:p.img?`<img src="${p.img.data}" alt="">`:`<span class="mut sm">No render</span>`}</button><div class="qpt"><button class="linkbtn strong" onclick="openProj('${p.id}')">${esc(p.client)}</button><div class="mut sm">${srcTag(p)}${esc(p.show)} &#183; ${p.w}x${p.d}${ctag(p)}</div><div class="mut sm">Design: ${esc(p.designer||'not set')}${fl && q.style!=='fastlane' ? ` &#183; <span class="flhint" title="Fast Lane ${money(fl.low)} to ${money(fl.high)}">Fast Lane ${money(fl.total)}</span>` : ''}</div></div></div></td>
     <td class="qrepc">${qRepBtn(p)}</td>
     <td class="qrepc">${qEstBtn(q)}</td>
     <td><span class="qsty" style="--qc:${st.color}">${selIn('qs.'+p.id, q.style, Object.entries(QSTYLE).map(([k,v])=>[k, v.name]), `qSetStyle('${p.id}', this.value)`)}</span></td>
@@ -5740,7 +5770,7 @@ function qTipHtml(e){ const q = e.q, p = q.p, st = QSTYLE[q.style], d = dueIn(q.
   return `<div class="qtc-h"><b>${esc(p.client)}</b><span>${esc(p.show)}${S.pub && !(TCFG.cap||{}).names ? '' : ` &#183; ${p.w}x${p.d}`}</span></div>
     <div class="qtc-t"><span class="qsty-d" style="--qc:${st.color}"><i></i>${st.long}</span><span class="qstate ${q.state}">${QSTATE[q.state]}</span></div>
     <dl class="qtc-d"><dt>Estimator</dt><dd>${qAv(q.est,'sm')}${q.est==='Unassigned'?'Not assigned yet':esc(q.est)}</dd>${p.p2e.date?`<dt>P2E</dt><dd>${dshort(p.p2e.date)}${e.kind==='p2e'?' &#183; meeting':''}</dd>`:''}
-      <dt>Due</dt><dd class="${late?'late':''}">${dshort(q.due)} &#183; ${d<0?`${-d} day${d===-1?'':'s'} ${qWork(q)?'late':'ago'}`:d===0?'today':`in ${d} day${d===1?'':'s'}`}</dd>${pl?`<dt>Pricing</dt><dd>About ${pl.hrs.toFixed(1)} hrs over ${pl.days} day${pl.days===1?'':'s'}</dd>`:''}</dl>`; }
+      <dt>Due</dt><dd class="${late?'late':''}">${dshort(q.due)} &#183; ${d<0?`${-d} day${d===-1?'':'s'} ${qWork(q)?'late':'ago'}`:d===0?'today':`in ${d} day${d===1?'':'s'}`}</dd>${pl?`<dt>Pricing</dt><dd>About ${pl.hrs.toFixed(1)} hrs over ${pl.days} day${pl.days===1?'':'s'}${qHrs(q).def?' &#183; default hours':''}</dd>`:''}</dl>`; }
 (function(){ let card = null, cur = null, touch = false;
   const hide = () => { cur = null; if (card) card.classList.remove('on'); };
   const show = el => { const e = QT[+el.dataset.qt]; if (!e || !document.body.contains(el)) return; cur = el;
@@ -5794,15 +5824,16 @@ const qBack = iso => { let d = iso; while (!qWd(d)) d = isoOf(addDays(d, -1)); r
 const qBizAdd = (iso, n) => { let d = qFwd(iso), k = 0; while (k < n) { d = isoOf(addDays(d, n>0?1:-1)); if (qWd(d)) k++; } return d; };
 const qBizSub = (iso, n) => { let d = qBack(iso), k = 0; while (k < n) { d = isoOf(addDays(d, -1)); if (qWd(d)) k++; } return d; };
 let QPLAN_C = {t:0, done:null}; const QFOCUS = 3; // hours an estimator puts into one show in a day [VERIFY with Melissa]
-function qPlan(q){ if (Date.now() - QPLAN_C.t > 2000 || !QPLAN_C.done) QPLAN_C = {t:Date.now(), done:timeData(0).done};
-  const exp = expectedSecs(q.style, q.p.w*q.p.d, QPLAN_C.done), got = q.state==='progress' && q.cur ? wbSecs(q.cur) : 0;
+function qExp(q){ if (Date.now() - QPLAN_C.t > 2000 || !QPLAN_C.done) QPLAN_C = {t:Date.now(), done:timeData(0).done}; const h = qHrs(q).hrs; return h > 0 ? h*3600 : expectedSecs(q.style, q.p.w*q.p.d, QPLAN_C.done); }
+function qPlan(q){
+  const exp = qExp(q), got = q.state==='progress' && q.cur ? wbSecs(q.cur) : 0;
   const rem = Math.max(exp*0.15, exp - got), perDay = QFOCUS*3600, days = Math.max(1, Math.ceil(rem/perDay));
   const t0 = qFwd(TODAY), due = qBack(q.due < TODAY ? TODAY : q.due);
   if (qWork(q) && q.due < TODAY) { const s = t0; return {s, e:qBizAdd(s, days-1), days, hrs:rem/3600, late:true}; }
   if (q.state==='progress') { const logged = (q.cur && q.cur.time || []).map(t=>t.s.slice(0,10)).sort()[0], began = logged || (q.cur && q.cur.created) || TODAY;
     const s = qFwd(began < TODAY ? began : TODAY), e = qBizAdd(t0, days-1), span = 1 + (()=>{ let k = 0, d = s; while (d < e) { d = isoOf(addDays(d, 1)); if (qWd(d)) k++; } return k; })();
     return {s, e, days:span, rdays:days, hrs:rem/3600, late: e > q.due}; }
-  let s = qBizSub(due, days-1); const floor = q.state==='design' && q.p.p2e.date && q.p.p2e.date > TODAY ? qFwd(q.p.p2e.date) : t0; if (s < floor) s = floor;
+  let s = qBizSub(due, days-1); const floor = q.state==='design' && q.p.p2e.date && q.p.p2e.date > TODAY ? qFwd(q.p.p2e.date) : !q.cur && q.req && q.req.at > TODAY ? qFwd(q.req.at) : t0; if (s < floor) s = floor;
   const e = qBizAdd(s, days-1) > due ? qBizAdd(s, days-1) : due; return {s, e, days, hrs:rem/3600, late: e > q.due}; }
 
 function qCal(rows){ QT = [];
@@ -5831,16 +5862,16 @@ function qCal(rows){ QT = [];
     return `<button class="qcb ${sg.kind} ${sg.cont?'cont':''} ${sg.more?'more':''} ${sg.late?'late':''}" style="--qc:${st.color};grid-column:${c1} / ${c2};grid-row:${sg.l+2}" onclick="${q.cur&&q.state==='progress'&&sg.kind!=='p2e'?`openWb('${q.cur.id}')`:`openProj('${q.p.id}')`}" data-qt="${qTip(q, sg.kind)}" aria-label="${esc(q.p.client)}, ${esc(q.p.show)}. ${sg.kind==='p2e'?'P2E meeting':`${st.long}. Due ${dshort(q.due)}`}. ${esc(q.est)}">${qAv(q.est,'xs')}<span class="qct">${lbl}</span></button>`; };
   const dayEv = evs.filter(e=>e.s<=day && e.e>=day);
   const up = evs.filter(e=>e.kind==='p2e' ? (e.s>=TODAY && dueIn(e.s)<=13) : (e.q.due>=TODAY && dueIn(e.q.due)<=13)).sort((a,b)=>(a.kind==='p2e'?a.s:a.q.due).localeCompare(b.kind==='p2e'?b.s:b.q.due));
-  const side = (L, withDate) => L.length ? L.map(e=>{ const st = QSTYLE[e.q.style]; return `<button class="qside" onclick="${e.q.cur&&e.q.state==='progress'?`openWb('${e.q.cur.id}')`:`openProj('${e.q.p.id}')`}"><i style="background:${st.color}"></i><span><b>${esc(e.q.p.client)}</b><span class="mut sm">${e.kind==='p2e'?'P2E meeting':`${st.long}${S.pub ? '' : `, ${e.pl.hrs < 1 ? 'under 1 hr' : `about ${Math.round(e.pl.hrs)} hrs`}`}${withDate?'':`, due ${dshort(e.q.due)}`}`} &#183; ${esc(e.q.est)}${withDate?' &#183; '+(e.kind==='p2e'?'P2E '+dshort(e.s):'due '+dshort(e.q.due)):''}</span></span></button>`; }).join('') : `<p class="mut sm" style="margin:0">Nothing ${withDate?'due in the next two weeks':'on this day'}.</p>`;
+  const side = (L, withDate) => L.length ? L.map(e=>{ const st = QSTYLE[e.q.style]; return `<button class="qside" onclick="${e.q.cur&&e.q.state==='progress'?`openWb('${e.q.cur.id}')`:`openProj('${e.q.p.id}')`}"><i style="background:${st.color}"></i><span><b>${esc(e.q.p.client)}</b><span class="mut sm">${e.kind==='p2e'?'P2E meeting':`${st.long}${S.pub ? '' : `, ${e.pl.hrs < 1 ? 'under 1 hr' : `about ${Math.round(e.pl.hrs)} hrs`}${qHrs(e.q).def?' (default hours)':''}`}${withDate?'':`, due ${dshort(e.q.due)}`}`} &#183; ${esc(e.q.est)}${withDate?' &#183; '+(e.kind==='p2e'?'P2E '+dshort(e.s):'due '+dshort(e.q.due)):''}</span></span></button>`; }).join('') : `<p class="mut sm" style="margin:0">Nothing ${withDate?'due in the next two weeks':'on this day'}.</p>`;
   return `<div class="qcal"><div class="card"><div class="row-a qgtools"><h3 style="margin:0">${first.toLocaleDateString('en-US',{month:'long', year:'numeric'})}</h3>
       <span class="row-a" style="gap:6px"><button class="icon-btn" aria-label="Previous month" onclick="S.qm='${shift(-1)}';render()">${ico('prev')}</button><button class="btn sm" onclick="S.qm=null;S.qday=null;render()">Today</button><button class="icon-btn" aria-label="Next month" onclick="S.qm='${shift(1)}';render()">${ico('next')}</button></span>
       <span class="qlegend">${Object.entries(QSTYLE).map(([k,v])=>`<button class="qchip ${on[k]?'on':''}" style="--qc:${v.color}" onclick="S.qstyles={...(S.qstyles||{fastlane:true,guaranteed:true,revision:true}), ${k}:${!on[k]}};render()"><i></i>${v.name}</button>`).join('')}</span></div>
     <div class="qcm"><div class="qcdow">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<span>${d}</span>`).join('')}</div>
       ${weeks.map(wk=>`<div class="qwk" style="grid-template-rows:28px repeat(${wk.n}, auto) ${wk.hid.some(Boolean)?'auto ':''}minmax(14px,1fr)">
-        ${wk.days.map((iso,i)=>{ const dt = new Date(iso+'T12:00:00'); return `<div class="qbg ${i===6?'last':''} ${iso.slice(0,7)!==m?'oom':''} ${dt.getDay()%6?'':'wk'} ${iso===day?'sel':''} ${wk.out[i].length && wk.out[i].length>=focus.length?'out':''}" style="grid-column:${i+1};grid-row:1 / -1" onclick="S.qday='${iso}';render()"></div><button class="qdn ${iso===TODAY?'td':''} ${iso.slice(0,7)!==m?'oom':''}" style="grid-column:${i+1};grid-row:1" onclick="S.qday='${iso}';render()">${dt.getDate()}</button>${wk.out[i].length ? `<span class="qoo" style="grid-column:${i+1};grid-row:1" data-tip="${wk.out[i].map(oooTip).join('. ')}">${wk.out[i].slice(0,3).map(e=>qAv(e.name,'xs')).join('')}${wk.out[i].length>3?`<b>+${wk.out[i].length-3}</b>`:''}</span>` : ''}${wk.load[i] > 0.05 && !S.pub ? `<span class="qld ${wk.load[i] > wk.cap[i] ? 'over' : ''}" style="grid-column:${i+1};grid-row:1" data-tip="${wk.load[i].toFixed(1)} hrs of planned pricing${wk.load[i] > wk.cap[i] ? `, over the ${wk.cap[i].toFixed(0)} hrs ${crew===1?'one person has':'this team has'} that day` : ''}${wk.out[i].length ? `. ${wk.out[i].length} out` : ''}">${Math.round(wk.load[i])}h</span>` : ''}${wk.hid[i] ? `<button class="qmore" style="grid-column:${i+1};grid-row:${wk.n+2}" onclick="S.qday='${iso}';render()">+${wk.hid[i]} more</button>` : ''}`; }).join('')}
+        ${wk.days.map((iso,i)=>{ const dt = new Date(iso+'T12:00:00'); return `<div class="qbg ${i===6?'last':''} ${iso.slice(0,7)!==m?'oom':''} ${dt.getDay()%6?'':'wk'} ${iso===day?'sel':''} ${wk.out[i].length && wk.out[i].length>=focus.length?'out':S.pub && wk.out[i].length?'pout':''}" style="grid-column:${i+1};grid-row:1 / -1" onclick="S.qday='${iso}';render()"></div><button class="qdn ${iso===TODAY?'td':''} ${iso.slice(0,7)!==m?'oom':''}" style="grid-column:${i+1};grid-row:1" onclick="S.qday='${iso}';render()">${dt.getDate()}</button>${wk.out[i].length ? `<span class="qoo" style="grid-column:${i+1};grid-row:1" data-tip="${wk.out[i].map(oooTip).join('. ')}">${wk.out[i].slice(0,3).map(e=>qAv(e.name,'xs')).join('')}${wk.out[i].length>3?`<b>+${wk.out[i].length-3}</b>`:''}</span>` : ''}${wk.load[i] > 0.05 && !S.pub ? `<span class="qld ${wk.load[i] > wk.cap[i] ? 'over' : ''}" style="grid-column:${i+1};grid-row:1" data-tip="${wk.load[i].toFixed(1)} hrs of planned pricing${wk.load[i] > wk.cap[i] ? `, over the ${wk.cap[i].toFixed(0)} hrs ${crew===1?'one person has':'this team has'} that day` : ''}${wk.out[i].length ? `. ${wk.out[i].length} out` : ''}">${Math.round(wk.load[i])}h</span>` : ''}${wk.hid[i] ? `<button class="qmore" style="grid-column:${i+1};grid-row:${wk.n+2}" onclick="S.qday='${iso}';render()">+${wk.hid[i]} more</button>` : ''}`; }).join('')}
         ${wk.segs.map(sg=>bar({...sg, w0:wk.w0})).join('')}</div>`).join('')}</div>
     <p class="mut sm" style="margin:10px 0 0">${S.pub ? 'Each block is the days a show is planned to be priced, counted back from its due date. Work in progress runs from the day pricing started. Dashed tiles are P2E meetings. Hatched blocks run past their due date. Faces at the top of a day are people out.' : `Each block is the days the show needs to be priced, sized from the team's average hours for that type and booth size, and planned back from the due date. Work in progress runs from the day pricing started. The number in each day is the planned pricing hours. Dashed tiles are P2E meetings. Hatched blocks run past their due date. Faces at the top of a day are people out, and that day's hours drop to match.`}</p></div>
-    <div class="qcside"><div class="card"><h3>${new Date(day+'T12:00:00').toLocaleDateString('en-US',{weekday:'long', month:'short', day:'numeric'})}</h3>${outOn(day).map(e=>`<div class="qside oo">${qAv(e.name,'sm')}<span><b>${esc(e.name)}</b><span class="mut sm">Out${e.half?', half day':''}${oooSee(e) && e.reason?` &#183; ${esc(e.reason)}`:''}</span></span></div>`).join('')}${side(dayEv)}</div>
+    <div class="qcside"><div class="card"><h3>${new Date(day+'T12:00:00').toLocaleDateString('en-US',{weekday:'long', month:'short', day:'numeric'})}</h3>${outOn(day).map(e=>`<div class="qside oo">${qAv(e.name,'sm')}<span><b>${esc(e.name)}</b><span class="mut sm">Out${e.half?', half day':''}${S.pub?` &#183; ${oooRange(e).replace(', half day','')}`:''}${oooSee(e) && e.reason?` &#183; ${esc(e.reason)}`:''}</span></span></div>`).join('')}${side(dayEv)}</div>
       ${S.pub ? '' : `<div class="card"><h3>Next two weeks</h3>${side(up.slice(0,10), true)}${up.length>10?`<p class="mut sm" style="margin:8px 0 0">${up.length-10} more in the Gantt view.</p>`:''}</div>`}</div></div>`; }
 
 function qEmpty(){ return `<div class="empty qempty"><b>${DMODE==='clean'&&!S.qq?'Clean slate. Nothing in estimating yet.':'Nothing matches these filters.'}</b><p class="mut">${DMODE==='clean'?'Shows land here when the Hub moves them into estimating. For now, start one yourself.':'Clear the estimator filter or switch to the whole team.'}</p>${DMODE==='clean'?`<button class="btn primary" onclick="S.drawer='new';S.newStep='blank';render()">${ico('plus')} New project</button>`:''}</div>`; }
@@ -5988,12 +6019,23 @@ document.addEventListener('mousedown', shClose); document.addEventListener('focu
 // ---------- New project: app controls, checks, contacts, and the design image ----------
 const dirtyBlank = () => blankForm();
 function blankForm(){ S.blank = S.blank || {client:'', show:'', city:'Las Vegas, NV', w:20, d:20, open:'', due:qBiz(TODAY,7), est:'Unassigned', style:'fastlane', designer:'', am:'', brandRep:'', img:null, tried:false}; return S.blank; }
-function blankCreate(){ const B = S.blank; B.tried = true; const miss = blankMissing(B); if (miss.length) { render(); toast(`Add the ${oxford(miss)}.`); return; }
+const blankDefaults = () => ({city:'Las Vegas, NV', w:20, d:20, due:qBiz(TODAY,7), est:'Unassigned', style:'fastlane'});
+const projNextId = () => 'p' + (Math.max(100, ...PROJ.map(p=>+p.id.slice(1)||0)) + 1);
+// A new show with no version yet, as New project makes it. The MCP's queue tool makes the same record.
+const projNew = (id, o) => ({id, client:o.client, show:o.show, city:o.city, venue:o.venue, w:o.w, d:o.d, rep:o.am||'', budget:0, jobno:o.jobno||'NEW-'+id.slice(1), showOpen:o.showOpen, installStart:o.showOpen?isoOf(addDays(o.showOpen,-5)):'', est:o.est, due:o.due,
+    designer:o.designer||'', am:o.am||'', brandRep:o.brandRep||'', img:o.img||null,
+    p2e:{status:'open', date:'', notes:'', checks:{}}, bigIdea:{kind:'pending', low:0, high:0, date:'', note:''}, wbs:[], status:'active', statusNote:'', raAlloc:null, signed:null, contact:'', hub:hubRec(id,'pending')});
+function blankCreate(link){ const B = S.blank; B.tried = true; const miss = blankMissing(B); if (miss.length) { render(); toast(`Add the ${oxford(miss)}.`); return; }
   const dm = showDym(B.show); if (dm && B.showOk!==nShow(B.show)) { render(); toast(`Did you mean ${dm}? Pick it, or keep yours.`); return; }
-  const id = 'p' + (Math.max(100, ...PROJ.map(p=>+p.id.slice(1)||0)) + 1);
-  const p = {id, client:B.client.trim(), show:B.show.trim(), city:B.city, venue:VENUE_OF[B.city]||'Convention center', w:num(B.w)||20, d:num(B.d)||20, rep:B.am||'', budget:0, jobno:'NEW-'+id.slice(1), showOpen:B.open, installStart:isoOf(addDays(B.open,-5)), est:B.est, due:B.due,
-    designer:B.designer||'', am:B.am||'', brandRep:B.brandRep||'', img:B.img||null,
-    p2e:{status:'open', date:'', notes:'', checks:{}}, bigIdea:{kind:'pending', low:0, high:0, date:'', note:''}, wbs:[], status:'active', statusNote:'', raAlloc:null, signed:null, contact:'', hub:hubRec(id,'pending')};
+  const hit = link===undefined ? srcMatch({client:B.client, show:B.show}) : null; if (hit) { srcAsk(hit, ()=>blankCreate(hit.id), ()=>blankCreate(null)); return; }
+  const was = link ? PROJ.find(x=>x.id===link) : null;
+  if (was) { const D0 = blankDefaults(); Object.assign(was, {client:B.client.trim(), show:B.show.trim(), showOpen:B.open, installStart:isoOf(addDays(B.open,-5))});
+    if (B.city!==D0.city || !was.city) { was.city = B.city; was.venue = VENUE_OF[B.city]||'Convention center'; } if (num(B.w)!==D0.w || num(B.d)!==D0.d) { was.w = num(B.w)||20; was.d = num(B.d)||20; }
+    if (B.est!==D0.est) was.est = B.est; if (B.due!==D0.due) was.due = B.due; if (B.style!==D0.style) was.req = {style:B.style, n:0, at:TODAY};
+    ['designer','am','brandRep'].forEach(k=>{ if (B[k]) was[k] = B[k]; }); if (B.am) was.rep = B.am; if (B.img) was.img = B.img;
+    was.src = {...was.src, linked:TODAY}; S.blank = null; S.drawer = null; S.newStep = null; commit(); toast(`${was.client}, ${was.show} linked to its queue entry.`); return; }
+  const id = projNextId();
+  const p = projNew(id, {client:B.client.trim(), show:B.show.trim(), city:B.city, venue:VENUE_OF[B.city]||'Convention center', w:num(B.w)||20, d:num(B.d)||20, am:B.am||'', showOpen:B.open, est:B.est, due:B.due, designer:B.designer||'', brandRep:B.brandRep||'', img:B.img||null});
   if (B.style!=='fastlane') p.req = {style:B.style, n:0, at:TODAY};
   PROJ.push(p); S.blank = null; S.drawer = null; S.newStep = null; commit(); toast(`${p.client}, ${p.show} added to the queue.`); }
 function npOk(el){ const f = el.closest('.npf'); if (f && el.value.trim()) { f.classList.remove('bad'); f.previousElementSibling.classList.remove('bad'); } }
@@ -6064,12 +6106,18 @@ function setSetup(){ const p = setupPack(), d = S.setupDone;
 // ---------- Settings ----------
 const SET_NAV = [['Account', [['profile','Profile','user'],['notifications','Notifications','bell'],['appearance','Appearance','sun'],['signin','Sign-in','key']]],
   ['Workspace', [['rates','Rate cards','rates'],['terms','Terms & Conditions','terms'],['timeline','Timeline','cal'],['mcp','Claude & MCP','spark']]],
-  ['Admin', [['team','Team members','h-team'],['contacts','Cross-department','contacts'],['access','Access','shield'],['rewards','Steelhead Rewards','spark'],['fbinbox','Feedback inbox','chat'],['setup','Move your setup','export']]]];
+  ['Admin', [['team','Team members','h-team'],['capdef','Capacity defaults','cal'],['contacts','Cross-department','contacts'],['access','Access','shield'],['rewards','Steelhead Rewards','spark'],['fbinbox','Feedback inbox','chat'],['setup','Move your setup','export']]]];
 function setNav(){ return SET_NAV.filter(([g])=>g!=='Admin' || isAdminish()); }
 function settingsView(){ const nav = setNav(), all = nav.flatMap(g=>g[1]); let t = S.stab; if (!all.some(x=>x[0]===t)) t = S.stab = 'profile';
-  const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, mcp:setMcp, team:setTeamPage, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
+  const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, mcp:setMcp, team:setTeamPage, capdef:setCapDef, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
   return `<div class="setwrap"><nav class="setnav" aria-label="Settings" data-sk="settings-nav">${nav.map(([g, items])=>`<p class="setg">${g}</p>${items.map(([k,l,ic])=>`<button class="${k===t?'on':''}" ${k===t?'aria-current="page"':''} onclick="S.stab='${k}';render()">${ico(ic)}<span>${l}</span>${k==='rewards'&&!rwCfg().on?'<em class="setoff">Off</em>':''}</button>`).join('')}`).join('')}</nav>
     <div class="setmain" data-sk="setmain:${t}">${body}</div></div>`; }
+function setCapDef(){
+  return setHead('Capacity defaults', 'Planned hours for a show that has none of its own, by pricing type and booth size. The queue, the calendar and the capacity page plan with them.') +
+  `${capDefUnset()?`<div class="notice warnn">${ico('alert')}<span><b>These values need to be set.</b> Where a value is 0, shows of that type and size are planned from the team's average hours instead.</span></div>`:''}
+  <div class="card"><div class="tw flat"><table class="settb capdef"><thead><tr><th>Pricing type</th>${CAP_BANDS.map(([,l,s])=>`<th>${l}<div class="mut sm">${s}</div></th>`).join('')}</tr></thead><tbody>
+  ${Object.entries(QSTYLE).map(([k,v])=>`<tr><td><span class="qsty-d" style="--qc:${v.color}"><i></i>${v.name}</span></td>${CAP_BANDS.map(([b,l])=>`<td><span class="inline rwin"><input class="cell num" inputmode="decimal" data-k="capdef.${k}.${b}" aria-label="${v.name}, ${l.toLowerCase()} booth, planned hours" value="${capDefAt(k, b)}" onchange="capDefSet('${k}','${b}',this.value)"><span class="mut">hrs</span></span></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="mut sm" style="margin:12px 0 0">A show with its own planned hours keeps them. A show using one of these says "default hours" beside its hours in the queue, so its estimator knows to adjust it.</p></div>`; }
 const setHead = (title, lead, act='') => `<div class="sethead"><div><h2>${title}</h2>${lead?`<p class="mut">${lead}</p>`:''}</div>${act}</div>`;
 function setNotif(){ ME.np = ME.np || {}; const on = k => ME.np[k]!==false;
   const L = [['issued','A version is issued','When anyone on the team issues a version on a project you work.'],['signed','A proposal is signed','When a client signs, so you can close out the deal record.'],['rates','The rate card changes','When a new rate card version is published.'],['assistant','Chip finishes a task','When the assistant has a result for you.'],...(isAdminish()?[['feedback','Feedback comes in','Every submission from the Feedback center. In V3 this also emails you.']]:[])];
@@ -6482,12 +6530,14 @@ window.addEventListener('scroll', ()=>{ const s = document.getElementById('sumba
 // restore one. Reopening writes an audit row on workbook_versions.
 // =====================================================================
 let CFM_RUN = null;
-function confirmAsk(o, run){ S.cfm = o; CFM_RUN = run; S.cfmAt = Date.now(); render(); setTimeout(()=>{ const b = document.querySelector('.cfm [data-cfm="cancel"]'); if (b) b.focus(); }, 0); }
+function confirmAsk(o, run, alt){ S.cfm = o; CFM_RUN = run; CFM_ALT = alt || null; S.cfmAt = Date.now(); render(); setTimeout(()=>{ const b = document.querySelector('.cfm [data-cfm="cancel"]'); if (b) b.focus(); }, 0); }
 function cfmClose(){ S.cfm = null; CFM_RUN = null; render(); }
 function cfmGo(){ const r = CFM_RUN; S.cfm = null; CFM_RUN = null; if (r) r(); else render(); }
+var CFM_ALT = null;
+function cfmAlt(){ const r = CFM_ALT; S.cfm = null; CFM_RUN = null; CFM_ALT = null; if (r) r(); else render(); }
 function cfmModal(){ const c = S.cfm; if (!c) return '';
   return `<div class="scrim cfmscrim" onclick="if(Date.now()-S.cfmAt>500)cfmClose()"></div><div class="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfm-t"><h3 id="cfm-t">${c.title}</h3><div class="cfmb">${c.body}</div>
-    <div class="cfmact">${c.only?'':`<button class="btn" data-cfm="cancel" onclick="cfmClose()">Cancel</button>`}<button class="btn ${c.danger?'danger':'ink'}" onclick="cfmGo()">${c.ok}</button></div></div>`; }
+    <div class="cfmact">${c.only?'':`<button class="btn" data-cfm="cancel" onclick="cfmClose()">Cancel</button>`}${c.alt?`<button class="btn" onclick="cfmAlt()">${c.alt}</button>`:''}<button class="btn ${c.danger?'danger':'ink'}" onclick="cfmGo()">${c.ok}</button></div></div>`; }
 document.addEventListener('keydown', e=>{ if (e.key==='Escape' && S.cfm) { e.handledEsc = true; e.stopPropagation(); cfmClose(); } }, true);
 
 const vName = w => `${cpre(w)}v${w.vno} &#183; ${vLabel(w)}`;
@@ -7186,10 +7236,10 @@ const HOME_VIEWS = {
       : `<div class="empty">No clients match. Clear the search or the letter filter.</div>`}</div>`; },
   client: (hh) => { const c = clientIndex().find(x=>x.name===S.clientId); if (!c) return HOME_VIEWS.clients(hh);
     const xs = c.ps.map(p=>projSummary(p)); const byOpen = (a,b)=>b.p.showOpen.localeCompare(a.p.showOpen);
-    const act = xs.filter(x=>isOpen(x.p)).sort((a,b)=>a.p.due.localeCompare(b.p.due)), prod = xs.filter(x=>x.p.status==='signed').sort(byOpen), closed = xs.filter(x=>x.p.status==='archived'||x.p.status==='lost');
+    const act = xs.filter(x=>isOpen(x.p)).sort((a,b)=>a.p.due.localeCompare(b.p.due)), prod = xs.filter(x=>x.p.status==='signed').sort(byOpen), closed = xs.filter(x=>x.p.status==='archived'||x.p.status==='lost'), shut = xs.filter(x=>x.p.status==='delivered'||x.p.status==='cancelled').sort(byOpen);
     const won = closed.filter(x=>x.p.signed).sort(byOpen), lost = closed.filter(x=>!x.p.signed).sort(byOpen);
-    const T = [['act','Active',act],['prod','In production',prod],['won','Won',won],['lost','Lost',lost],['all','All',[...act, ...prod, ...won, ...lost]]];
-    const tab = T.find(t=>t[0]===S.ctab && t[2].length) ? S.ctab : (T.find(t=>t[2].length) || T[4])[0], shown = T.find(t=>t[0]===tab)[2];
+    const T = [['act','Active',act],['prod','In production',prod],['won','Won',won],['lost','Lost',lost],...(shut.length?[['shut','Closed',shut]]:[]),['all','All',[...act, ...prod, ...won, ...lost, ...shut]]];
+    const tab = T.find(t=>t[0]===S.ctab && t[2].length) ? S.ctab : (T.find(t=>t[2].length) || T[T.length-1])[0], shown = T.find(t=>t[0]===tab)[2];
     const ec = estCounts(c.name), ue = ec[0], recent = c.ps.slice().sort((a,b)=>b.showOpen.localeCompare(a.showOpen))[0] || {};
     const efs = [...new Set(c.ps.map(p=>p.efNo).filter(Boolean))];
     const wst = w => w.signedAt ? `<span class="tag prod">Signed ${dshort(w.signedAt)}</span>` : `<span class="tag ${w.version.status==='Issued'?'synced':'check'}">${w.version.status}${w.issuedAt?' '+dshort(w.issuedAt):''}</span>`;
@@ -7324,12 +7374,16 @@ function setOwner(pid, v){ const p = projById(pid); p.est = v; commit(); toast(`
 // ---------- New project: one centered modal ----------
 const VENUE_OF = {'Las Vegas, NV':'Las Vegas Convention Center','Orlando, FL':'Orange County Convention Center','Chicago, IL':'McCormick Place','Anaheim, CA':'Anaheim Convention Center'};
 function pastShows(){ return PROJ.filter(p=>p.wbs.some(id=>WBK[id].version.status==='Issued')).map(p=>{ const w = p.signed ? WBK[p.signed.wid] : p.wbs.map(id=>WBK[id]).filter(w=>w.version.status==='Issued').pop(); return {p, w}; }); }
-function cloneShow(){ const C = S.clone; const src = pastShows().find(x=>x.p.id===C.pick); if (!src) { toast('Pick the show to copy first.'); return; }
+function cloneShow(link){ const C = S.clone; const src = pastShows().find(x=>x.p.id===C.pick); if (!src) { toast('Pick the show to copy first.'); return; }
   if (!C.show.trim()) { toast('Name the new show.'); return; } if (!C.open) { toast('Add the show open date.'); return; }
-  const sp = src.p, id = 'p' + (Math.max(...PROJ.map(p=>+p.id.slice(1)||0)) + 1);
-  const p = {...clone(sp), id, show:C.show.trim(), city:C.city, venue:VENUE_OF[C.city]||'Convention center', showOpen:C.open, installStart:isoOf(addDays(C.open,-5)), due:isoOf(addDays(TODAY,10)), jobno:'SAMPLE-'+id.slice(1).padStart(4,'0'),
+  const hit = link===undefined ? srcMatch({client:src.p.client, show:C.show}) : null; if (hit) { srcAsk(hit, ()=>cloneShow(hit.id), ()=>cloneShow(null)); return; }
+  const was = link ? PROJ.find(x=>x.id===link) : null;
+  const sp = src.p, id = was ? was.id : 'p' + (Math.max(...PROJ.map(p=>+p.id.slice(1)||0)) + 1);
+  let p = {...clone(sp), id, show:C.show.trim(), city:C.city, venue:VENUE_OF[C.city]||'Convention center', showOpen:C.open, installStart:isoOf(addDays(C.open,-5)), due:isoOf(addDays(TODAY,10)), jobno:'SAMPLE-'+id.slice(1).padStart(4,'0'),
     p2e:{status:'scheduled', date:'', notes:'', checks:{}}, bigIdea:{kind:'pending', low:0, high:0, date:'', note:''}, wbs:[], sched:null, status:'active', statusNote:'', raAlloc:null, signed:null, outcome:null, cloneOf:{pid:sp.id, wid:src.w.id}, hub:hubRec(id,'pending')};
-  PROJ.push(p);
+  // Linked: the queue entry keeps its id, job number, dates, people and history, and takes the rest from the past show.
+  if (was) { const keep = {jobno:was.jobno, due:was.due, p2e:was.p2e, hub:was.hub, src:{...was.src, linked:TODAY}}; if (was.est && was.est!=='Unassigned') keep.est = was.est; ['brandRep','designer','am','planHrs','req','qov'].forEach(k=>{ if (was[k]) keep[k] = was[k]; });
+    Object.keys(was).forEach(k=>delete was[k]); p = Object.assign(was, p, keep); } else PROJ.push(p);
   const wid = 'w' + (Math.max(0, ...Object.keys(WBK).map(k=>+k.slice(1)||0)) + 1); const w = clone(src.w);
   Object.assign(w, {id:wid, pid:id, vno:1, created:TODAY, issuedAt:null, rcv:latest().v, reviewed:{}, meetings:[], deck:'', scope:null, version:{phase:'C&C', round:1, status:'Draft'}}); delete w.signedAt;
   Object.assign(w.job, {show:p.show, city:p.city, venue:p.venue, showOpen:p.showOpen, installStart:p.installStart, jobno:p.jobno, created:TODAY, edited:{}});

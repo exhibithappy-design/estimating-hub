@@ -1178,6 +1178,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_project_batch: {
+        Args: { _dataset: string; _items: Json }
+        Returns: number
+      }
       claim_push_delivery: {
         Args: { _id: string }
         Returns: {

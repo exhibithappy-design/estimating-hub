@@ -2927,3 +2927,15 @@ label.tgl.ctem{display:inline-block;vertical-align:middle}
 .flacts .btn.flgap{width:32px;height:32px;padding:0;flex:none} .flacts .btn.flgap svg{width:16px;height:16px}
 @media (max-width:1100px){.dhgrid{grid-template-columns:1fr} .dhtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.dhtiles{grid-template-columns:1fr} .dhrep{flex-direction:column} .dhracts{justify-content:flex-start} .gapmeta,.modal .fbf2{grid-template-columns:1fr} .dhtools .in{width:100%}}
+
+/* Queue entries from outside the Hub, planned hours and capacity defaults (Dec 17 2026) */
+.tag.srctag{margin-right:4px;padding:1px 7px;font-size:10px;background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink);vertical-align:1px}
+.qhrs{display:inline-flex;align-items:center;gap:6px} .qhin{width:46px;height:24px;padding:2px 6px;font-size:12.5px;text-align:right}
+.qdef{justify-self:start;margin-top:-1px;font-size:10px;color:var(--eh-warn-chip-ink);background:var(--eh-warn-chip);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.capdef th,.capdef td{text-align:left} .capdef th .mut{font-weight:400;text-transform:none;letter-spacing:0} .capdef .cell{width:74px}
+/* Out of office on the public capacity page */
+.tag.capout{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 8px;background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink);font-weight:600} .tag.capout svg{width:12px;height:12px;flex:none}
+.capp .avn{flex-wrap:wrap} .capp .avn .tag.capout{margin-left:2px}
+.pubavail{margin:10px 0 0 !important;font-size:14px;color:var(--eh-ink)}
+.qbg.pout{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--eh-ink) 4%,transparent) 0 2px,transparent 2px 10px)}
+.pubtb tr.sub .tag.capout{vertical-align:middle}

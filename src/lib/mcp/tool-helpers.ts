@@ -82,5 +82,7 @@ export const writeArgs = {
       "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
     ),
 };
+export const QUEUE_TWO_STEP =
+  " Two steps, always: call it first without dry_run. It saves nothing and returns, for every row, exactly what would happen (create, update with each field's before and after, skip with the reason, or conflict with the candidates), plus the effect on each estimator's next two weeks. Show the person those exact changes and wait for their go. Only then call it again with the same arguments, dry_run false and the preview_id. A preview lasts 15 minutes and is refused if one of those shows changed meanwhile. It never deletes anything; each save returns a batch_id that undo_batch can reverse.";
 export const TWO_STEP =
   " Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.";

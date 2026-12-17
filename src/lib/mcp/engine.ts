@@ -48,6 +48,10 @@ export interface HubEngine {
   planPre(ref: WorkbookRef, meta: PlanMeta, parsed: unknown): Plan | null;
   planFastLane(project: string, meta: PlanMeta, ballpark: Json): Plan;
   planUndo(table: string, id: string, meta: PlanMeta, records: unknown[]): Plan;
+  /** Queue shows with no version: add or update up to 50, close some, and undo either. */
+  planQueue(meta: PlanMeta, rows: Json[]): Plan;
+  planClose(meta: PlanMeta, rows: Json[]): Plan;
+  planQueueUndo(meta: PlanMeta, records: unknown[]): Plan;
   aiOpen(ref: WorkbookRef): string[];
   acceptStep(ref: WorkbookRef, step: string): void;
   pickSuggestion(ref: WorkbookRef, lineId: string, index: number): void;
@@ -113,7 +117,22 @@ export type Plan =
       gone: string[];
       undo: unknown[];
       report: Json;
+    }
+  | {
+      ok: true;
+      /** Several shows changed together: saved all at once or not at all. */
+      batch: true;
+      items: BatchItem[];
+      undo: unknown[];
+      report: Json;
     };
+export interface BatchItem {
+  op: "insert" | "update";
+  id: string;
+  /** A new show's whole record, or the changed top-level parts of an existing one. */
+  patch: Json;
+  gone: string[];
+}
 export interface WorkbookRef {
   workbook?: string | undefined;
   project?: string | undefined;

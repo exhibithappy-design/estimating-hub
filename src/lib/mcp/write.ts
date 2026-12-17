@@ -6,13 +6,16 @@
 // refuses an issued or signed version.
 import type { ToolContext } from "@lovable.dev/mcp-js";
 
-import { shiftDates, type Dataset } from "../../legacy/storage-rules";
-import type { Plan, PlanMeta } from "./engine";
+import { projectRow, shiftDates, type Dataset } from "../../legacy/storage-rules";
+import type { BatchItem, Plan, PlanMeta } from "./engine";
 import { openHub, type Hub } from "./hub";
 import { supabaseForUser } from "./supabase";
 import { problem, reply } from "./tool-helpers";
 
 export const PREVIEW_MINUTES = 15;
+/** The stored target of a change to several shows at once (the queue tools). */
+export const BATCH = "*";
+type StoredItem = BatchItem & { base: string | null };
 type Json = Record<string, unknown>;
 
 export interface WriteCall {
@@ -27,6 +30,39 @@ export interface WriteCall {
   /** Runs after a real save, for work that is not part of the record (a PDF). */
   after?(hub: Hub, batchId: string): Promise<Json>;
   notFound: string;
+  /** What the app shows after a save, when it is not lines on a version. */
+  inTheApp?: string;
+  undoNote?: string;
+}
+
+/** One stored change to several shows, as the rows to save, or why it cannot be saved now. */
+export function batchRows(
+  dataset: Dataset,
+  items: StoredItem[],
+  current: Map<string, { doc: Json; updated_at: string }>,
+): { rows: Json[] } | { problem: string } {
+  const rows: Json[] = [];
+  for (const it of items) {
+    const have = current.get(it.id);
+    if (it.op === "insert") {
+      if (have)
+        return {
+          problem:
+            "Another show was added to the Hub after the preview and took the same id. Run the dry run again.",
+        };
+      rows.push({ op: "insert", row: projectRow(dataset, it.patch) });
+      continue;
+    }
+    if (!have || !it.base || Date.parse(have.updated_at) !== Date.parse(it.base))
+      return {
+        problem: `Show ${it.id} was changed after the preview was made. Run the dry run again to see the change against what is there now.`,
+      };
+    // Only the changed top-level parts go over the stored record, in its own key order.
+    const doc: Json = { ...have.doc, ...it.patch };
+    for (const key of it.gone ?? []) delete doc[key];
+    rows.push({ op: "update", base: have.updated_at, row: projectRow(dataset, doc) });
+  }
+  return { rows };
 }
 
 /** Sorted keys, so the same arguments always give the same text. */
@@ -99,7 +135,8 @@ export async function runWrite(ctx: ToolContext, call: WriteCall) {
     const plan = await call.plan(hub, meta);
     if (!plan) return problem(call.notFound);
     if (!plan.ok) return problem(plan.error);
-    const changes = (plan.report["changes"] as unknown[] | undefined) ?? [];
+    const many = "batch" in plan;
+    const changes = many ? plan.items : ((plan.report["changes"] as unknown[] | undefined) ?? []);
     const sampleOnly = !mayWriteSet(hub.dataset, hub.me.role);
     const note = sampleOnly
       ? "Sample data is read only for estimators, so this preview cannot be saved. Use live data for a real run."
@@ -112,21 +149,33 @@ export async function runWrite(ctx: ToolContext, call: WriteCall) {
         ...(note ? { cannot_save: note } : { nothing_to_change: true }),
         ...plan.report,
       });
-    const base = hub.savedAt[plan.target.table].get(plan.target.id);
+    const base = many
+      ? new Date().toISOString()
+      : hub.savedAt[plan.target.table].get(plan.target.id);
     if (!base) return problem("That record is no longer there.");
+    const stamped: StoredItem[] = many
+      ? plan.items.map((it) => ({
+          ...it,
+          // Sample rows are stored as of the sample day and shown moved forward.
+          patch: shiftDates(it.patch, -hub.days),
+          base: it.op === "update" ? (hub.savedAt.projects.get(it.id) ?? null) : null,
+        }))
+      : [];
+    if (stamped.some((it) => it.op === "update" && !it.base))
+      return problem("One of those shows is no longer there.");
     const stored = await hub.db.from("mcp_changes").insert({
       id: batch,
       user_id: userId,
       actor_name: hub.me.name,
       dataset: hub.dataset,
       tool: call.tool,
-      target_table: plan.target.table,
-      target_id: plan.target.id,
+      target_table: many ? "projects" : plan.target.table,
+      target_id: many ? BATCH : plan.target.id,
       args_hash: hash,
       base_updated_at: base,
       // Sample rows are stored as of the sample day and shown moved forward.
-      patch: shiftDates(plan.patch, -hub.days),
-      patch_del: plan.gone,
+      patch: many ? { items: stamped } : shiftDates(plan.patch, -hub.days),
+      patch_del: many ? [] : plan.gone,
       undo: plan.undo,
       report: plan.report,
       undoes: typeof call.args["batch_id"] === "string" ? call.args["batch_id"] : null,
@@ -167,7 +216,8 @@ export async function runWrite(ctx: ToolContext, call: WriteCall) {
         report: Json;
       })
     | null;
-  const current = row
+  const many = row?.target_id === BATCH;
+  const current = row && !many
     ? await hub.db
         .from(row.target_table)
         .select("doc,updated_at")
@@ -182,10 +232,61 @@ export async function runWrite(ctx: ToolContext, call: WriteCall) {
     dataset: hub.dataset,
     hash,
     at: Date.now(),
-    savedAt: now?.updated_at ?? null,
+    savedAt: many ? (row?.base_updated_at ?? null) : (now?.updated_at ?? null),
   });
-  if (no || !row || !now)
+  if (no || !row || (!many && !now))
     return problem(`${no ?? "That record is no longer there."} Nothing was saved.`);
+  const done = (extra: Json) =>
+    reply(hub.dataset, {
+      dry_run: false,
+      saved: true,
+      batch_id: row.id,
+      undo:
+        call.undoNote ??
+        "undo_batch with this batch_id reverses it, as long as nobody has edited those lines since.",
+      in_the_app:
+        call.inTheApp ??
+        "Each line shows Filled by Claude until a person accepts it there. The version cannot be issued before that.",
+      ...extra,
+      ...row.report,
+    });
+
+  if (many) {
+    const items = ((row.patch as { items?: StoredItem[] }).items ?? []) as StoredItem[];
+    const read = await hub.db
+      .from("projects")
+      .select("id,doc,updated_at")
+      .eq("dataset", hub.dataset)
+      .in(
+        "id",
+        items.map((it) => it.id),
+      );
+    if (read.error) return problem("The Hub could not be read just now. Nothing was saved.");
+    const have = new Map(
+      ((read.data ?? []) as { id: string; doc: Json; updated_at: string }[]).map((r) => [r.id, r]),
+    );
+    const built = batchRows(hub.dataset, items, have);
+    if ("problem" in built) return problem(`${built.problem} Nothing was saved.`);
+    // All of the batch or none of it; the audit log takes the tool and the batch from the headers.
+    const all = await supabaseForUser(ctx, {
+      "x-hub-tool": `mcp:${call.tool}`,
+      "x-hub-batch": row.id,
+    }).rpc("apply_project_batch", { _dataset: hub.dataset, _items: built.rows });
+    if (all.error) {
+      console.error("[mcp] batch refused", all.error.message);
+      return problem(
+        /changed after the preview/i.test(all.error.message)
+          ? "One of those shows changed a moment ago, or is not yours to change. Run the dry run again. Nothing was saved."
+          : "The Hub refused the change. Nothing was saved.",
+      );
+    }
+    await hub.db
+      .from("mcp_changes")
+      .update({ applied_at: new Date().toISOString() } as never)
+      .eq("id", row.id);
+    return done(call.after ? await call.after(hub, row.id) : {});
+  }
+  if (!now) return problem("That record is no longer there. Nothing was saved.");
 
   const doc: Json = { ...now.doc, ...row.patch };
   for (const key of row.patch_del ?? []) delete doc[key];
@@ -215,14 +316,5 @@ export async function runWrite(ctx: ToolContext, call: WriteCall) {
     .update({ applied_at: new Date().toISOString() } as never)
     .eq("id", row.id);
   const extra = call.after ? await call.after(hub, row.id) : {};
-  return reply(hub.dataset, {
-    dry_run: false,
-    saved: true,
-    batch_id: row.id,
-    undo: "undo_batch with this batch_id reverses it, as long as nobody has edited those lines since.",
-    in_the_app:
-      "Each line shows Filled by Claude until a person accepts it there. The version cannot be issued before that.",
-    ...extra,
-    ...row.report,
-  });
+  return done(extra);
 }

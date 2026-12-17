@@ -42,7 +42,8 @@ function __queueRow(q) { const p = q.p, pl = qPlan(q), base = baseProj(p) || p;
     booth: `${p.w}x${p.d}`, sq_ft: p.w * p.d, show_open: __day(p.showOpen),
     pricing_type: (QSTYLE[q.style] || {}).name || q.style, status: QSTATE[q.state] || q.state,
     p2e: {status: (p.p2e && p.p2e.status) || 'none', date: __day(p.p2e && p.p2e.date)},
-    due: __day(q.due), overdue: qWork(q) && q.due < TODAY, planned_hours: __num(pl.hrs, 1), planned_start: __day(pl.s), planned_end: __day(pl.e), running_late: !!pl.late,
+    due: __day(q.due), overdue: qWork(q) && q.due < TODAY, start_date: __day(q.start), planned_hours: __num(pl.hrs, 1), planned_hours_is_default: qHrs(q).def,
+    source: (base.src && SRC_LBL[base.src.kind]) ? base.src.kind : null, source_ref: __str(base.src && base.src.ref), source_label: srcOn(base) ? SRC_LBL[base.src.kind] : null, notes: __str(base.src && base.src.notes), planned_start: __day(pl.s), planned_end: __day(pl.e), running_late: !!pl.late,
     estimator: __person(q.est), brand_rep: __person(p.brandRep), designer: __person(p.designer),
     current_version: q.cur ? {workbook_id: q.cur.id, version_no: q.cur.vno, label: vLabel(q.cur), status: __vStatus(q.cur)} : null}; }
 function __queue(f) { f = f || {};
@@ -50,9 +51,17 @@ function __queue(f) { f = f || {};
   const st = f.status ? String(f.status).trim().toLowerCase() : null;
   const rows = qRows().filter(q => (!who || __same(q.est, who) || (who && q.est.toLowerCase().includes(String(who).toLowerCase())))
     && (!st || q.state === st || String(QSTATE[q.state] || '').toLowerCase() === st)
-    && (!f.due_from || q.due >= f.due_from) && (!f.due_to || q.due <= f.due_to));
+    && (!f.due_from || q.due >= f.due_from) && (!f.due_to || q.due <= f.due_to) && (!f.source || ((baseProj(q.p) || q.p).src || {}).kind === f.source));
   rows.sort((a, b) => String(a.due).localeCompare(String(b.due)));
-  return {today: TODAY, count: rows.length, statuses: Object.values(QSTATE), shows: rows.map(__queueRow)}; }
+  const out = {today: TODAY, count: rows.length, statuses: Object.values(QSTATE), shows: rows.map(__queueRow)};
+  // Closed through close_queue_projects: out of the queue and of capacity, kept in history. No prices here either.
+  if (f.include_closed) { const est = p => p.est && p.est !== 'You' ? p.est : 'Unassigned';
+    const L = PROJ.filter(p => __isShut(p) && !(p.src && p.src.undone) && (!who || __same(est(p), who) || est(p).toLowerCase().includes(String(who).toLowerCase())) && (!f.source || (p.src || {}).kind === f.source) && !st)
+      .sort((a, b) => String(b.closedAt || '').localeCompare(String(a.closedAt || '')));
+    out.closed_count = L.length; out.closed_shows = L.map(p => ({project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show), booth: `${p.w}x${p.d}`, outcome: p.status, closed_date: __day(p.closedAt), note: __str(p.closeNote),
+      estimator: __person(est(p)), brand_rep: __person(p.brandRep), source: (p.src && SRC_LBL[p.src.kind]) ? p.src.kind : null, source_ref: __str(p.src && p.src.ref), has_version: p.wbs.length > 0})); }
+  return out; }
+const __isShut = p => p.status === 'delivered' || p.status === 'cancelled';
 function __capacity() { const lim = isoOf(addDays(TODAY, 13)), all = qRows();
   const people = activeTeam().map(t => { const L = qLoad(t.name), work = all.filter(q => q.est === t.name && qWork(q));
     return {estimator: __person(t.name), role: __str(t.role), active_shows: L.count, planned_hours: __num(L.hrs, 1), capacity_hours: L.cap,
@@ -440,6 +449,145 @@ function __fastLane(ref, meta, a) { const p = __findProject(ref); if (!p) return
       changes: [{line_id: 'p:bigIdea', step: 'project', action: was && was.kind === 'fastlane' ? 'change' : 'add', name: 'Fast Lane ballpark', old: was && was.kind === 'fastlane' ? {low: __cent(was.low), high: __cent(was.high), total: __cent(was.total)} : null, new: {low: __cent(lo), high: __cent(hi), total: __cent(p.bigIdea.total), by_category: p.bigIdea.cats}}],
       skipped: [], unchanged: 0, notes: ['The ballpark shows on the queue, the project page and the Compare step. No workbook lines were made.'].concat(left.length ? [`Left out of the split (the Hub's total has no GC or tax): ${left.join(', ')}.`] : []), total: null}}; }
 
+// ---------- upsert_queue_projects, close_queue_projects: shows in the queue, never a version, never a delete ----------
+// One row per show. A value is written only where nothing a person typed is there: the field is empty, or it still holds what
+// this tool wrote last time (p.src.f). Anything else is left alone and reported as skipped.
+const __STYLE_OF = {'fast lane': 'fastlane', 'fastlane': 'fastlane', 'guaranteed': 'guaranteed', 'revision': 'revision'};
+const __noJob = p => !p.jobno || /^NEW-\d+$/.test(p.jobno);
+const __reqOf = p => p.req && p.req.n === p.wbs.length ? p.req : null;
+const __natural = p => { const q = qOf(Object.create(p, {qov: {value: null}})); return q ? q.state : null; };
+// [field, label, current value, nothing typed there?, write (returns other fields it also set)]
+const __QF = [
+  ['client', 'Client', p => p.client, p => !p.client, (p, v) => { p.client = v; }],
+  ['show_name', 'Show', p => p.show, p => !p.show, (p, v) => { p.show = v; }],
+  ['job_number', 'Job number', p => __noJob(p) ? '' : p.jobno, __noJob, (p, v) => { p.jobno = v; }],
+  ['width_ft', 'Booth width', p => p.w, p => !p.w, (p, v) => { p.w = v; }],
+  ['depth_ft', 'Booth depth', p => p.d, p => !p.d, (p, v) => { p.d = v; }],
+  ['city', 'Show city', p => p.city, p => !p.city, (p, v) => { p.city = v; }],
+  ['venue', 'Venue', p => p.venue, p => !p.venue, (p, v) => { p.venue = v; }],
+  ['show_open', 'Show opens', p => p.showOpen, p => !p.showOpen, (p, v) => { const was = p.showOpen; if (!p.installStart || (was && p.installStart === isoOf(addDays(was, -5)))) p.installStart = isoOf(addDays(v, -5)); p.showOpen = v; }],
+  ['show_close', 'Show closes', p => p.showClose, p => !p.showClose, (p, v) => { p.showClose = v; }],
+  ['estimator', 'Estimator', p => p.est && p.est !== 'You' ? p.est : 'Unassigned', p => !p.est || p.est === 'Unassigned' || p.est === 'You', (p, v) => { p.est = v; }],
+  ['brand_rep', 'Brand rep', p => p.brandRep, p => !p.brandRep, (p, v) => { p.brandRep = v; }],
+  ['p2e_date', 'P2E', p => p.p2e.date, p => !p.p2e.date, (p, v) => { p.p2e.date = v; if (p.p2e.status === 'open') p.p2e.status = 'scheduled'; }],
+  ['due_date', 'Due', p => p.due, p => !p.due, (p, v) => { p.due = v; }],
+  ['pricing_type', 'Pricing', p => (__reqOf(p) || {}).style || '', p => !__reqOf(p), (p, v) => { const r = __reqOf(p); p.req = {style: v, n: p.wbs.length, at: r ? r.at : TODAY}; return r ? null : {start_date: TODAY}; }],
+  ['start_date', 'Start', p => (__reqOf(p) || {}).at || '', p => !__reqOf(p), (p, v) => { const r = __reqOf(p), st = r ? r.style : (qOf(p) || {}).style || 'fastlane'; p.req = {style: st, n: p.wbs.length, at: v}; return r ? null : {pricing_type: st}; }],
+  ['status', 'Status', p => (qOf(p) || {}).state || '', p => !(p.qov && p.qov.n === p.wbs.length) && p.status !== 'hold', (p, v) => { if (v === 'hold') { p.status = 'hold'; return; } if (p.status === 'hold') p.status = 'active'; if (__natural(p) === v) delete p.qov; else p.qov = {state: v, n: p.wbs.length, at: TODAY}; }],
+  ['planned_hours', 'Planned hours', p => +p.planHrs || 0, p => !(+p.planHrs > 0), (p, v) => { p.planHrs = v; }],
+];
+const __qSame = (a, b) => typeof a === 'number' || typeof b === 'number' ? +a === +b : __same(a, b);
+const __qShow = (k, v) => v == null || v === '' || v === 0 ? null : k === 'pricing_type' ? (QSTYLE[v] || {}).name || v : k === 'status' ? QSTATE[v] || v : v;
+const __qHead = p => ({project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show)});
+const __qCand = p => ({...__qHead(p), booth: `${p.w}x${p.d}`, estimator: __person(p.est), status: isOpen(p) ? QSTATE[(qOf(p) || {}).state] || __status(p) : __status(p), has_version: p.wbs.length > 0});
+function __teamName(v) { const s = __str(v); if (!s) return null; if (__same(s, 'Unassigned')) return 'Unassigned';
+  const T = activeTeam().map(t => t.name), hit = T.filter(n => __same(n, s) || __same(__emails[n] || personEmail(n), s)); if (hit.length === 1) return hit[0];
+  const first = T.filter(n => __same(firstName(n), s)); return first.length === 1 ? first[0] : undefined; }
+function __contactName(v) { const s = __str(v); if (!s) return null; const L = ((DIR && DIR.contacts) || []).filter(c => c.active !== false && (__same(c.name, s) || (c.email && __same(c.email, s))));
+  const names = [...new Set(L.map(c => c.name))]; return names.length === 1 ? names[0] : undefined; }
+function __loads() { const m = {}; activeTeam().forEach(t => { const L = qLoad(t.name); m[t.name] = {shows: L.count, hrs: L.hrs, cap: L.cap}; }); return m; }
+function __capEffect(a, b) { const lim = isoOf(addDays(TODAY, 13));
+  return {window: {from: TODAY, to: lim}, note: 'Planned hours against the hours each estimator has in the next two weeks, time off already taken out. No prices.',
+    estimators: Object.keys(b).map(n => { const x = a[n] || {shows: 0, hrs: 0, cap: b[n].cap}, y = b[n], pc = v => v.cap ? Math.round(v.hrs / v.cap * 100) : null;
+      return {estimator: __person(n), shows_before: x.shows, shows_after: y.shows, planned_hours_before: __num(x.hrs, 1), planned_hours_after: __num(y.hrs, 1), capacity_hours: y.cap, percent_booked_before: pc(x), percent_booked_after: pc(y), changed: x.shows !== y.shows || Math.abs(x.hrs - y.hrs) > 0.05}; })}; }
+// What changed at the top level of a show, for the stored change and for its undo.
+function __qDiff(was, p) { const patch = {}, gone = [], keys = [];
+  [...new Set([...Object.keys(was), ...Object.keys(p)])].forEach(k => { const a = k in was, z = k in p; if (a && z && __eq(was[k], p[k])) return;
+    if (z) patch[k] = clone(p[k]); else gone.push(k); keys.push({k, had: a, before: a ? was[k] : null, has: z, after: z ? clone(p[k]) : null}); });
+  return {patch, gone, keys}; }
+function __qFind(r, used) { const live = p => !(p.src && p.src.undone), same = (p, k, v) => __same(p[k], v);
+  if (r.project_id) { const p = PROJ.find(x => x.id === String(r.project_id).trim()); return p ? {p} : {none: `No project has the id ${r.project_id}.`}; }
+  let L = [];
+  if (__str(r.job_number)) { const d = __digits(r.job_number); L = PROJ.filter(p => live(p) && !__noJob(p) && (__same(p.jobno, r.job_number) || (d.length >= 4 && __digits(p.jobno) === d))); }
+  // A show that carries a different job number is a different show.
+  if (!L.length) { L = PROJ.filter(p => live(p) && same(p, 'client', r.client) && same(p, 'show', r.show_name) && (!__str(r.job_number) || __noJob(p)));
+    // The booth size narrows it only where a person, or an earlier sync, gave the show a size.
+    if (L.length > 1 && r.width_ft && r.depth_ft) { const S2 = L.filter(p => +p.w === +r.width_ft && +p.d === +r.depth_ft); if (S2.length) L = S2; }
+    const open = L.filter(isOpen); if (open.length) L = open; }
+  if (L.length > 1) return {many: L};
+  return L.length ? {p: L[0]} : {}; }
+function __upsertQueue(meta, rows) { rows = rows || [];
+  // People first: one wrong name stops the whole call, with the names that would work.
+  const team = activeTeam().map(t => t.name), people = [];
+  for (let i = 0; i < rows.length; i++) { const r = rows[i]; let est = null, rep = null, repNo = null;
+    if (__str(r.estimator)) { est = __teamName(r.estimator); if (est === undefined) return {ok: false, error: `Row ${i + 1}: "${r.estimator}" is not on the estimating team. Valid estimators: ${team.join(', ')}, or Unassigned. Nothing was planned.`}; }
+    if (__str(r.brand_rep)) { rep = __contactName(r.brand_rep); if (rep === undefined) { rep = null; repNo = r.brand_rep; } }
+    people.push({est, rep, repNo}); }
+  const before = __loads(), items = [], undo = [], out = [], used = {}; let nextId = +projNextId().slice(1);
+  rows.forEach((r, i) => { const row = {row: i + 1}, P = people[i], style = r.pricing_type ? __STYLE_OF[String(r.pricing_type).trim().toLowerCase()] : null;
+    const vals = {client: __str(r.client), show_name: __str(r.show_name), job_number: __str(r.job_number), width_ft: +r.width_ft || null, depth_ft: +r.depth_ft || null, city: __str(r.city), venue: __str(r.venue), show_open: __day(r.show_open), show_close: __day(r.show_close),
+      estimator: P.est, brand_rep: P.rep, p2e_date: __day(r.p2e_date), due_date: __day(r.due_date), pricing_type: style, start_date: __day(r.start_date), status: __str(r.status), planned_hours: +r.planned_hours > 0 ? +r.planned_hours : null};
+    const skip = (why, p, extra) => { out.push({...row, action: 'skip', ...(p ? __qHead(p) : {client: vals.client, show: vals.show_name}), reason: why, ...(extra || {})}); };
+    if (!vals.client || !vals.show_name) return skip('A row needs a client and a show name.');
+    const m = __qFind(r, used);
+    if (m.none) return skip(m.none);
+    if (m.many) { out.push({...row, action: 'conflict', client: vals.client, show: vals.show_name, reason: 'More than one show could be this one. Show the person these candidates, and send the row again with the project_id they pick. Do not guess.', candidates: m.many.map(__qCand)}); return; }
+    let p = m.p || null;
+    if (p && used[p.id]) return skip(`Row ${used[p.id]} is the same show. Send one row per show.`, p);
+    if (p) used[p.id] = i + 1;
+    if (p && p.wbs.length) return skip('This show already has a version in the Hub. It is the match, so nothing new is added; change it in the app or with the workbook tools.', p, {matched: __qCand(p)});
+    if (p && !isOpen(p)) return skip(`This show is closed (${__status(p)}). Reopen it in the app before changing it.`, p, {matched: __qCand(p)});
+    const due = vals.due_date || (p ? p.due : null), p2e = vals.p2e_date || (p ? p.p2e.date : null);
+    if (due && p2e && due < p2e) return skip(`The due date ${due} is before the P2E ${p2e}. Fix one of them and send the row again.`, p);
+    if (vals.start_date && due && vals.start_date > due) return skip(`The start date ${vals.start_date} is after the due date ${due}.`, p);
+    // No start given: the show occupies its estimator from the day after the P2E.
+    if (!vals.start_date && vals.p2e_date && !(p && __reqOf(p) && !((p.src || {}).f || {}).start_date)) vals.start_date = isoOf(addDays(vals.p2e_date, 1));
+    const fields = [], kept = [], defaults = [], made = !p; let was = null, f;
+    if (made) { const id = 'p' + (nextId++), d0 = qBiz(vals.p2e_date && vals.p2e_date > TODAY ? vals.p2e_date : TODAY, 7);
+      p = projNew(id, {client: vals.client, show: vals.show_name, city: vals.city || '', venue: vals.venue || '', w: vals.width_ft || 20, d: vals.depth_ft || 20, showOpen: vals.show_open || '', est: vals.estimator || 'Unassigned', due: vals.due_date || d0, brandRep: vals.brand_rep || '', jobno: vals.job_number || ''});
+      f = {width_ft: p.w, depth_ft: p.d, due_date: p.due, estimator: p.est};
+      if (!vals.width_ft || !vals.depth_ft) defaults.push('Booth size not given: 20x20 until someone sets it.');
+      if (!vals.due_date) defaults.push(`Due date not given: ${p.due}, 7 business days out, as New project does in the app.`);
+      if (!vals.estimator) defaults.push('No estimator given: Unassigned.');
+      p.src = {kind: r.source, ref: __str(r.source_ref), notes: __str(r.notes), made: true, by: 'Claude', tool: meta.tool, batch: meta.batch, at: meta.at, f};
+      PROJ.push(p); used[p.id] = i + 1; }
+    else { was = clone(p); f = {...((p.src || {}).f || {})}; }
+    __QF.forEach(([k, label, get, blank, set]) => { const v = vals[k]; if (v == null) return; const cur = get(p);
+      if (__qSame(cur, v)) { if (made || blank(p) || k in f) f[k] = v; return; }
+      if (!made && !blank(p) && !(k in f && __qSame(f[k], cur))) { kept.push({field: k, kept: __qShow(k, cur), offered: __qShow(k, v), reason: 'A person set this in the app, so it is left alone.'}); return; }
+      const more = set(p, v); f[k] = v; if (more) Object.keys(more).forEach(x => { if (!(x in f)) f[x] = more[x]; });
+      if (!made) fields.push({field: k, name: label, before: __qShow(k, cur), after: __qShow(k, v)}); });
+    if (P.repNo) kept.push({field: 'brand_rep', kept: __str(p.brandRep), offered: P.repNo, reason: 'Nobody on the cross-department list has that name or email, so the brand rep was not set.'});
+    if (!made) { const notes = __str(r.notes), ref = __str(r.source_ref), s0 = p.src || {};
+      if (notes && !__same(s0.notes, notes)) fields.push({field: 'notes', name: 'Notes', before: __str(s0.notes), after: notes});
+      if (fields.length) p.src = {...s0, kind: r.source, ref: ref || s0.ref || null, notes: notes || s0.notes || null, made: !!s0.made, by: 'Claude', tool: meta.tool, batch: meta.batch, at: meta.at, f}; }
+    else p.src.f = f;
+    if (made) { items.push({op: 'insert', id: p.id, patch: clone(p), gone: []}); undo.push({id: p.id, op: 'insert', doc: clone(p)});
+      out.push({...row, action: 'create', ...__qHead(p), label_in_queue: SRC_LBL[r.source], new: Object.fromEntries(Object.keys(vals).filter(k => vals[k] != null).map(k => [k, __qShow(k, vals[k])])), ...(defaults.length ? {defaults_used: defaults} : {}), ...(kept.length ? {skipped_fields: kept} : {})}); return; }
+    if (!fields.length) return skip(kept.length ? 'Nothing to change: every field that differs was set by a person in the app.' : 'Already up to date.', p, kept.length ? {skipped_fields: kept} : null);
+    const d = __qDiff(was, p); items.push({op: 'update', id: p.id, patch: d.patch, gone: d.gone}); undo.push({id: p.id, op: 'update', keys: d.keys});
+    out.push({...row, action: 'update', ...__qHead(p), fields, ...(kept.length ? {skipped_fields: kept} : {})}); });
+  const n = a => out.filter(x => x.action === a).length;
+  return {ok: true, batch: true, items, undo, report: {summary: {create: n('create'), update: n('update'), skip: n('skip'), conflict: n('conflict')}, rows: out, capacity_effect: __capEffect(before, __loads()),
+    notes: ['Each new show carries its source label in the queue until a person links it to a project or starts its first version.', 'Nothing is ever deleted. Rows marked conflict or skip were not changed.']}}; }
+function __closeQueue(meta, rows) { rows = rows || []; const before = __loads(), items = [], undo = [], out = [], used = {};
+  rows.forEach((r, i) => { const row = {row: i + 1}, p = __findProject(r.project), base = p ? baseProj(p) || p : null;
+    const skip = why => { out.push({...row, action: 'skip', ...(base ? __qHead(base) : {project: __str(r.project)}), reason: why}); };
+    if (!base) return skip('No project matches that id or job number in this data set.');
+    if (used[base.id]) return skip(`Row ${used[base.id]} is the same show.`); used[base.id] = i + 1;
+    if (!isOpen(base)) return skip(`This show is already closed (${__status(base)}).`);
+    if (!__admin() && base.wbs.length && base.est !== ME.name) return skip(`This show has a version and is ${base.est && base.est !== 'Unassigned' ? 'assigned to ' + base.est : 'not assigned to anyone'}. Only its estimator or an admin can close it.`);
+    const q = qOf(base), was = clone(base), state = q ? QSTATE[q.state] : __status(base);
+    base.status = r.outcome; base.outcome = r.outcome; base.closedAt = r.closed_date; if (__str(r.note)) base.closeNote = __str(r.note); else delete base.closeNote;
+    base.closedBy = {by: 'Claude', tool: meta.tool, batch: meta.batch, at: meta.at, was: was.status};
+    const d = __qDiff(was, base); items.push({op: 'update', id: base.id, patch: d.patch, gone: d.gone}); undo.push({id: base.id, op: 'update', keys: d.keys});
+    out.push({...row, action: 'close', ...__qHead(base), estimator: __person(base.est), was: state, outcome: r.outcome, closed_date: r.closed_date, note: __str(r.note), has_version: base.wbs.length > 0}); });
+  const n = a => out.filter(x => x.action === a).length;
+  return {ok: true, batch: true, items, undo, report: {summary: {close: n('close'), skip: n('skip')}, rows: out, capacity_effect: __capEffect(before, __loads()),
+    notes: ['Closed shows leave the queue and the capacity views and stay in the client\'s history and in reporting. Nothing is deleted; a person can reopen one from its status badge in the app.']}}; }
+// undo_batch for the two tools above. A show the batch added is never deleted: it is closed as cancelled and hidden from matching.
+function __undoQueue(meta, recs) { const bad = [], items = [], out = [];
+  (recs || []).forEach(r => { const p = PROJ.find(x => x.id === r.id); if (!p) { bad.push(`${r.id} (no longer there)`); return; } const was = clone(p), name = `${p.client}, ${p.show}`;
+    if (r.op === 'insert') { if (p.wbs.length) { bad.push(`${name} (a version was started on it)`); return; } if (p.src && p.src.linked) { bad.push(`${name} (a person linked it to a project)`); return; } if (!__eq(p, r.doc)) { bad.push(`${name} (changed since)`); return; }
+      p.status = 'cancelled'; p.outcome = 'undone'; p.closedAt = TODAY; p.src = {...p.src, undone: true};
+      out.push({action: 'remove from the queue', ...__qHead(p), note: 'Kept as a cancelled show, never deleted. An admin can delete it in the app.'}); }
+    else { let n = 0; for (const x of r.keys) { const cur = p[x.k], isAfter = x.has ? (x.k in p && __eq(cur, x.after)) : !(x.k in p), isBefore = x.had ? (x.k in p && __eq(cur, x.before)) : !(x.k in p);
+        if (isAfter) { if (x.had) p[x.k] = clone(x.before); else delete p[x.k]; n++; } else if (!isBefore) { bad.push(`${name} (${x.k} changed since)`); return; } }
+      if (!n) return; out.push({action: 'restore', ...__qHead(p), restored: r.keys.map(x => x.k)}); }
+    const d = __qDiff(was, p); items.push({op: 'update', id: p.id, patch: d.patch, gone: d.gone}); });
+  if (bad.length) return {ok: false, error: `Nothing was undone. These were changed after the batch: ${bad.join('; ')}. Fix them by hand, or leave the batch as it is.`};
+  return {ok: true, batch: true, items, undo: [], report: {summary: {undone: out.length}, rows: out, notes: ['Nothing was deleted.']}}; }
+
 // ---------- undo_batch ----------
 function __undoWorkbook(w, meta, recs) { return __run(w, meta, ctx => { const bad = [];
   recs.forEach(r => { if (r.key.startsWith('x:')) return; if (r.key === 's:secs') { if (!__eq(secList(), r.after)) bad.push('Booth sections'); return; }
@@ -549,6 +697,7 @@ return {
   planMeeting: (a, meta, m) => { const w = __findWorkbook(a); return w ? __saveMeeting(w, meta, m) : null; },
   planPre: (a, meta, P) => { const w = __findWorkbook(a); return w ? __importPre(w, meta, P) : null; },
   planFastLane: __fastLane,
+  planQueue: __upsertQueue, planClose: __closeQueue, planQueueUndo: __undoQueue,
   planUndo: (table, id, meta, recs) => table === 'projects' ? __undoProject(id, meta, recs) : (WBK[id] ? __undoWorkbook(WBK[id], meta, recs) : {ok: false, error: 'That version is no longer there.'}),
   aiOpen: a => { const w = __findWorkbook(a); return w ? aiOpen(w).map(s => s.key) : []; },
   // What a person does in the app, run through the app's own functions (for the tests; no tool calls these).

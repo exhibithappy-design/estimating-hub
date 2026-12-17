@@ -62,6 +62,7 @@ const open = (me: string): Promise<HubEngine> =>
   startEngine(TODAY, { [STORE_KEY]: saved, [ME_KEY]: me });
 const good = (p: Plan | null) => {
   if (!p?.ok) throw new Error(p ? p.error : "no version");
+  if ("batch" in p) throw new Error("a change to one record was expected");
   return p;
 };
 const changes = (p: Plan | null) => good(p).report["changes"] as Doc[];

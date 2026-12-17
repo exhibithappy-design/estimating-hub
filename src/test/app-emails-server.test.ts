@@ -1,6 +1,6 @@
 // The server side of the app's emails, run against made-up rows: who is sent what, that an
 // event is told once, and that nobody but Alex is emailed while that rule holds.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 
 type Row = Record<string, unknown>;
 const db: Record<string, Row[]> = {};
@@ -177,6 +177,10 @@ describe("the app's emails, from the server", () => {
   });
 
   it("client confirmed: estimator, brand rep and account manager; never the client", async () => {
+    // The room in this test is valid until Dec 15 2026; the check runs on a day before that.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T20:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
     expect((await clientConfirmed(SLUG, "")).why).toBe("nothing confirmed");
     (db["rooms"]?.[0] as Row)["confirmed"] = {
       sel: { s1: "o2" },

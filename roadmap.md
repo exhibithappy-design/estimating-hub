@@ -1,3 +1,13 @@
+# Dec 17: queue sync through Claude, capacity defaults, out of office on the public page
+
+- [x] Two new tools: add or update queue shows (up to 50, preview first, never overwrites a person's field, never a duplicate, conflicts returned), and close shows as delivered or cancelled. Undo by batch. No delete.
+- [x] Queue: source label, planned hours per show with "default hours", link prompt when the same show is made in the app. Settings > Capacity defaults (admin), all values at 0 with a banner.
+- [x] list_queue: source, start date, default-hours flag, closed shows, source filter.
+- [x] Public capacity page: Out badge with dates, shaded out days, "N of M estimators available" line.
+- [x] Checked: 296 tests; in the app as Alex with Sample data on and saving blocked; both tools end to end on practice data as Alex (preview, save, audit line, close, undo), the one test row removed afterwards.
+- [ ] Waiting on Alex: set the nine default hours; answer what "available" means and who may close a priced show; publish.
+- [ ] Not checked: the tools called from Claude itself, an estimator (not an admin) saving a show for someone else on live data, any save on live data (by rule).
+
 # Dec 15: public capacity page clean-up (Alex's 11 notes)
 
 - [x] Wider count tiles, no hours anywhere on the public page, logo in the page, no top bar, no Updated line, small Sample data mark, list without inner scroll and grouped by status or estimator, calendar without Next two weeks, Gantt names inside their column, styled hover card, page follows the Hub while open.

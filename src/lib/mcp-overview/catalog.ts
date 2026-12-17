@@ -40,7 +40,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       read(
         "list_queue",
         "List the estimating queue",
-        "Shows in estimating right now, soonest due first, with status, due date, planned hours, estimator and brand rep. Never returns prices.",
+        "Shows in estimating right now, soonest due first, with status, start and due date, planned hours, estimator, brand rep and where the entry came from. Can include delivered and cancelled shows. Never returns prices.",
       ),
       read(
         "get_project",
@@ -140,6 +140,24 @@ export const TOOL_GROUPS: ToolGroup[] = [
         "undo_batch",
         "Undo one batch",
         "Reverses one saved change in full. Refused if a person has edited one of those lines since.",
+      ),
+    ],
+  },
+  {
+    id: "sync",
+    title: "Keeping the queue current",
+    about:
+      "For shows that are on the whiteboard or in the P2E channel before anyone has made them in the Hub. Preview first, saved only after a yes, never deleted.",
+    tools: [
+      write(
+        "upsert_queue_projects",
+        "Add or update queue shows",
+        "Adds shows to the queue, or updates shows that have no version yet, from the P2E channel or a photo of the whiteboard, up to 50 at once. Never overwrites what a person typed and never makes a duplicate.",
+      ),
+      write(
+        "close_queue_projects",
+        "Close queue shows",
+        "Marks shows delivered or cancelled so they leave the queue and capacity. They stay in the client's history. Nothing is deleted.",
       ),
     ],
   },

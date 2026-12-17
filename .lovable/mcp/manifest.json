@@ -12,14 +12,14 @@
   "mcp": {
     "server": {
       "name": "exhibit-happy-estimating-hub",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "title": "Exhibit Happy | Estimating Hub"
     },
     "tools": [
       {
         "name": "list_queue",
         "title": "List the estimating queue",
-        "description": "Shows in estimating right now, soonest due first: pricing type (Fast Lane, Guaranteed, Revision), status, P2E, due date, planned hours, estimator and brand rep. Use it for \"what's in the queue\", \"what is Naomi working on\" or \"what's due this week\". Filter by estimator, status or due date range. It never returns prices; use get_summary for those.",
+        "description": "Shows in estimating right now, soonest due first: pricing type (Fast Lane, Guaranteed, Revision), status, P2E, start and due date, planned hours (and whether they are a default nobody has adjusted), estimator, brand rep, and for a show Claude added from outside the Hub its source (whiteboard, p2e_channel, manual) and source_ref. With include_closed it also returns shows closed as delivered or cancelled, with their closed_date. Call it before upsert_queue_projects to see what is already there. Use it for \"what's in the queue\", \"what is Naomi working on\" or \"what's due this week\". Filter by estimator, status or due date range. It never returns prices; use get_summary for those.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -53,6 +53,19 @@
               "description": "Latest due date, YYYY-MM-DD.",
               "type": "string",
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "source": {
+              "description": "Only shows that upsert_queue_projects added or updated from this source.",
+              "type": "string",
+              "enum": [
+                "whiteboard",
+                "p2e_channel",
+                "manual"
+              ]
+            },
+            "include_closed": {
+              "description": "true: also return delivered and cancelled shows (closed_shows), with closed_date and outcome. Default false.",
+              "type": "boolean"
             },
             "dataset": {
               "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
@@ -1489,7 +1502,7 @@
       {
         "name": "undo_batch",
         "title": "Undo one batch",
-        "description": "Reverse one saved batch from a write tool, by the batch_id it returned: its lines are removed or put back as they were. Use it when the person says a load or change was wrong. It is refused, and nothing changes, if anyone edited one of those lines since; accepting a line does not count as editing it. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
+        "description": "Reverse one saved batch from a write tool, by the batch_id it returned: its lines are removed or put back as they were. Use it when the person says a load or change was wrong. It is refused, and nothing changes, if anyone edited one of those lines since; accepting a line does not count as editing it. For a batch from upsert_queue_projects or close_queue_projects it puts each show's fields back; a show that batch added is closed as cancelled, never deleted. Two steps: call it first without dry_run to get the exact changes and a preview_id, show them to the person, and only after they agree call it again with the same arguments, dry_run false and that preview_id. A preview lasts 15 minutes and is refused if the version changed meanwhile. Drafts only; only the show's estimator or an admin.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -1527,6 +1540,250 @@
           },
           "required": [
             "batch_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "upsert_queue_projects",
+        "title": "Add or update queue shows",
+        "description": "Keep the estimating queue current from outside the Hub: add shows that are not in it yet, or update shows that have no version yet, from the P2E Zoom channel, a photo of the estimating whiteboard, or what the person tells you. Up to 50 shows in one call, so a whole sync is one preview. Each row is matched to an existing show by job number first, then by client, show name and booth size. If more than one show could match, the row comes back as a conflict with the candidates and is not changed: show the candidates to the person and resend that row with the project_id they choose. Never resolve a conflict by guessing. A show that already has a version comes back as the match and is skipped, so a duplicate is never made. A field a person typed or edited in the app is never overwritten; it comes back under skipped_fields. A new show carries a From P2E channel, From whiteboard or Manual label in the queue until a person links it to a project or starts pricing it. Anyone on the estimating team and any admin can use it. This tool never deletes; use close_queue_projects to take a show out of the queue. Two steps, always: call it first without dry_run. It saves nothing and returns, for every row, exactly what would happen (create, update with each field's before and after, skip with the reason, or conflict with the candidates), plus the effect on each estimator's next two weeks. Show the person those exact changes and wait for their go. Only then call it again with the same arguments, dry_run false and the preview_id. A preview lasts 15 minutes and is refused if one of those shows changed meanwhile. It never deletes anything; each save returns a batch_id that undo_batch can reverse.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "projects": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "description": "Only after a dry run returned a conflict for this row: the project_id of the candidate the person picked.",
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Client name, as the team writes it."
+                  },
+                  "show_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Show name, for example CES 2027."
+                  },
+                  "job_number": {
+                    "description": "Job number, when one exists. Matched first.",
+                    "type": "string"
+                  },
+                  "width_ft": {
+                    "description": "Booth width in feet.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "depth_ft": {
+                    "description": "Booth depth in feet.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "city": {
+                    "description": "Show city as \"City, ST\", for example \"Las Vegas, NV\".",
+                    "type": "string"
+                  },
+                  "venue": {
+                    "type": "string"
+                  },
+                  "show_open": {
+                    "description": "YYYY-MM-DD.",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "show_close": {
+                    "description": "YYYY-MM-DD.",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "estimator": {
+                    "description": "Name or work email of someone on the estimating team, or \"Unassigned\". A name that is not on the team stops the call with the list of valid names; it never creates a person.",
+                    "type": "string"
+                  },
+                  "brand_rep": {
+                    "description": "Name or work email of someone on the Hub's cross-department list.",
+                    "type": "string"
+                  },
+                  "pricing_type": {
+                    "type": "string",
+                    "enum": [
+                      "Fast Lane",
+                      "Guaranteed",
+                      "Revision"
+                    ]
+                  },
+                  "status": {
+                    "description": "queued, progress (in progress), design (coming from design), client (with client) or hold (on hold). Left out, a new show is queued.",
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "progress",
+                      "design",
+                      "client",
+                      "hold"
+                    ]
+                  },
+                  "p2e_date": {
+                    "description": "P2E meeting date, YYYY-MM-DD.",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "start_date": {
+                    "description": "When pricing starts, YYYY-MM-DD. Left out, the show occupies its estimator from the day after the P2E through the due date.",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "due_date": {
+                    "description": "YYYY-MM-DD. A due date earlier than the P2E date is refused for that row.",
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "planned_hours": {
+                    "description": "Hours of pricing this show needs. Left out, the Hub uses its default for the pricing type and booth size, and marks the show as using default hours.",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "whiteboard",
+                      "p2e_channel",
+                      "manual"
+                    ],
+                    "description": "Where this row came from: a photo of the estimating whiteboard, the P2E Zoom channel, or the person telling you."
+                  },
+                  "source_ref": {
+                    "description": "Where exactly, for example the Zoom message id or the photo's date.",
+                    "type": "string"
+                  },
+                  "notes": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "client",
+                  "show_name",
+                  "source"
+                ],
+                "additionalProperties": false
+              },
+              "description": "One entry per show, 50 at most."
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "projects"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "close_queue_projects",
+        "title": "Close queue shows",
+        "description": "Move shows out of the active queue and out of capacity without deleting them: each is marked delivered or cancelled with the day it closed. Closed shows stay in the client's history and in reporting, and list_queue returns them with include_closed. Use it when the whiteboard or the P2E channel shows a job is done or dropped. A show nobody has started a version on can be closed by anyone on the estimating team or an admin; a show that has a version can be closed only by its estimator or an admin, and otherwise comes back as skipped with the reason. A row that matches no show is skipped, never guessed. There is no delete tool: nothing here or anywhere else removes a show. Two steps, always: call it first without dry_run. It saves nothing and returns, for every row, exactly what would happen (create, update with each field's before and after, skip with the reason, or conflict with the candidates), plus the effect on each estimator's next two weeks. Show the person those exact changes and wait for their go. Only then call it again with the same arguments, dry_run false and the preview_id. A preview lasts 15 minutes and is refused if one of those shows changed meanwhile. It never deletes anything; each save returns a batch_id that undo_batch can reverse.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "projects": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Project id (for example p101) or job number."
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "delivered",
+                      "cancelled"
+                    ],
+                    "description": "delivered: the pricing went out and the work is done. cancelled: it is not happening."
+                  },
+                  "closed_date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "The day it was delivered or cancelled, YYYY-MM-DD."
+                  },
+                  "note": {
+                    "description": "One line on why, kept with the show.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "outcome",
+                  "closed_date"
+                ],
+                "additionalProperties": false
+              },
+              "description": "One entry per show to close, 50 at most."
+            },
+            "dry_run": {
+              "description": "Leave out or true: show what would change and save nothing. false: save it, and then preview_id is required.",
+              "type": "boolean"
+            },
+            "preview_id": {
+              "description": "The preview_id the dry run returned. Needed with dry_run false; the other arguments must be the same as in the dry run.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "projects"
           ],
           "additionalProperties": false
         },
