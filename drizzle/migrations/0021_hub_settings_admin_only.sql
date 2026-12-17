@@ -1,0 +1,2 @@
+CREATE POLICY "Hub settings are admin maintained" ON public.settings AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (key <> 'eh-hub-cfg' OR (SELECT public.is_admin()));
+CREATE POLICY "Hub settings changes are admin maintained" ON public.settings AS RESTRICTIVE FOR UPDATE TO authenticated USING (key <> 'eh-hub-cfg' OR (SELECT public.is_admin())) WITH CHECK (key <> 'eh-hub-cfg' OR (SELECT public.is_admin()));

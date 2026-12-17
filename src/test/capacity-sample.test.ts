@@ -63,7 +63,7 @@ describe("the share box and the Unassigned mark", () => {
 
   it("offers live shows or sample data, each with its own permanent address", () => {
     expect(source).toContain("[['live','Live shows'],['sample','Sample data']]");
-    expect(source).toContain("const capSrc = () => S.capsrc || (DMODE==='clean' ? 'live' : 'sample');");
+    expect(source).toContain("S.capsrc || (DMODE==='clean' ? 'live' : 'sample');");
     expect(source).toContain("/capacity${src==='sample'?'?sample=true':''}");
   });
 

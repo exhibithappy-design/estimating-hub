@@ -1075,11 +1075,11 @@ function tbar(){ let crumbs = [];
   else { const g = HOME_GROUPS.find(x=>x[2].includes(S.page)); crumbs = [[g?g[0]:'Work', null], [esc((HOME_PAGES.find(p=>p[0]===S.page)||[0,''])[1]), null]]; }
   const on = DMODE==='sample';
   return `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(([t,on2],i)=>`${i?'<span class="sep">/</span>':''}${on2?`<button class="linkbtn" onclick="${on2}">${t}</button>`:`<span class="${i===crumbs.length-1?'cur':''}">${t}</span>`}`).join('')}</nav>
-    <div class="tright">${timerChip()}<span class="seedgrp"><button class="seedsw" role="switch" aria-checked="${on}" onclick="dataSwap('${on?'clean':'sample'}')" title="${on?'Sample clients and shows are showing. Switch off for a clean slate.':'Clean slate. Switch on to show the sample clients and shows.'}"><span class="sw ${on?'on':''}"><i></i></span><span>Sample data</span></button>${on?`<button class="seedrst" aria-label="Reset" title="Put the practice shows back the way they started" onclick="resetAll()">${ico('reset')}</button>`:''}</span>${SAVE.status==='local-only'?`<span class="saved bad">Not saved: browser storage is full</span>`:''}</div>`; }
+    <div class="tright">${timerChip()}${hubCfg().hideSample?'':`<span class="seedgrp"><button class="seedsw" role="switch" aria-checked="${on}" onclick="dataSwap('${on?'clean':'sample'}')" title="${on?'Sample clients and shows are showing. Switch off for a clean slate.':'Clean slate. Switch on to show the sample clients and shows.'}"><span class="sw ${on?'on':''}"><i></i></span><span>Sample data</span></button>${on?`<button class="seedrst" aria-label="Reset" title="Put the practice shows back the way they started" onclick="resetAll()">${ico('reset')}</button>`:''}</span>`}${SAVE.status==='local-only'?`<span class="saved bad">Not saved: browser storage is full</span>`:''}</div>`; }
 // Switching Sample data (Dec 13 2026, second pass): nothing leaves the screen. The other set is drawn in place, without the
 // page entrance, and only the parts that differ from what was showing fade in (.dsin). Headings, tabs and buttons that are the
 // same in both sets do not move or blink. During a tour and with reduced motion the swap is immediate.
-function dataSwap(mode){ if (mode===DMODE) return;
+function dataSwap(mode){ if (mode===DMODE || (mode==='sample' && hubCfg().hideSample)) return;
   const quiet = TOUR || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ids = ['hdr','top','main'], old = quiet ? null : ids.map(id=>{ const el = document.getElementById(id); return el ? el.cloneNode(true) : null; });
   const sx = window.scrollX, sy = window.scrollY;
@@ -1502,7 +1502,7 @@ function putNotes(key, arr){ const v = arr.length ? arr : null;
   if (key.startsWith('o:')) { const o = getPath(W, key.slice(2)); if (!o) return; if (v) o.note = v; else delete o.note; }
   else { W.lnotes = W.lnotes || {}; if (v) W.lnotes[key] = v; else delete W.lnotes[key]; } }
 function addNote(key, text){ const t = String(text||'').trim(); if (!t || lock()) return; const L = notesOf(key).map(n=>({id:n.id||Math.random().toString(36).slice(2,8), ...n}));
-  L.push({id:Date.now().toString(36), t, by:ME.name, at:TODAY}); putNotes(key, L); S.npDraft = ''; commit();
+  L.push({id:Date.now().toString(36), t, by:ME.name, at:TODAY}); putNotes(key, L); S.npDraft = ''; commit(); render();   // drawn at once, so the note is on its line, in Line notes and on its flag without waiting
   setTimeout(()=>{ const el = document.querySelector('.nthread'); if (el) el.scrollTop = el.scrollHeight; }, 30); }
 function delNote(key, id){ const L = notesOf(key).filter(n=>(n.id||'')!==id); putNotes(key, L); commit(); }
 function editNote(key, id, text){ const t = String(text||'').trim(); const L = notesOf(key).map(n=>(n.id||'')===id ? {...n, t, edited:TODAY} : n).filter(n=>n.t); putNotes(key, L); S.npEdit = null; commit(); }
@@ -1700,7 +1700,7 @@ function lineEdits(R){ const out = []; const tabOf = k => NOTE_TAB[k.split(':')[
     if (parts.length) out.push({k:'sh:'+ix, where:l.sku, tab:'steelhead-items', what:parts.join(', '), clr:`['uc','ur','uh'].forEach(f=>delete W.items[${ix}][f]);commit()`}); });
   return out; }
 function jobRates(R, inM){ const L = latest(), base = rcData(W.rcv), ro = lock(); const go0 = W.gOv||{}; const nG = Object.keys(go0).length, LE = lineEdits(R);
-  const groups = {}; base.global.forEach(g=>{ (groups[g.grp||'general'] = groups[g.grp||'general'] || []).push(g); });
+  const groups = {}; base.global.filter(g=>g.k!=='rc_review_days').forEach(g=>{ (groups[g.grp||'general'] = groups[g.grp||'general'] || []).push(g); });
   const tabs = [...(LE.length?[['lines', `Lines edited`, LE.length]]:[]), ...Object.entries(groups).map(([k,list])=>[k, GRP_NAMES[k]||k, list.filter(g=>go0[g.k]!=null).length])];
   const cur = tabs.some(t=>t[0]===S.jrt) ? S.jrt : tabs[0][0];
   const fmtv = v => +(+v).toFixed(5);
@@ -2095,9 +2095,9 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
   </div>
   <div class="toolbar"><span title="A judgment call, not a formula: dense, intricate builds like Cox, myQ, double decks, or heavy client product. Adds to install hours.">${wC('idd.complex', W.idd.complex, `Complex build (+${pct(gv(R.RC,'complex_uplift'))} install)`)}</span><span class="lbl">Booth sq ft for install hrs</span><span class="w100">${wO('idd.sqft', W.idd.sqft??'', String(R.sqft))}</span><span class="lbl">Genie days</span><span class="w80">${wN('idd.genie', W.idd.genie)}</span><span class="lbl" title="Applies to install, show run, and Genie lines. Dismantle is never taxed.">Labor tax %</span><span class="w80">${cellN('idd.tax', W.idd.tax??'', `setW('idd.tax', this.value, 'o')`, String(R.id.cityTax||0))}</span>${W.idd.tax!=null&&W.idd.tax!==''&&R.id.cityTax?`<button class="linkbtn sm" onclick="setW('idd.tax','','o')" title="Use the ${esc(r.city)} rate on the rate card">City rate</button>`:''}<span class="tgrp"><span class="lbl">Rates</span><span class="w180">${selIn('idd.city', W.idd.city||'', [['',`From show city (${R.city.id})`], ...R.RC.id_rates.map(r=>[r.city, r.city])], `setW('idd.city', this.value||null, 't')`)}</span></span></div></div>
   <div class="tw"><table><thead><tr><th>Day</th><th>Type</th><th>Date</th><th class="r">ST people</th><th class="r">ST hrs</th><th class="r">OT people</th><th class="r">OT hrs</th><th class="r">Person-hrs</th><th class="r">Cost</th><th title="Install and show run are taxed. Dismantle never is.">Taxed</th><th></th></tr></thead><tbody>
-    ${R.sched.map((d,i)=>{ const st=(+d.stP||0)*(+d.stH||0), ot=(+d.otP||0)*(+d.otH||0); return `<tr><td class="mut">${i+1}</td>
+    ${R.sched.map((d,i)=>{ const st=(+d.stP||0)*(+d.stH||0), ot=(+d.otP||0)*(+d.otH||0); const dw = d.date ? new Date(d.date+'T12:00:00') : null, wk = !!dw && (dw.getDay()===0 || dw.getDay()===6), dlab = dw ? fmtD(dw).replace(',','') : 'No date'; return `<tr class="${wk?'idwk':''}"><td class="mut">${i+1}</td>
       <td class="w130">${selIn('day.'+i+'.kind', d.kind, ['Install','Show run','Dismantle'], `setDay(${i},'kind',this.value)`)}</td>
-      <td class="w150">${dateIn('day.'+i+'.date', d.date, v=>setDay(i,'date',v))}</td>
+      <td class="iddc"><span class="iddw"><span class="iddow${wk?' wk':''}"${wk?' title="Weekend. Check the overtime columns."':''}>${dlab}</span>${dateIn('day.'+i+'.date', d.date, v=>setDay(i,'date',v))}</span></td>
       ${['stP','stH','otP','otH'].map(f=>`<td class="r w80">${cellN('day.'+i+'.'+f, d[f], `setDay(${i},'${f}',this.value)`)}</td>`).join('')}
       <td class="r num">${(st+ot).toFixed(1)}</td><td class="r num">${money(st*r.st+ot*r.ot)}</td><td>${d.kind==='Dismantle'?'<span class="mut sm">No</span>':chkIn('day.'+i+'.tax', idTaxed(d), `setDay(${i},'tax',this.checked)`, '')}</td><td class="actc"><span class="actw"><span class="racts">${lock()?'':`<button class="icon-btn del" title="Remove day" aria-label="Remove day" onclick="delDay(${i})">${ico('trash')}</button>`}</span></span></td></tr>`; }).join('')}
     <tr class="tot"><td colspan="7">${R.id.custom?'Your schedule':'Suggested schedule'}${W.idd.genie?` + ${W.idd.genie} genie days`:''}</td><td class="r num">${R.id.ph.toFixed(1)}</td><td class="r num">${money(R.id.cost)}</td><td></td><td></td></tr>
@@ -2299,6 +2299,10 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
 
 };
 
+// A note on a flagged Steelhead item shows on its flag, with the note button beside Clear (beta feedback, Dec 2026).
+const flKey = e => e.ix!=null && e.tab==='steelhead-items' && W.items[e.ix] ? 'o:items.'+e.ix : null;
+function flNote(e){ const k = flKey(e); if (!k) return ''; const L = notesOf(k); if (!L.length) return ''; const n = L[L.length-1];
+  return `<span class="flnote">${ico('note')}<span><b>${esc(n.by)}</b> ${esc(n.t)}${L.length>1?` <i>+${L.length-1} more</i>`:''}</span></span>`; }
 function drawerWb(R, EX){
   if (!S.drawer) return '';
   let body='';
@@ -2307,8 +2311,8 @@ function drawerWb(R, EX){
     body = `<h2>Flags${EX.length?` <span class="flcount">${EX.length}</span>`:''}</h2><p class="mut" style="margin:0">Things to check before this version goes out. Fix it on its step, or clear the flag when it is fine as it is.</p>
     ${EX.length?`<div class="fllist" role="list">${TABS.map(t=>t[0]).filter(id=>EX.some(e=>e.tab===id)).map(id=>{ const L = EX.filter(e=>e.tab===id);
       return `<section class="flgrp"><header><b>${esc(tabName(id))}</b><span class="flgn">${L.length}</span><button class="linkbtn sm" onclick="S.drawer=null;go('${id}')">Go to step ${ico('next')}</button></header>
-        ${L.map(e=>`<div class="flrow" role="listitem"><div class="flm"><b>${e.kind}</b><span class="num">${esc(e.detail)}</span></div>
-          <div class="flacts">${e.act==='build'&&!ro?`<button class="btn sm" onclick="toBuild('${A(e.key)}',${e.ix})">Make it a New Build item</button>`:''}${e.act==='rates'?`<button class="btn sm" onclick="openRc('freight_lanes')">Open freight lanes</button>`:''}${e.gap?`<button class="btn sm icb flgap" aria-label="Report data gap" data-tip="Report data gap" onclick="dhOpen(${EX.indexOf(e)})">${ico('gap')}</button>`:''}${ro?'':`<button class="btn sm flclr" title="It is fine as it is. The flag goes away for this version." onclick="W.reviewed['${A(e.key)}']=1;commit()">${ico('check')} Clear</button>`}</div></div>`).join('')}</section>`; }).join('')}</div>`
+        ${L.map(e=>`<div class="flrow" role="listitem"><div class="flm"><b>${e.kind}</b><span class="num">${esc(e.detail)}</span>${flNote(e)}</div>
+          <div class="flacts">${flKey(e)?noteBtn(flKey(e), W.items[e.ix].desc||W.items[e.ix].sku||''):''}${e.act==='build'&&!ro?`<button class="btn sm" onclick="toBuild('${A(e.key)}',${e.ix})">Make it a New Build item</button>`:''}${e.act==='rates'?`<button class="btn sm" onclick="openRc('freight_lanes')">Open freight lanes</button>`:''}${e.gap?`<button class="btn sm icb flgap" aria-label="Report data gap" data-tip="Report data gap" onclick="dhOpen(${EX.indexOf(e)})">${ico('gap')}</button>`:''}${ro?'':`<button class="btn sm flclr" title="It is fine as it is. The flag goes away for this version." onclick="W.reviewed['${A(e.key)}']=1;commit()">${ico('check')} Clear</button>`}</div></div>`).join('')}</section>`; }).join('')}</div>`
       :`<div class="flempty">${ico('check')}<span><b>No flags.</b> Nothing to check on this version.</span></div>`}
     ${nClr && !ro ? `<p class="flfoot mut sm">${nClr} flag${nClr===1?'':'s'} cleared on this version. <button class="linkbtn sm" onclick="W.reviewed={};commit()">Bring them back</button></p>` : ''}`; }
   if (S.drawer==='item') body = itemDrawer(R);
@@ -4946,16 +4950,46 @@ async function readGlossary(input){ const f = input.files && input.files[0]; if 
     return {name, headers, data, sku, desc, use: sku>=0 && desc>=0 && !/naming|open items|flags/i.test(name)}; });
   S.gloss = {file:f.name, sheets}; S.modal = 'gloss'; render(); }
 function glossModal(){ if (S.modal!=='gloss' || !S.gloss) return ''; const G = S.gloss; const opts = sh => sh.headers.map((h,i)=>[String(i), h]);
+  if (G.conf) return modalShell('Check these items before importing', glConfBody(), true);
   const sample = sh => sh.sku>=0 && sh.desc>=0 ? sh.data.slice(0,2).map(r=>`${esc(r[sh.sku])} &#8594; ${esc(r[sh.desc])}`).join('<br>') : 'Pick both columns';
   return modalShell('Import the proposal glossary', `<p class="mut" style="margin:0 0 12px">${esc(G.file)}. Pick the item number column and the client-facing name column on each tab. Tabs that are notes or flags are left out.</p>
     <div class="glist">${G.sheets.map((sh,si)=>`<div class="gsheet ${sh.use?'':'off'}"><label class="chk"><input type="checkbox" data-k="gl.${si}" ${sh.use?'checked':''} onchange="S.gloss.sheets[${si}].use=this.checked;render()"><span><b>${esc(sh.name)}</b> <span class="mut sm">${sh.data.length} rows</span></span></label>
       ${sh.use?`<div class="kv2"><span class="lbl">Item #</span>${selIn('gs'+si, String(sh.sku), opts(sh), `S.gloss.sheets[${si}].sku=+this.value;render()`)}<span class="lbl">Client-facing name</span>${selIn('gd'+si, String(sh.desc), opts(sh), `S.gloss.sheets[${si}].desc=+this.value;render()`)}</div><p class="mut sm" style="margin:6px 0 0">${sample(sh)}</p>`:''}</div>`).join('')}</div>
     <div class="row-a" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.modal=null;render()">Cancel</button><button class="btn primary" onclick="applyGlossary()">Import into the draft</button></div>`, true); }
-function applyGlossary(){ const out = []; S.gloss.sheets.filter(s=>s.use && s.sku>=0 && s.desc>=0).forEach(sh=>sh.data.forEach(r=>{ let sku = String(r[sh.sku]).trim(); const name = String(r[sh.desc]).trim(); if (!sku || !name) return; if (!sku.startsWith('#')) sku = '#'+sku; out.push({sku, name, tab:sh.name}); }));
+// Import conflicts (beta feedback, Dec 2026): a row whose item number is new but whose name matches an item we already have, under a
+// number the file no longer carries, is never imported on its own. A person picks, row by row: update the item, add a new one, or skip.
+const glNorm = v => String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function glConflicts(out, gloss, inv){ const inc = new Set(out.map(g=>normSku(g.sku))), known = new Set([...gloss, ...inv].map(x=>normSku(x.sku))), used = new Set(), res = [];
+  const olds = [...gloss.map(g=>({sku:g.sku, name:g.name, from:'glossary'})), ...inv.map(x=>({sku:x.sku, name:x.name, from:'inventory'}))].filter(o=>glNorm(o.name) && !inc.has(normSku(o.sku)));
+  out.forEach((g,ix)=>{ if (known.has(normSku(g.sku))) return; const k = glNorm(g.name); if (!k) return;
+    const o = olds.find(x=>!used.has(normSku(x.sku)) && glNorm(x.name)===k); if (o) { used.add(normSku(o.sku)); res.push({ix, sku:g.sku, name:g.name, old:o, pick:''}); } });
+  return res; }
+// What the import leaves behind, given the picks. Pure: returns the new glossary, the item numbers to change in inventory, and the counts.
+function glResolve(out, conf, gloss){ const drop = new Set(), keep = [], renum = [], n = {update:0, add:0, skip:0};
+  conf.forEach(c=>{ const old = gloss.find(g=>normSku(g.sku)===normSku(c.old.sku)); n[c.pick] = (n[c.pick]||0) + 1;
+    if (c.pick==='skip') { drop.add(c.ix); if (old) keep.push(old); }
+    else if (c.pick==='add') { if (old) keep.push(old); }
+    else renum.push({from:c.old.sku, to:c.sku}); });
+  return {glossary: out.filter((g,ix)=>!drop.has(ix)).concat(keep), renum, n}; }
+function glRows(){ const out = []; S.gloss.sheets.filter(s=>s.use && s.sku>=0 && s.desc>=0).forEach(sh=>sh.data.forEach(r=>{ let sku = String(r[sh.sku]).trim(); const name = String(r[sh.desc]).trim(); if (!sku || !name) return; if (!sku.startsWith('#')) sku = '#'+sku; out.push({sku, name, tab:sh.name}); })); return out; }
+function glPick(i, v){ const C = S.gloss.conf; if (i==null) C.forEach(c=>{ c.pick = v; }); else C[i].pick = v; render(); }
+function applyGlossary(){ const out = glRows();
   if (!out.length) { toast('Nothing to import. Check the columns.'); return; }
-  const inv = new Set(RCS.draft.inventory.map(i=>normSku(i.sku))); const hit = out.filter(g=>inv.has(normSku(g.sku))).length;
-  RCS.draft.glossary = out; RCS.log.unshift({when:new Date().toISOString(), table:'glossary', row:S.gloss.file, field:'', from:null, to:`${out.length} names`});
-  S.modal = null; S.gloss = null; S.rq = ''; scheduleSave(); render(); toast(`${out.length} names imported. ${hit} match items in the inventory. Publish the rate card to make them live.`); }
+  if (!S.gloss.conf) { const C = glConflicts(out, RCS.draft.glossary||[], RCS.draft.inventory||[]); if (C.length) { S.gloss.conf = C; render(); return; } }
+  const C = S.gloss.conf || []; if (C.some(c=>!c.pick)) { toast('Pick what to do with each row first.'); return; }
+  const res = glResolve(out, C, RCS.draft.glossary||[]), when = new Date().toISOString();
+  res.renum.forEach(r=>{ const it = RCS.draft.inventory.find(x=>normSku(x.sku)===normSku(r.from)); if (it && !RCS.draft.inventory.some(x=>normSku(x.sku)===normSku(r.to))) { it.sku = r.to; RCS.log.unshift({when, table:'inventory', row:it.name||r.to, field:'sku', from:r.from, to:r.to}); } });
+  const inv = new Set(RCS.draft.inventory.map(i=>normSku(i.sku))); const hit = res.glossary.filter(g=>inv.has(normSku(g.sku))).length;
+  RCS.draft.glossary = res.glossary; RCS.log.unshift({when, table:'glossary', row:S.gloss.file, field:'', from:null, to:`${res.glossary.length} names`});
+  S.modal = null; S.gloss = null; S.rq = ''; scheduleSave(); render(); toast(`${res.glossary.length} names imported. ${hit} match items in the inventory.${C.length?` ${res.n.update} updated, ${res.n.add} added as new, ${res.n.skip} skipped.`:''} Publish the rate card to make them live.`); }
+function glConfBody(){ const G = S.gloss, C = G.conf, left = C.filter(c=>!c.pick).length, O = [['update','Update existing item'],['add','Add as new item'],['skip','Skip']];
+  return `<p class="mut" style="margin:0 0 12px">${C.length} row${C.length===1?' has':'s have'} a new item number but the same name as an item already here. Nothing is saved until you pick what to do with each one.</p>
+    <div class="row-a" style="justify-content:flex-start;gap:8px;margin:0 0 10px;flex-wrap:wrap"><span class="lbl" style="margin:0">Set every row to</span>${O.map(([k,l])=>`<button class="btn sm" onclick="glPick(null,'${k}')">${l}</button>`).join('')}</div>
+    <div class="tw flat glconf" data-sk="glconf"><table class="settb"><thead><tr><th>In the file</th><th>Already here</th><th>What to do</th></tr></thead><tbody>
+    ${C.map((c,i)=>`<tr><td><b>${esc(c.sku)}</b><div class="mut sm">${esc(c.name)}</div></td><td><b>${esc(c.old.sku)}</b><div class="mut sm">${esc(c.old.name)} &#183; ${c.old.from==='inventory'?'inventory':'glossary'}</div></td>
+      <td><div class="seg sm" role="radiogroup" aria-label="What to do with ${esc(c.sku)}">${O.map(([k,l])=>`<button role="radio" aria-checked="${c.pick===k}" class="${c.pick===k?'on':''}" onclick="glPick(${i},'${k}')">${l}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
+    <p class="mut sm" style="margin:10px 0 0">Update changes the item number on the item already here, in the glossary and in the inventory master. Add keeps both. Skip leaves the file's row out.</p>
+    <div class="row-a" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.gloss.conf=null;render()">Back</button><button class="btn primary" ${left?'disabled':''} onclick="applyGlossary()">${left?`${left} left to pick`:'Import into the draft'}</button></div>`; }
 
 // Big Idea is priced with a Fastlane ballpark or a preliminary workbook. Set it where the stage is.
 function bigPricing(p){ const bi = p.bigIdea, bw = p.wbs.map(id=>WBK[id]).find(w=>w.version.phase==='Big Idea');
@@ -5475,7 +5509,7 @@ const TOURS = {
     {ch:'Find your show', go:tourHome('dash'), sel:'#main .qstats', t:'Your day at a glance', b:"Start here every morning. Your active shows, what's due this week, anything overdue, and what's coming from design. Click a tile to jump to those shows."},
     {ch:'Find your show', go:tourHome('queue', ()=>{ S.qview='list'; S.qscope='all'; }), sel:'#main .qboard', t:'The estimating queue', b:"Everyone's load in one place: active shows, hours booked this week against what each person has, and who's out. Melissa and Naomi sit at the top, then the team."},
     {ch:'Find your show', go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main .qscope', t:'Whole team or Mine', b:'Switch to Mine to see only your shows. The tiles and the list follow the switch.'},
-    {ch:'Find your show', go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main .qbar2', t:'Search and group', b:'Search by client, show, or job number. Group the list by status, by estimator, or by brand rep.'},
+    {ch:'Find your show', go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main .qbar2', t:'Search and group', b:'Search by client, show, or job number. Group the list by status, by estimator, or by brand rep, and sort it by any column.'},
     {ch:'Find your show', go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main details.qgrp', t:'Every show, by status', b:'Each row shows the brand rep, the estimator, the pricing type, the P2E and due dates, the status, and the turnaround. Click a show to open its project.'},
     {ch:'Find your show', go:tourHome('queue', ()=>{ S.qview='gantt'; }), sel:'#main .qgant', t:'Gantt and Calendar', b:"The same shows across the weeks. The faint bar runs from request to due date and the solid part is the planned work. Calendar shows the hours planned for each day."},
     {ch:'Find your show', go:tourHome('queue', ()=>{ S.qview='list'; }), sel:'#main [aria-label="Out of office"]', t:'Out of office', b:'Taking a day off? Log it here so capacity counts it. Once the hub is live, BambooHR fills this in for you.'},
@@ -5531,10 +5565,10 @@ const TOURS = {
     {ch:'Wrap up', go:tourGoWb('value-eng'), sel:'#main .veidea', alt:'#main .page-head', t:'Value engineering', b:'When the client needs the number to come down, start from the ready-made ideas. Each one shows what it saves, priced through the whole workbook.'},
     {ch:'Wrap up', go:tourGoWb('value-eng'), sel:'#main .veon', alt:'#main .page-head', t:'Option sets', b:'Approved option sets are what the client can compare in the proposal room.'},
     // Send it
-    {ch:'Send it', go:tourGoWb('proposal'), find:()=>[...document.querySelectorAll('#main .ppx')].find(x=>(x.querySelector('.ppt')||{}).textContent==='Proposal room'), sel:'#main .page-head', t:'The proposal room', b:'What the client sees: the proposal, GC estimate, design deck, and timeline on one link. Set how long pricing is valid, then publish.'},
+    {ch:'Send it', go:tourGoWb('proposal'), find:()=>[...document.querySelectorAll('#main .ppx')].find(x=>(x.querySelector('.ppt')||{}).textContent==='Proposal room'), sel:'#main .page-head', t:'The proposal room', b:'What the client sees once the brand rep sends it on: the proposal, GC estimate, design deck, and timeline on one link. Set how long pricing is valid, then publish.'},
     {ch:'Send it', go:tourGoWb('proposal'), find:()=>[...document.querySelectorAll('#main .ppx')].find(x=>(x.querySelector('.ppt')||{}).textContent==='Pricing'), sel:'#main .page-head', t:'Pricing by section', b:'Every section and its subtotal, with the Edit link back to the step. Open a section to see its lines.'},
     {ch:'Send it', go:tourGoWb('proposal'), find:()=>[...document.querySelectorAll('#main .ppx')].find(x=>(x.querySelector('.ppt')||{}).textContent==='Signable proposal PDF'), sel:'#main .page-head', t:'The signable PDF', b:'Checks run before the PDF can go out. Fix anything listed here, edit the scope text, and add notes and exclusions.'},
-    {ch:'Send it', go:tourGoWb('proposal'), sel:'#main .page-head .act', alt:'#main .page-head', t:'Preview and publish', b:'Preview the PDF or the proposal room before you publish. Publishing puts everything on one client link that stays current.'},
+    {ch:'Send it', go:tourGoWb('proposal'), sel:'#main .page-head .act', alt:'#main .page-head', t:'Preview and publish', b:'Preview the PDF or the proposal room before you publish. A published proposal goes to the brand rep and the job team. The brand rep sends it to the client.'},
     {ch:'Send it', go:tourGoWb('proposal'), sel:'#hdr .wbmore', t:'Lock and start the next round', b:'Lock a version as sent, start the next round, or reopen a draft. It all lives in this menu.'},
     {ch:'Send it', go:tourGoWb('export'), sel:'#main .card', alt:'#main .page-head', t:'Exports', b:'The Stream import and the ExhibitForce file come straight from the version. Nothing gets keyed twice.'},
     {ch:'Send it', go:tourGoWb('compare'), sel:'#main .card', alt:'#main .page-head', t:'Compare', b:"This version against any other round, or the Fast Lane ballpark, by category. That's the whole loop. Press Finish and start pricing."}]},
@@ -5654,14 +5688,14 @@ const capCfg = () => { TCFG.cap = TCFG.cap || {on:true, names:true}; return TCFG
 // The public page lives on the estimating domain at /capacity, always the live set; a preview address still hands out the real one.
 const capBase = () => /(^|\.)exhibithappy\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin : 'https://estimating.exhibithappy.com';
 // Two pages: the live one at /capacity and a sample one at /capacity?sample=true (Alex, Dec 15 2026). Neither address ever changes.
-const capSrc = () => S.capsrc || (DMODE==='clean' ? 'live' : 'sample');
+const capSrc = () => hubCfg().hideSample ? 'live' : S.capsrc || (DMODE==='clean' ? 'live' : 'sample');
 const capUrl = src => `${capBase()}/capacity${src==='sample'?'?sample=true':''}`;
 function capSet(k, v){ if (!can('team.output')) return; if (DMODE!=='clean') return; const c = capCfg(); c[k] = v; scheduleSave(); render(); }
 function capCopy(){ const u = capUrl(capSrc()); try { navigator.clipboard.writeText(u); toast('Link copied.'); } catch(e){ toast('Copy did not work here. Select the link and copy it.'); } }
 function capPop(){ if (!S.cappop) return ''; const c = capCfg(), src = capSrc(), smp = src==='sample', live = DMODE==='clean', off = live && !c.on;
   return `<div class="popscrim" onclick="S.cappop=false;render()"></div><div class="pop cappop" role="dialog" aria-label="Share department capacity" onclick="event.stopPropagation()">
     <div class="poph"><b>Share department capacity</b><span class="mut sm">A read-only page anyone with the link can open, no sign-in. It shows load, dates, and status. Never prices.</span></div>
-    <div class="capsw capsrc"><span><b>Data to show</b><small>${smp?'Sample data. Practice shows with made-up clients, for demos.':'Live shows. The team&#39;s real queue.'}</small></span><div class="seg sm" role="group" aria-label="Data to show">${[['live','Live shows'],['sample','Sample data']].map(([k,l])=>`<button class="${src===k?'on':''}" aria-pressed="${src===k}" onclick="S.capsrc='${k}';render()">${l}</button>`).join('')}</div></div>
+    <div class="capsw capsrc"${hubCfg().hideSample?' hidden':''}><span><b>Data to show</b><small>${smp?'Sample data. Practice shows with made-up clients, for demos.':'Live shows. The team&#39;s real queue.'}</small></span><div class="seg sm" role="group" aria-label="Data to show">${[['live','Live shows'],['sample','Sample data']].map(([k,l])=>`<button class="${src===k?'on':''}" aria-pressed="${src===k}" onclick="S.capsrc='${k}';render()">${l}</button>`).join('')}</div></div>
     ${live?`    <label class="capsw"><span><b>Public link</b><small>${c.on?'On. Anyone with the link can view.':'Off. The link shows nothing.'}</small></span><button class="capt${c.on?' on':''}" role="switch" aria-checked="${c.on}" aria-label="Public link" onclick="capSet('on', ${!c.on})"><i></i></button></label>
     ${smp?`<p class="capnote mut sm">Public link switches the sample page on and off too. Its made-up client and show names always show.</p>`:`<label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown. Client and show names are visible to anyone with the link.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>`}`:`<p class="capnote mut sm">${smp?'This link opens the sample page: practice shows with made-up clients. Turn Sample data off to switch the public pages on or off.':'This link always opens the live page. Turn Sample data off to change its switches.'}</p>`}
     <div class="caplink${off?' off':''}"><span>${ico('link')}</span><input class="in" readonly value="${esc(capUrl(src))}" onclick="this.select()" aria-label="Public link">
@@ -5762,12 +5796,26 @@ function qRow(q){ const p = q.p, st = QSTYLE[q.style], fl = flOf(p);
     <td><button class="qstate ${q.state} qstbtn" onclick="qStatusPop(event,'${p.id}')" aria-haspopup="menu" title="Change status">${QSTATE[q.state]}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></td>
     <td>${qTurn(q)}</td><td class="r">${qAction(q)}</td></tr>`; }
 const QCOLS = `<colgroup><col style="width:24%"><col style="width:56px"><col style="width:56px"><col style="width:13%"><col style="width:16%"><col style="width:14%"><col style="width:13%"><col style="width:14%"></colgroup>`;
+// Sorting (beta feedback, Dec 2026): any column, either direction, inside whatever grouping is on. Due date, soonest first, to start.
+const QSORT = {due:q=>q.due, project:q=>(q.p.client+' '+q.p.show).toLowerCase(), rep:q=>qRep(q.p).toLowerCase() || '\uffff', est:q=>q.est==='Unassigned' ? '\uffff' : q.est.toLowerCase(),
+  pricing:q=>Object.keys(QSTYLE).indexOf(q.style), window:q=>(q.req && q.req.style==='revision' ? q.req.at : q.p.p2e.date) || '9999', status:q=>Object.keys(QSTATE).indexOf(q.state), turn:q=>dueIn(q.due)};
+const QSORT_L = [['due','Due date'],['project','Project'],['rep','Rep'],['est','Estimator'],['pricing','Pricing'],['window','P2E or ask date'],['status','Status'],['turn','Turnaround']];
+const qSortKey = () => QSORT[S.qsort] ? S.qsort : 'due';
+function qSorted(L){ const f = QSORT[qSortKey()], dir = S.qdir===-1 ? -1 : 1;
+  return L.slice().sort((a,b)=>{ const x = f(a), y = f(b), c = x<y ? -1 : x>y ? 1 : 0; return c*dir || a.due.localeCompare(b.due) || String(a.p.id).localeCompare(String(b.p.id)); }); }
+function qSortBy(k){ if (qSortKey()===k) S.qdir = S.qdir===-1 ? 1 : -1; else { S.qsort = k; S.qdir = 1; } render(); }
+function qHead(){ const k = qSortKey(), dn = S.qdir===-1;
+  return [['project','Project',''],['rep','Rep','qrepc'],['est','Est.','qrepc'],['pricing','Pricing',''],['due','Window',''],['status','Status',''],['turn','Turnaround','']].map(([c,l,cls])=>{ const on = c===k;
+    return `<th class="${cls}" aria-sort="${on?(dn?'descending':'ascending'):'none'}"><button class="qth${on?' on':''}" onclick="qSortBy('${c}')" title="Sort by ${(QSORT_L.find(x=>x[0]===c)||[0,l])[1].toLowerCase()}">${l}<span class="qar" aria-hidden="true">${on?(dn?'&#8595;':'&#8593;'):'&#8597;'}</span></button></th>`; }).join(''); }
+function qSortCtl(){ const k = qSortKey(), dn = S.qdir===-1;
+  return `<label class="inline"><span class="lbl">Sort by</span><span class="qsortsel">${selIn('qsort', k, QSORT_L, `S.qsort=this.value;S.qdir=1;render()`)}</span></label><button class="btn icb qdirb" aria-label="${dn?'Descending. Switch to ascending.':'Ascending. Switch to descending.'}" data-tip="${dn?'Descending':'Ascending'}" onclick="S.qdir=${dn?1:-1};render()">${dn?'&#8595;':'&#8593;'}</button>`; }
 function qGroup(key, title, L, sub, open=true){ const k = 'qg:'+key; const isOpen = S[k]!==undefined ? S[k] : open;
   return `<details class="qgrp" ${isOpen?'open':''} ontoggle="S['${A(k)}']=this.open"><summary><b>${title}</b><span class="mut">${L.length}</span>${sub?`<span class="qgsub">${sub}</span>`:''}</summary>
-    <div class="tw flat"><table class="qtable">${QCOLS}<thead><tr><th>Project</th><th class="qrepc">Rep</th><th class="qrepc">Est.</th><th>Pricing</th><th>Window</th><th>Status</th><th>Turnaround</th><th></th></tr></thead><tbody>
-    ${L.slice().sort((a,b)=>a.due.localeCompare(b.due)).map(qRow).join('')}</tbody></table></div></details>`; }
+    <div class="tw flat"><table class="qtable">${QCOLS}<thead><tr>${qHead()}<th></th></tr></thead><tbody>
+    ${qSorted(L).map(qRow).join('')}</tbody></table></div></details>`; }
 function qList(rows){
   if (!rows.length) return qEmpty();
+  if (S.qgroup==='none') return qGroup('all', 'All shows', rows, '');
   if (S.qgroup==='rep') { const names = repSort([...new Set(rows.map(q=>qRep(q.p)).filter(Boolean))]), none = rows.filter(q=>!qRep(q.p));
     const sub = L => Object.entries(QM).filter(([k])=>k!=='active').map(([k,[l,f]])=>{ const c = L.filter(f).length; return c ? `<span class="qchipn ${k==='overdue'?'late':''}">${l} <b>${c}</b></span>` : ''; }).join('');
     return names.map(n=>{ const L = rows.filter(q=>qRep(q.p)===n); return qGroup('r'+n, `<span class="qgav">${qAv(n,'sm')}${esc(n)}<span class="mut sm qgteam">${repTeam(n)}</span></span>`, L, sub(L)); }).join('') + (none.length ? qGroup('rnone', 'No rep set', none, sub(none)) : ''); }
@@ -5902,7 +5950,7 @@ function queueView(hh){
     <div class="qbar2"><div class="row-a" style="gap:10px;justify-content:flex-start;flex-wrap:wrap"><label class="qsearch">${ico('search')}<input class="in" data-k="qq" value="${esc(S.qq||'')}" placeholder="Search client, show, or job #" aria-label="Search the queue" oninput="S.qq=this.value;render()"></label>
       ${un ? `<button class="qun" onclick="S.qassign=true;render()"><span class="qav un sm">?</span>${un} need${un===1?'s':''} an estimator</button>` : `<span class="qun none">Every show has an estimator</span>`}
       ${S.qest&&S.qest!=='All'&&S.qest!=='Unassigned'?`<button class="tag" onclick="S.qest='All';render()">${esc(S.qest)} &#215;</button>`:''}${S.qmetric?`<button class="tag" onclick="S.qmetric=null;render()">${QM[S.qmetric][0]} &#215;</button>`:''}</div>
-      ${view==='list'?`<label class="inline"><span class="lbl">Group by</span><div class="seg">${[['status','Status'],['est','Estimator'],['rep','Rep']].map(([k,l])=>`<button class="${(S.qgroup||'status')===k?'on':''}" onclick="S.qgroup='${k}';render()">${l}</button>`).join('')}</div></label>`:''}</div>
+      ${view==='list'?`<span class="qctl"><label class="inline"><span class="lbl">Group by</span><div class="seg">${[['status','Status'],['est','Estimator'],['rep','Rep'],['none','None']].map(([k,l])=>`<button class="${(S.qgroup||'status')===k?'on':''}" onclick="S.qgroup='${k}';render()">${l}</button>`).join('')}</div></label>${qSortCtl()}</span>`:''}</div>
     ${!all.length || !rows.length ? qEmpty() : view==='gantt' ? qGantt(rows) : view==='calendar' ? qCal(rows) : qList(rows)}${S.qassign ? qAssignModal() : ''}${S.ooo ? oooModal() : ''}`;
 }
 
@@ -6121,10 +6169,10 @@ function setSetup(){ const p = setupPack(), d = S.setupDone;
 // ---------- Settings ----------
 const SET_NAV = [['Account', [['profile','Profile','user'],['notifications','Notifications','bell'],['appearance','Appearance','sun'],['signin','Sign-in','key']]],
   ['Workspace', [['rates','Rate cards','rates'],['terms','Terms & Conditions','terms'],['timeline','Timeline','cal'],['mcp','Claude & MCP','spark']]],
-  ['Admin', [['team','Team members','h-team'],['capdef','Capacity defaults','cal'],['contacts','Cross-department','contacts'],['access','Access','shield'],['rewards','Steelhead Rewards','spark'],['fbinbox','Feedback inbox','chat'],['setup','Move your setup','export']]]];
+  ['Admin', [['team','Team members','h-team'],['general','Hub settings','timer'],['capdef','Capacity defaults','cal'],['contacts','Cross-department','contacts'],['access','Access','shield'],['rewards','Steelhead Rewards','spark'],['fbinbox','Feedback inbox','chat'],['setup','Move your setup','export']]]];
 function setNav(){ return SET_NAV.filter(([g])=>g!=='Admin' || isAdminish()); }
 function settingsView(){ const nav = setNav(), all = nav.flatMap(g=>g[1]); let t = S.stab; if (!all.some(x=>x[0]===t)) t = S.stab = 'profile';
-  const body = {profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, mcp:setMcp, team:setTeamPage, capdef:setCapDef, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
+  const body = {general:setGeneral, profile:profileEditor, notifications:setNotif, appearance:setAppear, signin:setSignin, rates:setRates, terms:tcEditor, timeline:setTimeline, mcp:setMcp, team:setTeamPage, capdef:setCapDef, contacts:setContacts, access:setAccess, rewards:setRewards, fbinbox:()=>fbInbox(true), setup:setSetup}[t]();
   return `<div class="setwrap"><nav class="setnav" aria-label="Settings" data-sk="settings-nav">${nav.map(([g, items])=>`<p class="setg">${g}</p>${items.map(([k,l,ic])=>`<button class="${k===t?'on':''}" ${k===t?'aria-current="page"':''} onclick="S.stab='${k}';render()">${ico(ic)}<span>${l}</span>${k==='rewards'&&!rwCfg().on?'<em class="setoff">Off</em>':''}</button>`).join('')}`).join('')}</nav>
     <div class="setmain" data-sk="setmain:${t}">${body}</div></div>`; }
 function setCapDef(){
@@ -6161,17 +6209,49 @@ function rcBody(tab, ctx){ const nav = RTABLES.filter(([g])=>g!=='Proposal').map
 const INV_KEY = 'eh-inv-at', INV_SEED = '2026-11-03';
 function invAt(){ try { return localStorage.getItem(INV_KEY) || INV_SEED; } catch(e){ return INV_SEED; } }
 function setInvAt(){ try { localStorage.setItem(INV_KEY, TODAY); } catch(e){} toast('Inventory marked as refreshed today.'); render(); }
-function remindState(){ const L = latest(), RC = L.data, rcLim = gv(RC,'rc_review_days') || 120, invLim = gv(RC,'inv_refresh_days') || 30, ia = invAt();
-  const rcAge = daysSince(L.date), invAge = daysSince(ia);
-  return {L, rcAge, rcDue: rcAge!=null && rcAge >= rcLim, rcNext: isoOf(addDays(L.date, rcLim)), ia, invAge, invDue: invAge!=null && invAge >= invLim, invNext: isoOf(addDays(ia, invLim))}; }
-function rcReminders(tab){ const s = remindState();
-  const rc = `<div class="rmd${s.rcDue?' due':''}">${ico(s.rcDue?'alert':'cal')}<span><b>${s.rcDue?'Rate card review is due.':'Rate card review'}</b> ${esc(s.L.v)} was published ${dfmt(s.L.date)}. ${s.rcDue?'Check vendor and labor rates, then publish a new version.':`Next review by ${dfmt(s.rcNext)}.`}</span></div>`;
+// Hub settings (beta feedback, Dec 2026): one shared record for the whole team, kept by the live app as a settings row and
+// mirrored in this browser. Timer idle limit, rate card review cadences and dates, and the switch that hides sample data.
+const HUB_KEY = 'eh-hub-cfg';
+function hubCfg(){ try { const o = JSON.parse(localStorage.getItem(HUB_KEY) || '{}'); return o && typeof o==='object' && !Array.isArray(o) ? o : {}; } catch(e){ return {}; } }
+function hubCfgSet(patch){ try { localStorage.setItem(HUB_KEY, JSON.stringify({...hubCfg(), ...patch})); } catch(e){} if (hubCfg().hideSample && DMODE==='sample' && !TOUR) setDataMode('clean'); toast('Saved'); render(); }
+// Review cadence per rate card category, in months. Each is due that long after it was last marked reviewed; until someone marks it, the clock starts at the last publish.
+const RC_CATS = [['master','Master rate card',24,null],['graphics','Graphics',12,['substrates','gfx_fees','letters','creative']],['materials','Raw materials',6,['materials','misc','flooring','pads']],
+  ['partners','Partner services',12,['id_rates','freight_lanes','freight_local','adv_wh','furn_vendors']],['av','AV',24,['av']]];
+const rcMonths = k => { const v = Math.round(+((hubCfg().rcCadence||{})[k])); return v >= 1 ? v : (RC_CATS.find(c=>c[0]===k)||[0,0,12])[2]; };
+const addMonths = (iso, n) => { const d = new Date(iso+'T12:00:00'), day = d.getDate(); d.setMonth(d.getMonth()+n); if (d.getDate()!==day) d.setDate(0); return isoOf(d); };
+const rcEvery = m => m%12===0 ? `every ${m===12?'year':m/12+' years'}` : `every ${m===1?'month':m+' months'}`;
+function rcReview(last0){ const L = latest(), R = hubCfg().rcReviewed || {};
+  return RC_CATS.map(([k,label,,tabs])=>{ const last = R[k] || last0 || L.date, months = rcMonths(k), next = addMonths(last, months), left = dueIn(next); return {k, label, tabs, last, marked:!!R[k], months, next, left, due:left<=0, soon:left>0 && left<=7}; }); }
+const rcCatOf = tab => (RC_CATS.find(c=>c[3] && c[3].includes(tab)) || RC_CATS[0])[0];
+function rcMark(k){ if (ME.role!=='Admin') return; hubCfgSet({rcReviewed:{...(hubCfg().rcReviewed||{}), [k]:TODAY}}); }
+function rcCadSet(k, v){ if (ME.role!=='Admin') return; const n = Math.round(num(v)); hubCfgSet({rcCadence:{...(hubCfg().rcCadence||{}), [k]: n >= 1 ? Math.min(120, n) : (RC_CATS.find(c=>c[0]===k)||[0,0,12])[2]}}); }
+// Admins hear about a review one week before it is due, once per category and due date, on the live set only.
+function rcNotify(){ if (typeof ME==='undefined' || !ME || ME.role!=='Admin' || DMODE!=='clean' || !Array.isArray(NOTES) || !RCS || TOUR) return; let any = false;
+  rcReview().filter(c=>c.due || c.soon).forEach(c=>{ const id = 'rcrev-'+c.k+'-'+c.next; if (NOTES.some(n=>n.id===id)) return;
+    NOTES.unshift({id, kind:'rates', text:`${c.label} review is due ${c.due?'now':dfmt(c.next)}. It is reviewed ${rcEvery(c.months)}.`, at:new Date().toISOString(), link:{rates:c.tabs?c.tabs[0]:'global:general'}, read:false}); any = true; });
+  if (any) { NOTES.splice(80); scheduleSave(); render(); } }
+function setGeneral(){ const c = hubCfg(), adm = ME.role==='Admin', dis = adm ? '' : 'disabled', RV = rcReview();
+  return setHead('Hub settings', `Rules for the whole team.${adm?'':' Only an admin can change them.'}`) + `
+  <div class="card"><h3>Workbook timer</h3><div class="setlist"><label class="setrow"><span><b>Pause after this long without activity</b><small class="mut">The timer starts when a workbook opens, and pauses when you leave it, hide the tab, close it, or stop working for this long.</small></span>
+    <span class="inline rwin"><input class="in num hubnum" inputmode="numeric" data-k="hub.timerIdle" aria-label="Idle limit, in minutes" value="${tIdleMin()}" ${dis} onchange="hubCfgSet({timerIdle:Math.max(1, Math.min(240, Math.round(num(this.value))||15))})"><span class="mut">min</span></span></label></div></div>
+  <div class="card" style="margin-top:14px"><h3>Rate card reviews</h3><p class="mut sm" style="margin:0 0 10px">How often each part of the rate card is reviewed. Admins get a notification one week before a review is due.</p>
+    <div class="tw flat"><table class="settb rcrev"><thead><tr><th>Category</th><th>Review every</th><th>Last reviewed</th><th>Next due</th><th></th></tr></thead><tbody>
+    ${RV.map(r=>`<tr><td><b>${r.label}</b></td><td><span class="inline rwin"><input class="cell num" inputmode="numeric" data-k="hub.rc.${r.k}" aria-label="${r.label}, months between reviews" value="${r.months}" ${dis} onchange="rcCadSet('${r.k}', this.value)"><span class="mut">months</span></span></td>
+      <td>${dfmt(r.last)}${r.marked?'':'<div class="mut sm">last publish</div>'}</td><td>${r.due?`<span class="tag check">Due</span> `:r.soon?`<span class="tag">Soon</span> `:''}${dfmt(r.next)}</td><td class="r">${adm?`<button class="btn sm" onclick="rcMark('${r.k}')" title="Mark ${r.label} as reviewed today">Mark reviewed</button>`:''}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><h3>Sample data</h3><div class="setlist"><label class="setrow"><span><b>Hide sample data for everyone</b><small class="mut">Takes the Sample data switch and the practice shows away for every person. Off until the team rollout.</small></span><span class="tgl"><input type="checkbox" data-k="hub.hideSample" ${c.hideSample?'checked':''} ${dis} onchange="hubCfgSet({hideSample:this.checked})"><i></i></span></label></div></div>`; }
+function remindState(){ const L = latest(), RC = L.data, invLim = gv(RC,'inv_refresh_days') || 30, ia = invAt(), cats = rcReview();
+  const invAge = daysSince(ia);
+  return {L, cats, rcDue: cats.some(c=>c.due), ia, invAge, invDue: invAge!=null && invAge >= invLim, invNext: isoOf(addDays(ia, invLim))}; }
+function rcRmd(c){ const adm = ME.role==='Admin';
+  return `<div class="rmd${c.due?' due':''}">${ico(c.due?'alert':'cal')}<span><b>${c.due?`${c.label} review is due.`:`${c.label} review`}</b> Reviewed ${rcEvery(c.months)}. Last ${c.marked?'reviewed':'published'} ${dfmt(c.last)}. ${c.due?'Check the rates, publish what changed, then mark it reviewed.':`Next review by ${dfmt(c.next)}.`}</span>${adm && (c.due || c.soon)?`<button class="btn sm" onclick="rcMark('${c.k}')">Mark reviewed today</button>`:''}</div>`; }
+function rcReminders(tab){ const s = remindState(), cur = rcCatOf(tab);
+  const rc = s.cats.filter(c=>c.k===cur || c.due || c.soon).map(rcRmd).join('');
   const invSoon = s.invDue || (daysSince(s.invNext) ?? -99) >= -7;
   const inv = tab==='inventory' && invSoon ? `<div class="rmd${s.invDue?' due':''}">${ico(s.invDue?'alert':'cal')}<span><b>${s.invDue?'Inventory refresh is due.':'Inventory'}</b> Last refreshed from the ExhibitForce export ${dfmt(s.ia)}. ${s.invDue?'Pull a new export and update the master.':`Next refresh by ${dfmt(s.invNext)}.`}</span>${isAdminish()?`<button class="btn sm" onclick="setInvAt()">Mark refreshed today</button>`:''}</div>` : '';
   return rc + inv; }
 function dashRemind(){ if (!isAdminish()) return ''; const s = remindState(); const rows = [];
   if (s.invDue) rows.push(`<div class="drow"><span class="dflag">${ico('alert')}</span><div class="drt"><b>Refresh inventory from ExhibitForce</b><span class="mut sm">Last refreshed ${dfmt(s.ia)}, ${s.invAge} days ago. Availability on every workbook reads from it.</span></div><span class="dract"><button class="btn sm" onclick="S.rtab='inventory';home('rates')">Open inventory</button></span></div>`);
-  if (s.rcDue) rows.push(`<div class="drow"><span class="dflag">${ico('alert')}</span><div class="drt"><b>Review the master rate card</b><span class="mut sm">${esc(s.L.v)} was published ${dfmt(s.L.date)}, ${s.rcAge} days ago.</span></div><span class="dract"><button class="btn sm" onclick="home('rates')">Open rate cards</button></span></div>`);
+  s.cats.filter(c=>c.due || c.soon).forEach(c=>rows.push(`<div class="drow"><span class="dflag">${ico(c.due?'alert':'cal')}</span><div class="drt"><b>${c.label} review ${c.due?'is due':'is due '+dfmt(c.next)}</b><span class="mut sm">Reviewed ${rcEvery(c.months)}. Last ${c.marked?'reviewed':'published'} ${dfmt(c.last)}.</span></div><span class="dract"><button class="btn sm" onclick="S.rtab='${c.tabs?c.tabs[0]:'global:general'}';home('rates')">Open rate cards</button></span></div>`));
   return rows.length ? `<div class="card dcard drev"><div class="dch"><h3>Reminders</h3><span class="mut sm">Admins and the team lead see this</span></div>${rows.join('')}</div>` : ''; }
 // Team members: who can sign in, their role in the hub, and whether they are active
 function setTeamPage(){ const rows = [{name:'Alex Lancuba', email:'alexl@exhibithappy.com', title:'Director of Client Solutions', access:'Admin', fixed:true}, ...TEAM.map((t,i)=>({name:t.name, email:t.hub||'', title:t.role, access:t.access || (t.role==='Estimating Supervisor'?'Admin':'Estimator'), active:t.active!==false, sb:t.standby, i}))];
@@ -6621,14 +6701,15 @@ IC['reset'] = '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>';
 IC['eye'] = '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>';
 IC['eye-off'] = '<path d="M3 3l18 18"/><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.6M6.4 6.9C3.9 8.6 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a2.8 2.8 0 0 0 4.2 4.2"/>';
 let TIMER = null, TLAST = Date.now(), TIDLE = false, TCFG = {weekHrs:30};
-const T_IDLE = 10*60*1000;
+// Idle limit (beta feedback, Dec 2026): minutes without activity before the timer pauses, set in Settings, Hub settings.
+const tIdleMin = () => { const v = +hubCfg().timerIdle; return v >= 1 ? Math.min(240, v) : 15; }, tIdleMs = () => tIdleMin()*60000;
 const hrs = s => s/3600;
 const fmtHM = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : `${m}m`; };
 const fmtClock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`; };
 const wbSecs = w => (w && w.time || []).reduce((a,t)=>a+t.secs,0);
 
 function tOpen(wid){ const now = Date.now(); TIMER = {wid, u:ME.name, s:now, tab:S.tab, ts:now, tabs:{}}; }
-function tClose(end){ if (!TIMER) return; const T = TIMER; TIMER = null; const e = end || Date.now();
+function tClose(end){ if (!TIMER) return; const T = TIMER; TIMER = null; const e = Math.max(T.s, Math.min(end || Date.now(), TLAST + tIdleMs()));   // never past the idle limit after the last activity, so a sleeping computer logs nothing
   T.tabs[T.tab] = (T.tabs[T.tab]||0) + Math.max(0, (e - T.ts)/1000);
   const secs = Math.max(0, (e - T.s)/1000); const w = WBK[T.wid]; if (!w || secs < 1) return;
   (w.time = w.time || []).push({u:T.u, s:new Date(T.s).toISOString(), e:new Date(e).toISOString(), secs:Math.round(secs), tabs:Object.fromEntries(Object.entries(T.tabs).map(([k,v])=>[k, Math.round(v)]))});
@@ -6647,16 +6728,25 @@ function tPlay(){ if (!W) return; if (TIMER) { S.tpaused = S.tpaused || {}; S.tp
 function tResetMine(){ if (!W) return; const n = tMine(); if (!(n > 0)) { toast('No time of yours on this version yet.'); return; }
   confirmAsk({title:`Reset your time on v${W.vno}?`, body:`<p>Clears the ${fmtHM(n)} you have on this version, including the session running now. Time other people logged stays.</p>`, ok:'Reset my time', danger:true}, ()=>{
     TIMER = null; W.time = (W.time||[]).filter(t=>t.u!==ME.name); commit(); timeSync(); toast('Your time on this version is back to zero.'); }); }
-function tPaint(){ document.querySelectorAll('[data-timer]').forEach(el=>{ el.textContent = fmtClock(tLive()); }); document.querySelectorAll('[data-tmine]').forEach(el=>{ el.textContent = fmtClock(tMine()); }); }
+function tPaint(){ const ts = document.querySelectorAll('[data-tsec]'); if (ts.length) { const m = Object.fromEntries(tSecRows().map(r=>[r[0], r[2]])); ts.forEach(el=>{ el.textContent = fmtHM(m[el.dataset.tsec]||0); }); }
+  document.querySelectorAll('[data-timer]').forEach(el=>{ el.textContent = fmtClock(tLive()); }); document.querySelectorAll('[data-tmine]').forEach(el=>{ el.textContent = fmtClock(tMine()); }); }
 ['mousemove','keydown','mousedown','scroll','touchstart'].forEach(ev=>document.addEventListener(ev, ()=>{ TLAST = Date.now(); if (TIDLE) { TIDLE = false; timeSync(); render(); } }, {passive:true}));
-setInterval(()=>{ if (TIMER && Date.now() - TLAST > T_IDLE) { tClose(TLAST); TIDLE = true; render(); } tPaint(); }, 1000);
+let RCN_AT = Date.now() + 5000;
+setInterval(()=>{ if (TIMER && Date.now() - TLAST > tIdleMs()) { tClose(TLAST); TIDLE = true; render(); } tPaint(); if (Date.now() > RCN_AT) { RCN_AT = Date.now() + 3600e3; rcNotify(); } }, 1000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='hidden') { tClose(); saveNow(); } else timeSync(); });
 window.addEventListener('beforeunload', ()=>{ tClose(); saveNow(); });
+window.addEventListener('pagehide', ()=>{ tClose(); saveNow(); });
 
-function timerChip(){ if (S.layer!=='wb' || !W) return '';
+// Your time on this version by workbook step, for the card under the timer.
+function tSecRows(){ if (!W) return []; const m = {}; (W.time||[]).filter(t=>t.u===ME.name).forEach(t=>Object.entries(t.tabs||{}).forEach(([k,v])=>{ m[k] = (m[k]||0) + (+v||0); }));
+  if (TIMER && TIMER.wid===W.id) { Object.entries(TIMER.tabs).forEach(([k,v])=>{ m[k] = (m[k]||0) + v; }); m[TIMER.tab] = (m[TIMER.tab]||0) + Math.max(0, (Date.now() - TIMER.ts)/1000); }
+  return Object.entries(m).filter(([k,v])=>v >= 1 || (TIMER && TIMER.wid===W.id && k===TIMER.tab)).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k, (TABS.find(t=>t[0]===k)||[0,k])[1], v]); }
+function tSecCard(state){ const L = tSecRows();
+  return `<span class="tsecs" role="tooltip"><b>Your time by step</b>${L.length ? L.map(([k,l,v])=>`<span class="tsr"><span>${esc(l)}</span><b data-tsec="${esc(k)}">${fmtHM(v)}</b></span>`).join('') : '<span class="tsn">No time on this version yet.</span>'}<span class="tsn">${state}. Pauses after ${tIdleMin()} minutes without activity.</span></span>`; }
+function timerChip(){ if (S.layer!=='wb' || !W) return ''; timeSync();
   if (W.version.status!=='Draft' || W.signedAt) { const t = wbSecs(W); return t ? `<span class="tchip done" title="Time logged on this version">${ico('timer')}<span>${fmtHM(t)} logged</span></span>` : ''; }
   const run = !!TIMER, state = run ? 'Tracking your time on this version' : TIDLE ? 'Paused while you were away. Move the mouse to pick back up.' : 'Paused';
-  return `<span class="tchip ${run?'run':'off'}"><button class="tmain" onclick="S.tpop=!S.tpop;render()" aria-haspopup="dialog" aria-expanded="${!!S.tpop}" data-tip="${state}. Click for details and manual time."><i class="tdot"></i><span data-tmine>${fmtClock(tMine())}</span></button>
+  return `<span class="tchip ${run?'run':'off'}"><button class="tmain" onclick="S.tpop=!S.tpop;render()" aria-haspopup="dialog" aria-expanded="${!!S.tpop}" aria-label="${state}. Click for details and manual time."><i class="tdot"></i><span data-tmine>${fmtClock(tMine())}</span></button>${S.tpop?'':tSecCard(state)}
     <span class="tsep"></span><button class="tib tpp" onclick="tPlay()" aria-label="${run?'Pause':'Resume'}" data-tip="${run?'Pause':'Resume'}">${ico(run?'pause':'play')}</button><button class="tib" onclick="tResetMine()" aria-label="Reset my time" data-tip="Reset my time on this version">${ico('reset')}</button></span>`; }
 // Reset throws away the session in progress (since the last pause). Logged time stays; manual entries can be removed.
 function tReset(){ if (!TIMER) { toast('Nothing running to reset.'); return; } TIMER = null; timeSync(); render(); toast('Session reset. Time logged before it is kept.'); }
@@ -6877,7 +6967,7 @@ function projList(){
     ${xs.map(x=>prow(x, !byClient)).join('')}</section>`).join('');
 }
 function refreshList(){ const el=document.getElementById('plist'); if (el) el.innerHTML = projList(); }
-function openWb(id){ flushSave(); recentPush(id); S.wbId = id; W = WBK[id]; S.projId = W.pid; S.cmpWith = null; go(S.tab || 'client-info'); }
+function openWb(id){ flushSave(); recentPush(id); if (S.tpaused) delete S.tpaused[id]; S.wbId = id; W = WBK[id]; S.projId = W.pid; S.cmpWith = null; go(S.tab || 'client-info'); }
 function openProj(id){ if (String(id).includes('~')) { const [b, c] = String(id).split('~'); id = b; S.pcon = c; } flushSave(); S.gx = null; S.stMenu = false; S.projId = id; S.signArm = null; S.reopenArm = null; home('project'); }
 function openClient(key){ const p = PROJ.find(x=>slug(x.client)===key || x.client===key); if (!p) return; flushSave(); S.clientId = p.client; home('client'); }
 function setF(k,v){ S[k]=v; if (k[0]==='d') S.dPage = 0; render(); }
@@ -6958,7 +7048,7 @@ const RNOTE = {
   tax_states:'Reference table from the 2.5 Furniture tab. 2.5 taxes Las Vegas shows only. Indiana and Oklahoma are corrected from 7 and 9 to 7% and 9%.',
 };
 const isGlobal = t => t.startsWith('global:');
-function rcRows(data, t){ return isGlobal(t) ? data.global.filter(g=>g.grp===t.slice(7)) : data[t]; }
+function rcRows(data, t){ return isGlobal(t) ? data.global.filter(g=>g.grp===t.slice(7) && g.k!=='rc_review_days') : data[t]; }
 function rcDiffCount(){ const a = latest().data, b = RCS.draft; let n = 0;
   for (const k of Object.keys(b)) { const A2 = a[k]||[], B = b[k]; if (A2.length!==B.length) n += Math.abs(A2.length-B.length);
     B.forEach((row,i)=>{ const o = A2[i]; if (!o) return; for (const f of Object.keys(row)) if (f!=='updated' && String(row[f])!==String(o[f])) n++; }); }

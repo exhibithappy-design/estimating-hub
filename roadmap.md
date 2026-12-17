@@ -3,7 +3,12 @@
 - [x] Phase 1, pricing: Constru connectors follow the length (1 per 10 ft, rounded up; spacing and rounding in Rate cards > General settings), a typed quantity is kept and marked Manual; Sides lit drop-down on the Constru line, default 1, lighting length = length x sides lit.
 - [x] Checked: 306 tests; as Alex on a practice draft with saving blocked (typed quantity kept and total unchanged, cleared line follows the length, 25 ft gives 3, sides lit, phone width, rate card settings).
 - [ ] Not checked: dark theme, a brand-new first version made in the app, connectors written by Claude.
-- [ ] Phase 2, workflow fixes (items 3 to 10): waits on Alex's go-ahead.
+- [x] Phase 2, workflow fixes (items 3 to 10): I&D weekdays with weekends marked; queue Group by and Sort by with sortable headers; timer idle limit (15 min, in Settings > Hub settings), never past the last activity, time by step on hover; a note shows on its flag at once; tour wording on publishing; glossary import conflicts (update, add, skip); review cadence per category with a notification a week before; "Hide sample data for everyone" (off).
+- [x] Checked: 321 tests; as Alex on practice data with saving blocked: queue sorting and grouping, I&D, timer start, stop and hover card, note on a flag, Hub settings, import conflict with Skip, the Sample data switch hidden and back.
+- [ ] Not checked: saving a Hub setting for real (it changes a live setting), the idle pause after a real 15 minutes, a review notification arriving, the import's Update and Add choices in the browser (covered by tests), dark theme and phone width for the new parts.
+- [x] Alex confirmed Dec 17: tours keep using the practice shows while sample data is hidden.
+- [ ] Waiting on Alex: where he saw a note not appear (the counts already updated at once; the flag list did not show notes at all, now it does).
+- [ ] Claude's tools still answer for the practice shows when asked, even with sample data hidden.
 - [ ] Phase 3, HubSpot read only and win rate (items 11 to 17): waits on Alex's go-ahead; HubSpot is not connected yet.
 
 # Dec 17: queue sync through Claude, capacity defaults, out of office on the public page

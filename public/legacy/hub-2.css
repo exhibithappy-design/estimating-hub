@@ -1194,6 +1194,17 @@ tr.sechd svg{width:16px;height:16px;flex:none;color:var(--eh-muted)}
 .toolbar .sel{flex:0 0 auto;width:auto;min-width:280px}
 .namefld .cell,.namefld .cell:focus,.namefld .cell:hover{border:0!important;box-shadow:none!important;background:transparent!important;outline:0}
 .sides{white-space:nowrap} td.r:has(.sides){min-width:150px}
+/* Beta feedback, Dec 2026: I&D weekdays, queue sorting, timer by step, notes on flags, import conflicts, hub settings */
+.iddw{display:flex;align-items:center;gap:10px} .iddow{flex:none;min-width:92px;font-size:12.5px;font-weight:500;white-space:nowrap;color:var(--eh-ink-soft)} .iddow.wk{padding:3px 9px;border-radius:999px;background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink);font-weight:600;text-align:center}
+tr.idwk>td{background:var(--eh-warn-surface)} .iddc{min-width:250px}
+.qctl{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap} .qsortsel{display:inline-block;min-width:170px} .qdirb{font-size:15px;line-height:1}
+.qth{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer} .qth .qar{font-size:12px;line-height:1;opacity:.35} .qth.on{color:var(--eh-ink)} .qth.on .qar{opacity:1;color:var(--eh-pink)} .qth:focus-visible{outline:2px solid var(--eh-pink);outline-offset:2px;border-radius:4px}
+.qtable th.qrepc .qth{gap:2px} .qtable th.qrepc .qth:not(.on) .qar{display:none}
+.tchip{position:relative} .tsecs{display:none;position:absolute;top:calc(100% + 10px);right:0;z-index:76;flex-direction:column;gap:5px;min-width:230px;padding:12px 14px;background:var(--eh-surface);color:var(--eh-ink);border:1px solid var(--eh-border);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.22);font-size:12.5px;text-align:left;white-space:nowrap}
+.tchip:hover .tsecs,.tchip:focus-within .tsecs{display:flex} .tsecs>b{font-size:12px;margin-bottom:2px} .tsr{display:flex;justify-content:space-between;gap:18px} .tsr b{font-weight:600} .tsn{color:var(--eh-muted);font-size:12px;white-space:normal;max-width:240px} .tsecs .tsn:last-child{margin-top:4px;padding-top:7px;border-top:1px solid var(--eh-border)}
+.flnote{display:flex;align-items:flex-start;gap:6px;margin-top:4px;padding:6px 9px;border-radius:8px;background:var(--eh-surface-2)} .flnote svg{flex:none;width:14px;height:14px;margin-top:2px} .flnote b{font-weight:600} .flnote i{font-style:normal;color:var(--eh-muted)} .flacts .nbtn{flex:none}
+.glconf{max-height:46vh;overflow:auto} .glconf td{vertical-align:top} .glconf .seg{flex-wrap:nowrap}
+.rcrev .btn{white-space:nowrap} .rcrev .rwin .cell{width:64px!important} .hubnum{width:90px;text-align:right} .capsrc[hidden]{display:none}
 .sidesl{display:flex;align-items:center;gap:8px;margin-top:6px;white-space:nowrap} .sidesl .sel,.sidesl select.in{flex:none;width:auto;min-width:64px} .src.man{background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink)}
 
 /* ===== Nov 11 follow-ups ===== */

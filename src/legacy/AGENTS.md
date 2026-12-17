@@ -182,3 +182,13 @@
 - Connectors are `construConn(length, spacing, rule)` unless `connMan(w)` is true (a person typed a quantity, or Claude's stamp `m:misc:<connectors>` is on the line); spacing and rounding are rate card globals `constru_conn_spacing` and `constru_conn_round` (1 up, 2 nearest, 3 down). Why: an admin changes them in the rate card, never in code.
 - `normW` sets `connMan` once: true on issued and signed versions and on drafts that already hold a quantity. `makeW` (sample and benchmark versions) keeps `connMan:true` and four sides; only `newVersion`'s first version starts at one side lit and calculated connectors. Why: no existing total may move, and the V2.5 parity cases price four sides.
 - Tests: `src/test/constru.test.ts`.
+
+## Beta feedback Part B: workflow fixes (Dec 17 2026)
+
+- Team-wide Hub settings (timer idle minutes, review cadences and dates, hide sample data) are one live `settings` row, key `eh-hub-cfg`, mirrored in `localStorage` under the same key before the scripts run; the prototype reads `hubCfg()` and writes through `hubCfgSet(patch)`, which `storage.ts` wraps to save first (admins only). It is kept out of the per-data-set settings lists, like `eh-inv-at`. Why: these must be the same for everyone in both data sets, and `TCFG` is per data set.
+- `startMode(saved, hideSample)` opens on live while sample data is hidden, and `hideSampleNow` moves an open browser off the sample set except during a tour. Why: the switch is for the team rollout; tours still run on the practice shows until Alex says otherwise.
+- The timer never logs past `TLAST + tIdleMs()` (`tClose`), and also closes on `pagehide`. Why: a sleeping or closed computer must log nothing.
+- Queue order is `qSorted()` inside whatever `qList` groups by; `S.qsort` and `S.qdir`, due date ascending when unset. The Window header sorts by due date.
+- Glossary import: `glConflicts` holds back rows with a new item number and the name of an existing item whose number the file no longer carries; `glResolve` applies the person's pick (update, add, skip). The Hub has no separate inventory import; "update" also renumbers the inventory item in the draft. Why: never a silent duplicate.
+- Rate card review is per category (`RC_CATS`, `rcReview()`), counted from the day it was marked reviewed, else from the last publish; `rcNotify()` adds one `rates` notification per category and due date (id `rcrev-<cat>-<date>`), live set and admins only. The old `rc_review_days` setting stays in stored rate cards but is hidden.
+- Tests: `src/test/beta-workflow.test.ts`.

@@ -12,7 +12,23 @@ export const otherDataset = (dataset: Dataset): Dataset =>
   dataset === "sample" ? "live" : "sample";
 
 /** Everyone opens on live data; the sample set shows only when this browser was left on it. */
-export const startMode = (saved: string | null): Mode => (saved === "sample" ? "sample" : "clean");
+/** The set a browser opens on: live unless it was left on sample, and always live while sample data is hidden. */
+export const startMode = (saved: string | null, hideSample = false): Mode =>
+  saved === "sample" && !hideSample ? "sample" : "clean";
+
+/** The shared Hub settings row as a plain record; anything else reads as no settings. */
+export function hubDoc(doc: unknown): Record<string, unknown> {
+  return doc && typeof doc === "object" && !Array.isArray(doc)
+    ? { ...(doc as Record<string, unknown>) }
+    : {};
+}
+
+/** True when an open browser must leave the sample set: hidden for everyone, showing it, and not in a tour. */
+export const hideSampleNow = (
+  hub: Record<string, unknown>,
+  mode: Mode,
+  tourBack: string | undefined,
+): boolean => hub["hideSample"] === true && mode === "sample" && !tourBack;
 
 /**
  * Only admins save the sample set. For everyone else it is there to look at and practise on:

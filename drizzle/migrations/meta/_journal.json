@@ -148,6 +148,13 @@
       "when": 1797537292223,
       "tag": "0020_queue_placeholders_any_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797543128093,
+      "tag": "0021_hub_settings_admin_only",
+      "breakpoints": true
     }
   ]
 }

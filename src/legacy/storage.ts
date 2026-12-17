@@ -25,6 +25,8 @@ import {
   datasetOf,
   diff,
   drawnOrEdit,
+  hideSampleNow,
+  hubDoc,
   inventoryDate,
   isTcKey,
   listSaves,
@@ -64,7 +66,10 @@ const STORE_KEY = "eh-pw-v3-state-11"; // the prototype's STORE_KEY
 const LOCAL_KEY = "eh-pw-v3-state-11.local"; // the browser-only copy, set aside while signed in
 const OWNER_KEY = "eh-cloud-owner";
 const INVENTORY_KEY = "eh-inv-at";
+// Hub settings for the whole team (timer idle limit, review cadences, hide sample data): one live row.
+const HUB_KEY = "eh-hub-cfg";
 let sharedInventory: string | null = null;
+let sharedHub: Doc = {};
 /** Which data set this browser was left on; cleared at sign-in, so that opens on live data. */
 export const MODE_KEY = "eh-hub-data-mode";
 const DATASETS: Dataset[] = ["sample", "live"];
@@ -162,6 +167,7 @@ interface LegacyWindow {
   render: () => void;
   home: (page: string) => void;
   setInvAt: () => void;
+  hubCfgSet: (patch: Doc) => void;
   notify: (kind: string, text: string, link: unknown) => void;
   normW: (w: Doc) => void;
   toast: (message: string) => void;
@@ -443,6 +449,8 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   );
   if (sharedInventory) localStorage.setItem(INVENTORY_KEY, sharedInventory);
   else localStorage.removeItem(INVENTORY_KEY);
+  sharedHub = hubDoc(settingRows.find((r) => r.dataset === "live" && r.key === HUB_KEY)?.doc);
+  localStorage.setItem(HUB_KEY, JSON.stringify(sharedHub));
   const offRows = rows<{ id: string; doc: Doc | null }>(off);
   const reasonRows = rows<{ time_off_id: string; reason: string }>(reasons);
   const viewRows = rows<{ workbook_id: string; user_id: string; entries: unknown }>(viewed);
@@ -512,7 +520,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   };
 
   const saved = read(MODE_KEY);
-  const mode: Mode = startMode(saved);
+  const mode: Mode = startMode(saved, sharedHub["hideSample"] === true);
   const current = setFor(datasetOf(mode));
   const other = setFor(otherDataset(datasetOf(mode)));
   const alt: SetData | null = !other.empty
@@ -529,7 +537,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   // save can tell a row it knows from one it never had.
   tracks.clear();
   for (const d of DATASETS) {
-    const mine = settingRows.filter((r) => r.dataset === d && r.key !== INVENTORY_KEY);
+    const mine = settingRows.filter((r) => r.dataset === d && r.key !== INVENTORY_KEY && r.key !== HUB_KEY);
     const members = teamRows.filter((r) => r.dataset === d);
     const people = contactRows.filter((r) => r.dataset === "live");
     loaded[d] = {
@@ -2538,19 +2546,48 @@ export function installStorage(): void {
       }
     });
   };
+  // Hub settings: an admin's change is saved to the shared row first, then drawn.
+  const hubCfgSet = w.hubCfgSet;
+  w.hubCfgSet = (patch) => {
+    if (!ctx?.admin) return;
+    const doc = { ...sharedHub, ...patch };
+    void enqueue(async () => {
+      if (
+        await check(
+          db
+            .from("settings")
+            .upsert({ dataset: "live", key: HUB_KEY, doc }, { onConflict: "dataset,key" }),
+        )
+      ) {
+        sharedHub = doc;
+        localStorage.setItem(HUB_KEY, JSON.stringify(doc));
+        hubCfgSet(patch);
+      }
+    });
+  };
   const refreshInventory = () => {
     if (document.visibilityState !== "visible") return;
     void enqueue(async () => {
       const result = await db
         .from("settings")
-        .select("doc")
+        .select("key,doc")
         .eq("dataset", "live")
-        .eq("key", INVENTORY_KEY);
-      const date = inventoryDate(rows<{ doc: Doc }>(result)[0]?.doc["date"]);
-      if (date === sharedInventory) return;
+        .in("key", [INVENTORY_KEY, HUB_KEY]);
+      const found = rows<{ key: string; doc: Doc }>(result);
+      const date = inventoryDate(found.find((r) => r.key === INVENTORY_KEY)?.doc["date"]);
+      const hub = hubDoc(found.find((r) => r.key === HUB_KEY)?.doc);
+      const hubChanged = JSON.stringify(hub) !== JSON.stringify(sharedHub);
+      if (date === sharedInventory && !hubChanged) return;
       sharedInventory = date;
       if (date) localStorage.setItem(INVENTORY_KEY, date);
       else localStorage.removeItem(INVENTORY_KEY);
+      if (hubChanged) {
+        sharedHub = hub;
+        localStorage.setItem(HUB_KEY, JSON.stringify(hub));
+        // Sample data hidden by an admin while this browser shows it: back to the live set.
+        if (hideSampleNow(hub, bridge().get().DMODE, document.documentElement.dataset["ehTourBack"]))
+          w.setDataMode("clean");
+      }
       w.render();
     });
   };
