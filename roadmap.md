@@ -1,3 +1,9 @@
+# Dec 21: full GC template on practice workbooks
+
+- [x] Display all GC template sections on locked practice versions without changing saved lines, quantities, rates or totals; live versions remain unchanged.
+- [x] Browser checked all sections on draft, issued and signed practice versions with saving blocked; locked inputs stay disabled and GC totals stay $1,395. All 342 tests pass; build OK.
+- [ ] Published-site check waits on publishing; Naomi’s session is not checked.
+
 # Dec 21: Steelhead active flag highlighting
 
 - [x] Use the Flags drawer’s active item flags for the existing pink row highlight, without changing pricing or editing permissions.

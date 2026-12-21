@@ -553,6 +553,8 @@ function gcBuild(rows, tpl){ rows = rows || []; const used = new Set(), out = []
   rows.forEach((r,ix)=>{ if (used.has(ix)) return; const v = n0(r.qty)*n0(r.rate); if (!(v > 0.004) && !String(r.notes||'').trim()) return;
     out.push({group:r.group || gcGuess(r.cat), cat:r.cat||'', notes:r.notes||'', qty:r.qty, rate:r.rate, mu:r.mu==null?1:r.mu, custom:true}); });
   return out; }
+// Locked practice versions show the full template without changing their saved lines or totals.
+function gcDisplayRows(R, w = W, sample = DMODE==='sample'){ if (!sample || (w.version.status==='Draft' && !w.signedAt)) return R.gc.rows; return gcBuild(R.gc.rows, gcTpl(w)).map(x=>({...x, total:n0(x.qty)*n0(x.rate)*(x.mu==null||x.mu===''?1:n0(x.mu))})); }
 const gcStale = (w = W) => { const T = gcTpl(w), have = new Set((w.gc||[]).filter(r=>r.tpl).map(r=>r.group+'|'+r.tpl)); return T.some(t=>!have.has(t.group+'|'+t.cat)); };
 function gcAdd(group){ if (lock()) return; let at = -1; W.gc.forEach((r,ix)=>{ if (r.group===group) at = ix; });
   const row = {group, cat:'', notes:'', qty:1, rate:0, mu:1, custom:true}; if (at < 0) W.gc.push(row); else W.gc.splice(at+1, 0, row); const ix = at < 0 ? W.gc.length-1 : at+1;
@@ -2161,11 +2163,11 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
     <td><span class="taxc">${chkIn('rand.'+i+'.tax', x.tx, `setW('rand.${i}.tax', this.checked, 'b')`)}<button class="linkbtn sm rs${x.tax!=null?'':' gone'}" onclick="W.rand[${i}].tax=null;commit()" title="Back to the default" ${x.tax!=null?'':'tabindex="-1" aria-hidden="true"'}>Reset</button></span></td>${delTd('rand', i)}</tr>`).join('')}
   <tr class="tot"><td colspan="4">Total${R.rand.nTax?`, ${R.rand.nTax} of ${R.rand.rows.length} lines taxed on Main`:''}</td><td class="r num">${money(R.rand.cost)}</td><td class="r num">${money(R.rand.price)}</td><td></td><td></td></tr></tbody></table></div>`,
 
-'gc': (R, head) => { const ro = lock(), G = gcGroups(), order = G.map(g=>g.group), hide = !!S.hideEmpty;
-  const grp = x => x.group || gcGuess(x.cat); R.gc.rows.forEach(x=>{ const g = grp(x); if (!order.includes(g)) order.push(g); });
+'gc': (R, head) => { const ro = lock(), G = gcGroups(), order = G.map(g=>g.group), hide = !!S.hideEmpty, display = gcDisplayRows(R);
+  const grp = x => x.group || gcGuess(x.cat); display.forEach(x=>{ const g = grp(x); if (!order.includes(g)) order.push(g); });
   const wording = g => (G.find(x=>x.group===g)||{}).note || '';
-  const priced = R.gc.rows.filter(x=>x.total > 0.004).length, stale = !ro && gcStale();
-  const body = order.map(g=>{ const rows = R.gc.rows.map((x,i)=>({x,i})).filter(({x})=>grp(x)===g), sub = rows.reduce((a,{x})=>a+x.total, 0); if (!rows.length) return '';
+  const priced = display.filter(x=>x.total > 0.004).length, stale = !ro && gcStale();
+  const body = order.map(g=>{ const rows = display.map((x,i)=>({x,i})).filter(({x})=>grp(x)===g), sub = rows.reduce((a,{x})=>a+x.total, 0); if (!rows.length) return '';
     const vis = hide ? rows.filter(({x})=>x.total > 0.004 || String(x.notes||'').trim()) : rows; if (hide && !vis.length) return '';
     const w = wording(g);
     return `<tr class="sub gch"><td colspan="7"><span>${esc(g)}</span>${w?`<span class="gcw" data-tip="Standard wording. Prints under this section on the GC estimate. Edit it in Lines and wording.">${esc(w)}</span>`:''}</td></tr>
@@ -2180,7 +2182,7 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
   ${stale ? `<div class="gcstale">${ico('rates')}<span>The GC template on the rate card has changed since this job started.</span><button class="linkbtn sm" onclick="gcReset()">Match the template</button></div>` : ''}
   <div class="tw gcwrap"><table class="gctab"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"><col class="c7"></colgroup>
   <thead><tr><th>Category</th><th>Notes</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">MU</th><th class="r">Total</th><th></th></tr></thead>
-  <tbody>${body}<tr class="gctot"><td colspan="5">Total est. GC costs <span class="mut sm">${priced} of ${R.gc.rows.length} lines priced</span></td><td class="r num">${money(R.gc.total)}</td><td></td></tr></tbody></table></div>`; },
+  <tbody>${body}<tr class="gctot"><td colspan="5">Total est. GC costs <span class="mut sm">${priced} of ${display.length} lines priced</span></td><td class="r num">${money(R.gc.total)}</td><td></td></tr></tbody></table></div>`; },
 
 'creative': (R, head) => { const C = R.creative, t = C.tier, cs = W.cs || {}, ro = lock();
   const tierTxt = x => x.kind==='flat' ? money(x.fee)+' flat' : x.kind==='pct' ? pct(x.fee)+' of graphics' : 'Enterprise, negotiated';
