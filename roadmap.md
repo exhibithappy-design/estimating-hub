@@ -1,3 +1,9 @@
+# Dec 21: Freight rules on locked workbooks
+
+- [x] Shared rate-reference links open outside the form lock; Freight rules opens on draft, issued and signed workbooks while prices remain locked.
+- [x] Browser checked as Alex on practice data with all data saving blocked, including keyboard Space.
+- [ ] Published-site check waits on publishing this fix; Naomi’s own session was not checked.
+
 # Dec 17: beta feedback (three phases, one per go-ahead)
 
 - [x] Phase 1, pricing: Constru connectors follow the length (1 per 10 ft, rounded up; spacing and rounding in Rate cards > General settings), a typed quantity is kept and marked Manual; Sides lit drop-down on the Constru line, default 1, lighting length = length x sides lit.

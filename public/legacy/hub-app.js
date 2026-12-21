@@ -1237,7 +1237,7 @@ function toBuild(key, ix){ const l=W.items[ix]; const i=invMap(rcData(W.rcv))[no
   W.reviewed[key]=1; S.drawer=null; commit(); toast('Added a New Build item. Finish it on the New Build step.'); }
 const usedRows = rows => S.hideEmpty ? rows.filter(r=>r.q>0) : rows;
 const hideToggle = () => `<button class="itog${S.hideEmpty?' on':''}" aria-pressed="${!!S.hideEmpty}" aria-label="${S.hideEmpty?'Show empty lines':'Hide empty lines'}" data-tip="${S.hideEmpty?'Empty lines hidden. Click to show them.':'Hide empty lines'}" onclick="S.hideEmpty=!S.hideEmpty;render()">${ico(S.hideEmpty?'eye-off':'eye')}</button>`;
-const rcLink = (t, label) => `<button class="linkbtn" onclick="openRc('${t}')">${label}</button>`;
+const rcLink = (t, label) => `<a class="linkbtn" href="#" role="button" onclick="event.preventDefault();openRc('${t}')" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${label}</a>`;
 // Inside a workbook the rate card opens over the workbook; close it and you are back where you were
 function openRc(t){ if (t) S.rtab = t; S.rq = ''; if (S.layer==='wb' && W) { S.drawer = null; S.rcm = 'master'; render(); } else home('rates'); }
 
