@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
+import { beforeAll, describe, expect, it } from "vitest";
+
+let run: (source: string) => boolean;
+beforeAll(() => {
+  const context = createContext({
+    window: { addEventListener() {}, innerWidth: 1440, location: { hash: "" } },
+    document: { readyState: "loading", addEventListener() {} },
+    localStorage: { getItem: () => null, setItem() {} },
+    location: { hash: "" }, setInterval: () => 0, setTimeout: () => 0,
+    clearInterval() {}, URL, Uint32Array, crypto: globalThis.crypto,
+  });
+  runInContext(readFileSync("public/legacy/hub-app.js", "utf8"), context);
+  run = (source) => runInContext(source, context) as boolean;
+  run(`var flagCheck = (line, reviewed = {}) => {
+    const r = {items:{lines:[line]}, nb:{rows:[]}, cp:{rows:[]},
+      freight:{local:true,outRows:[]}, main:{margin:1,floor:0}};
+    return shFlags(r,{reviewed}).has(0);
+  }; var flagItem = {sku:'TEST',qty:1,ur:20,i:{name:'Test',owned:10,cat:'Rental'}};`);
+});
+
+describe("Steelhead rows follow active Flags drawer checks", () => {
+  it("highlights an item missing from inventory", () => {
+    expect(run("flagCheck({...flagItem,missing:true})")).toBe(true);
+  });
+  it("highlights missing install-hour standards", () => {
+    expect(run("flagCheck({...flagItem,hrsReview:true})")).toBe(true);
+  });
+  it("highlights overbooked inventory", () => {
+    expect(run("flagCheck({...flagItem,ob:{q:10,jobs:['Other show']}})")).toBe(true);
+  });
+  it("highlights quantities exceeding owned stock", () => {
+    expect(run("flagCheck({...flagItem,short:true})")).toBe(true);
+  });
+  it("highlights a zero retail price", () => {
+    expect(run("flagCheck({...flagItem,ur:0})")).toBe(true);
+  });
+  it("does not highlight a clean row", () => {
+    expect(run("flagCheck(flagItem)")).toBe(false);
+  });
+  it("does not highlight a reviewed flag", () => {
+    expect(run("flagCheck({...flagItem,hrsReview:true},{hTEST:true})")).toBe(false);
+  });
+  it("does not highlight a resolved missing item", () => {
+    expect(run("flagCheck({...flagItem,missing:true,why:'build',nb:'nb1'})")).toBe(false);
+  });
+  it("keeps highlighting while another flag remains active", () => {
+    expect(run("flagCheck({...flagItem,hrsReview:true,ur:0},{hTEST:true})")).toBe(true);
+  });
+});

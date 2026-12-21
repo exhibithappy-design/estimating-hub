@@ -928,6 +928,8 @@ function exceptions(R, Wb = W){
   return ex.filter(e=>!Wb.reviewed[e.key]);
 }
 
+function shFlags(R, Wb = W){ return new Set(exceptions(R, Wb).filter(e=>e.tab==='steelhead-items').map(e=>e.ix)); }
+
 // =====================================================================
 // UI: shared bits
 // =====================================================================
@@ -1932,12 +1934,13 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
   <tr class="tot"><td colspan="4">Materials ${money(R.cp.mat)} cost, ${money(R.cp.matP)} price. Total</td><td class="r num">${money(R.cp.cost)}</td><td class="r num">${money(R.cp.price)}</td></tr></tbody></table></div></div>`,
 
 'steelhead-items': (R, head) => { const L = R.items.lines, SECS = secList(), secs = SECS.length > 0;
+  const flagged = shFlags(R);
   const addForm = (secId, label) => `<form class="addline" onsubmit="event.preventDefault();addItemAt(this, ${secId?`'${secId}'`:'null'})"><input class="in" name="sku" data-k="new.sku.${secId||'none'}" placeholder="${label}"><input class="in n" name="qty" type="number" min="1" value="1" data-k="new.qty.${secId||'none'}" aria-label="New item quantity"><button class="btn">${ico('plus')} Add line</button></form>`;
   const why = (l, ix) => `<span class="whyin">${selIn('why.'+ix, l.why||'', WHY, `setWhy(${ix}, this.value)`)}${l.why==='build'&&l.nb?`<button class="linkbtn sm" onclick="goNb('${l.nb}')">Open on New Build</button>`:l.why==='build'?`<button class="linkbtn sm" onclick="linkBuild(${ix},'build')">Build</button><button class="linkbtn sm" onclick="linkBuild(${ix},'buyout')">Buyout</button>`:''}</span>`;
   const row = (l, ix) => { const key = 'sh:'+ix, W0 = W.items[ix];
     const chips = (l.missing&&l.desc?'<span class="pk-t sm">Not in inventory</span>':'') + (l.edited?src('edit'):'') + (l.short?`<span class="src ex" title="Need ${+l.qty}, we own ${l.i.owned}">Check: own ${l.i.owned}</span>`:'') + (l.ob?`<span class="src ex" title="${esc(`${l.ob.q} held on other shows the same weeks: ${[...new Set(l.ob.jobs)].join(', ')}. Own ${l.i.owned}.`)}">Overbooked</span>`:'');
     const label = l.i||l.desc ? `<button class="linkbtn itn" onclick="S.itemIx=${ix};openD('item')" title="${esc(l.desc || l.i.name)}">${esc(l.desc || l.i.name)}</button>` : '<span class="pk-t nii" title="Not in inventory">Not in inventory</span>';
-    return `<tr class="${(l.missing&&!l.why)||l.short?'flag':''}${isEd(key)?' editing':''}" data-ix="${ix}" data-drag="item${ix}" data-erow="${key}" ondragover="dOver(event,'item',${ix})" ondrop="dDrop(event,'item',${ix})"><td class="gc">${grip('item', ix)}</td><td><span class="skuc">${swDot(l, ix)}${wT(`items.${ix}.sku`, l.sku)}</span></td>
+    return `<tr class="${flagged.has(ix)?'flag':''}${isEd(key)?' editing':''}" data-ix="${ix}" data-drag="item${ix}" data-erow="${key}" ondragover="dOver(event,'item',${ix})" ondrop="dDrop(event,'item',${ix})"><td class="gc">${grip('item', ix)}</td><td><span class="skuc">${swDot(l, ix)}${wT(`items.${ix}.sku`, l.sku)}</span></td>
     <td>${nm('o:items.'+ix, label, chips + (l.missing?why(l, ix):''))}</td>
     <td class="r">${wN(`items.${ix}.qty`, l.qty)}</td><td class="r num">${l.i&&l.i.owned!=null?l.i.owned:'&#8211;'}</td>
     <td class="r">${shEd(ix, 'uc', W0.uc, l.i?+l.i.cost:null)}</td><td class="r">${shEd(ix, 'ur', W0.ur, l.i?+l.i.retail:null)}</td>

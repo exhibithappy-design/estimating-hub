@@ -1,3 +1,9 @@
+# Dec 21: Steelhead active flag highlighting
+
+- [x] Use the Flags drawer’s active item flags for the existing pink row highlight, without changing pricing or editing permissions.
+- [x] 332 tests pass, including overbooking and resolved/reviewed flags; browser checked missing hours, missing inventory, stock shortage, zero price and cleared flags on practice data in light and dark, with all data saving blocked.
+- [ ] Published-site check waits on publishing; Naomi’s own workbook was not checked.
+
 # Dec 21: Freight rules on locked workbooks
 
 - [x] Shared rate-reference links open outside the form lock; Freight rules opens on draft, issued and signed workbooks while prices remain locked.
