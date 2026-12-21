@@ -467,8 +467,12 @@ const MISC = {endcaps:['2.44 ENDCAPS (linear ft)','4.88 ENDCAPS (linear ft)','7.
 const MISC_CALC = new Set([MISC.strip, MISC.cmisc]);
 // Dec 2026 (beta feedback): connectors follow the Constru length unless a person typed a quantity. Spacing and rounding are rate card settings.
 const CONN_ROUND = [[1,'Round up'],[2,'Nearest'],[3,'Round down']];
+const CONN_ROUND_T = {1:'rounded up', 2:'rounded to the nearest', 3:'rounded down'};
 function construConn(ft, per, rule){ ft = n0(ft); per = n0(per) > 0 ? n0(per) : 10; if (ft <= 0) return 0; const x = +(ft/per).toPrecision(12); return +rule===2 ? Math.round(x) : +rule===3 ? Math.floor(x) : Math.ceil(x); }
 const connMan = w => !!w.connMan || !!((w.ai||{})['m:misc:'+MISC.conn]);
+// connMan is 2 when a person typed the quantity, true when an older version simply kept the one it had. A kept quantity equal to the calculated one reads as calculated.
+const connKept = (w, x) => !!x && !!x.same && w.connMan!==2 && !((w.ai||{})['m:misc:'+MISC.conn]);
+function connSettle(w, R){ if (!w || w.connMan!==true || !w.version || w.version.status!=='Draft' || w.signedAt) return; const x = R.misc.rows.find(r=>r.n===MISC.conn && r.split==null); if (connKept(w, x)) { w.connMan = false; w.misc[MISC.conn] = 0; x.auto = true; x.man = false; } }
 // Rental Misc groups, the same headings as the 2.5 tab
 const MISC_CATS = ['End caps and Alley Vision', 'Infills', 'Backers', 'Cladding and ceilings', 'Acrylic', 'Misc'];
 function miscCat(d){ if (MISC.endcaps.includes(d) || MISC.lit.includes(d) || [MISC.constru, MISC.strip, MISC.cmisc].includes(d) || /constru/i.test(d)) return MISC_CATS[0];
@@ -751,7 +755,7 @@ function compute(Wb = W, RCo){
   const endc = MISC.endcaps.reduce((a,d)=>a+mq(d),0), litc = MISC.lit.reduce((a,d)=>a+mq(d),0) + mq(MISC.constru), inf = MISC.infill.reduce((a,d)=>a+mq(d),0);
   const sides = Wb.construSides!=null && Wb.construSides!=='' ? n0(Wb.construSides) : 4;
   const mcalc = {[MISC.strip]: mq(MISC.constru)*sides, [MISC.cmisc]: RUP(mq(MISC.constru)/8)};       // A10 (2.5 fixes 4 sides), A11
-  const cnMan = connMan(Wb), cnQ = cnMan ? mqOwn(MISC.conn) : construConn(mq(MISC.constru), g('constru_conn_spacing'), g('constru_conn_round'));   // connectors: typed, or one per so many feet
+  const cnMan = connMan(Wb), cnPer = n0(g('constru_conn_spacing')) > 0 ? n0(g('constru_conn_spacing')) : 10, cnAuto = construConn(mq(MISC.constru), cnPer, g('constru_conn_round')), cnQ = cnMan ? mqOwn(MISC.conn) : cnAuto;   // connectors: typed, or one per so many feet
   const ml = {endcap: endc===0 ? 0 : Math.max(1, RUP(endc/10)), lit: litc===0 ? 0 : Math.max(2, RUP(litc/10*2)),   // A12, A13
     infShow: inf===0 ? 0 : inf<10 ? 1 : RUP(inf/20), infProd: inf===0 ? 0 : inf<10 ? 1 : RUP(inf/10),               // A19, A20
     backer: MISC.backer.reduce((a,d)=>a+mq(d),0), cladProd: mq(MISC.clad)/4, cladDet: mq(MISC.clad)/8, ceilProd: mq(MISC.ceil)*3, ceilDet: mq(MISC.ceil)};
@@ -801,7 +805,7 @@ function compute(Wb = W, RCo){
   R.labor = {roles, onsite, feed, ml, runH, whH, hangH, I3, tasks, draws, gNew, cost: inc.reduce((a,x)=>a+x.cost,0)+onsite.reduce((a,x)=>a+x.cost,0), price: inc.reduce((a,x)=>a+x.price,0)+onsite.reduce((a,x)=>a+x.price,0)};
 
   // ---- Rental Misc. ODC C73 = (SUM(F3:F72) + Labor B2 + Newbuild N3) x 4%; F73 = ODC - 0.01
-  const mrows = RC.misc.map(m=>{ const cn = m.desc===MISC.conn, q = MISC_CALC.has(m.desc) ? mcalc[m.desc] : cn ? cnQ : mqOwn(m.desc); return ed('misc:'+m.desc, {n:m.desc, q, c:+m.cost, mu:+m.mu, cost:q*m.cost, price:q*m.cost*m.mu, calc:MISC_CALC.has(m.desc), cat:m.cat||miscCat(m.desc), ...(cn ? {auto:!cnMan, man:cnMan && (q>0 || mq(MISC.constru)>0)} : m.desc===MISC.strip ? {ft:mq(MISC.constru), sides} : {})}); });
+  const mrows = RC.misc.map(m=>{ const cn = m.desc===MISC.conn, q = MISC_CALC.has(m.desc) ? mcalc[m.desc] : cn ? cnQ : mqOwn(m.desc); return ed('misc:'+m.desc, {n:m.desc, q, c:+m.cost, mu:+m.mu, cost:q*m.cost, price:q*m.cost*m.mu, calc:MISC_CALC.has(m.desc), cat:m.cat||miscCat(m.desc), ...(cn ? {auto:!cnMan, man:cnMan && (q>0 || mq(MISC.constru)>0), ft:mq(MISC.constru), per:cnPer, calcQ:cnAuto, same:cnMan && q===cnAuto} : m.desc===MISC.strip ? {ft:mq(MISC.constru), sides} : {})}); });
   (Wb.miscSplit||[]).forEach((x,ix)=>{ const p = mrows.find(r=>r.n===x.desc); if (!p) return; const q = n0(x.qty);
     mrows.push({n:x.desc, label:p.label, key:'o:miscSplit.'+ix, q, c:p.c, mu:p.mu, cost:q*p.c, price:q*p.c*p.mu, split:ix, cat:p.cat}); });
   const mrowsAll = mrows
@@ -1563,7 +1567,13 @@ const edPrice = (x) => { const e = (W.edits||{})[x.key]; const on = e && e.mu!=n
   return `<input class="cell num ed${on?' chg':''}" inputmode="decimal" data-k="ed.${esc(x.key)}.p" value="${money(x.price)}" title="Type a price to set the markup for this line" aria-label="Line price" ${edKeys} onchange="setEdP('${A(x.key)}', this.value, ${+x.q||0}, ${+x.c||0})">`; };
 const edTag = x => x.edited ? `${src('edit')}<button class="linkbtn sm" onclick="clrEd('${A(x.key)}')" title="Back to the rate card">Reset</button>` : '';
 // Row end: status tag, then the edit pencil (and delete where the row can be removed)
-const rowEd = key => lock() ? '' : `<button class="icon-btn rowed ped${isEd(key)?' on':''}" title="${isEd(key)?'Done editing':'Edit this line for this job'}" aria-label="${isEd(key)?'Done editing':'Edit this line'}" onclick="toggleEd('${A(key)}')">${ico(isEd(key)?'check':'pencil')}</button>`;
+const rowEd = key => lock() ? lockEd() : `<button class="icon-btn rowed ped${isEd(key)?' on':''}" title="${isEd(key)?'Done editing':'Edit this line for this job'}" aria-label="${isEd(key)?'Done editing':'Edit this line'}" onclick="toggleEd('${A(key)}')">${ico(isEd(key)?'check':'pencil')}</button>`;
+// A locked version still shows the pencil, as a link (a button inside the locked fieldset cannot be pressed); it says how to change the line.
+const lockNext = () => projOf(W).status==='active' && W.version.status==='Issued' && !W.signedAt && !(typeof notPicked==='function' && notPicked(W));
+const lockEd = () => canReopen(W) || lockNext() ? `<a class="icon-btn rowed ped lk" href="#" role="button" title="This version is locked. See how to change this line" aria-label="Edit this line (this version is locked)" onclick="event.preventDefault();lockAsk()" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${ico('pencil')}</a>` : '';
+function lockAsk(){ const re = canReopen(W), nx = lockNext(); if (!re && !nx) return;
+  confirmAsk({title:`${vName(W)} is locked`, ok: nx ? 'New version' : 'Reopen as draft', alt: nx && re ? 'Reopen as draft' : '', body:`<p>This version was issued, so it keeps the numbers it went out with and its lines can't be changed here.</p><p class="mut">${nx?'Start a new version to change a line. It copies this one.':''}${re?' If it was issued by mistake or needs a fix before it goes out, reopen it as a draft.':''}</p>`},
+    nx ? ()=>nextRound() : ()=>reopenIssuedNow(W.id), nx && re ? ()=>reopenIssuedNow(W.id) : null); }
 const actCell = (key, tags='', extra='') => `<td class="actc"><span class="actw"><span class="tagw">${tags}</span><span class="racts">${rowEd(key)}${extra}</span></span></td>`;
 const erow = key => `data-erow="${esc(key)}"${isEd(key)?' class="editing"':''}`;
 const cols = (x, opts={}) => `<td class="r w100">${edCell(x.key,'c',x.c,(x.was||x).c, v=>(+v).toFixed(2))}</td><td class="r w80">${edCell(x.key,'mu',x.mu,(x.was||x).mu, v=>+(+v).toFixed(4))}</td><td class="r num">${money(x.cost)}</td><td class="r w100">${opts.noPrice?`<span class="num">${money(x.price)}</span>`:edPrice(x)}</td>`;
@@ -1779,16 +1789,18 @@ function addFrQuote(fromLane){ const fr = W.freight, R = compute(); fr.quotes = 
   fr.quotes.push({id:'q'+Math.random().toString(36).slice(2,8), city: lane ? lane.city : (R.city.local ? '' : W.job.city), note: lane ? 'From the rate card lane. Replace with the quote.' : 'Quoted, see network', each: lane ? Math.round(lane.used/2*100)/100 : '', trucks:null, at: lane ? lane.updated||null : null}); commit();
   setTimeout(()=>{ const el = document.querySelector(`[data-k="freight.quotes.${fr.quotes.length-1}.each"]`); if (el) el.focus(); }, 40); }
 function setFrQ(i, f, raw){ const q = W.freight.quotes[i]; q[f] = String(raw).trim()==='' ? (f==='each'?'':null) : num(raw); if (f==='each') q.at = TODAY; commit(); }
-function setConn(raw){ W.misc[MISC.conn] = num(raw); W.connMan = true; commit(); }
+function setConn(raw){ if (String(raw).trim()==='') { W.misc[MISC.conn] = 0; W.connMan = false; commit(); return; } W.misc[MISC.conn] = num(raw); W.connMan = 2; commit(); }
 function clrConn(key){ W.misc[MISC.conn] = 0; W.connMan = false; if (W.ai) delete W.ai['m:misc:'+MISC.conn]; if (W.edits) delete W.edits[key]; if (S.erow===key) S.erow = null; commit(); }
 function setSides(raw){ W.construSides = Math.max(1, Math.min(4, Math.round(num(raw))||1)); commit(); }
 function sidesSel(){ const v = n0(W.construSides ?? 4), opts = [1,2,3,4].includes(v) ? [1,2,3,4] : [1,2,3,4,v];
   return `<label class="sidesl"><span class="mut sm">Sides lit</span><select class="in sm" data-k="construSides" aria-label="Sides lit" ${lock()?'disabled':''} onchange="setSides(this.value)">${opts.map(o=>`<option value="${o}" ${o===v?'selected':''}>${o}</option>`).join('')}</select></label>`; }
-function miscRowHTML(R, x){ const i = R.RC.misc.findIndex(m=>m.desc===x.n); const strip = x.n===MISC.strip, conn = x.n===MISC.conn, ro = lock();
-  const qc = strip ? `<span class="sides"><span class="num">${+n0(x.ft).toFixed(2)} ft x ${n0(x.sides)} = ${+x.q.toFixed(2)} ft</span></span>` : x.calc ? `<span class="num">${+x.q.toFixed(2)}</span>` : cellN('misc#'+i, x.q, conn ? `setConn(this.value)` : `setMap('misc', ${i}, this.value)`);
+function miscRowHTML(R, x){ const i = R.RC.misc.findIndex(m=>m.desc===x.n); const strip = x.n===MISC.strip, conn = x.n===MISC.conn, ro = lock(), cAuto = conn && (x.auto || connKept(W, x));
+  const qc = strip ? `<span class="sides"><span class="num">${+n0(x.ft).toFixed(2)} ft x ${n0(x.sides)} = ${+x.q.toFixed(2)} ft</span></span>` : x.calc ? `<span class="num">${+x.q.toFixed(2)}</span>` : conn ? (isEd(x.key) ? cellN('misc#'+i, cAuto ? '' : x.q, `setConn(this.value)`, String(x.calcQ))
+      : cAuto ? `<span class="sides" title="One connector every ${+x.per} ft of Constru, ${CONN_ROUND_T[+gv(R.RC,'constru_conn_round')]||CONN_ROUND_T[1]}"><span class="num">${+n0(x.ft).toFixed(2)} ft &#247; ${+x.per} ft = ${+x.q.toFixed(2)}</span></span>` : `<span class="num edv" title="Set by hand. Calculated: ${x.calcQ}">${+x.q.toFixed(2)}</span>`)
+    : cellN('misc#'+i, x.q, `setMap('misc', ${i}, this.value)`);
   const dup = x.calc || strip || ro ? '' : `<button class="icon-btn" title="Duplicate this line to put some of the quantity in another booth section" aria-label="Duplicate ${esc(x.label||x.n)}" onclick="dupMisc('${A(x.n)}')">${ico('copy')}</button>`;
-  const tag = (x.edited ? edTag(x) : '') + (x.man ? src('man') : x.edited ? '' : x.calc || x.auto ? src('calc') : '');
-  return `<tr class="${x.q?'':'zero'}${isEd(x.key)?' editing':''}" data-erow="${esc(x.key)}"><td>${nm(x.key, esc(x.label))}${x.n===MISC.constru ? sidesSel() : ''}</td><td class="r ${strip?'':'w100'}">${qc}</td>${cols(x)}${actCell(x.key, tag, dup + (x.calc||strip?'':conn?clrBtn(!!(x.man||x.edited), `clrConn('${A(x.key)}')`, 'Back to the calculated quantity'):clrBtn(!!(n0(W.misc[x.n])||x.edited), `clrLine('misc', ${i}, '${A(x.key)}')`)))}</tr>`; }
+  const tag = (x.edited ? edTag(x) : '') + (x.man && !cAuto ? src('man') + (ro ? '' : `<button class="linkbtn sm" onclick="clrConn('${A(x.key)}')" title="Back to the calculated quantity (${x.calcQ})">Reset</button>`) : x.edited ? '' : x.calc || x.auto || cAuto ? src('calc') : '');
+  return `<tr class="${x.q?'':'zero'}${isEd(x.key)?' editing':''}" data-erow="${esc(x.key)}"><td>${nm(x.key, esc(x.label))}${x.n===MISC.constru ? sidesSel() : ''}</td><td class="r ${strip?'':'w100'}">${qc}</td>${cols(x)}${actCell(x.key, tag, dup + (x.calc||strip?'':conn?clrBtn(!!((x.man&&!cAuto)||x.edited), `clrConn('${A(x.key)}')`, 'Back to the calculated quantity'):clrBtn(!!(n0(W.misc[x.n])||x.edited), `clrLine('misc', ${i}, '${A(x.key)}')`)))}</tr>`; }
 function miscSplitHTML(y){ const ix = y.split, ro = lock();
   return `<tr class="msplit${y.q?'':' zero'}"><td>${nm(y.key, `<span class="mut">&#8627;</span> ${esc(y.label||y.n)} <span class="mut sm">second line</span>`)}</td><td class="r w100">${cellN('miscSplit.'+ix+'.qty', (W.miscSplit[ix]||{}).qty??'', `setW('miscSplit.${ix}.qty', this.value, 'n')`)}</td><td class="r num">${money2(y.c)}</td><td class="r num">${y.mu}</td><td class="r num">${money(y.cost)}</td><td class="r num">${money(y.price)}</td><td class="actc"><span class="actw"><span class="tagw"></span><span class="racts">${ro?'':`<button class="icon-btn del" title="Remove this line" aria-label="Remove this line" onclick="W.miscSplit.splice(${ix},1);commit()">${ico('trash')}</button>`}</span></span></td></tr>`; }
 function dupMisc(desc){ W.miscSplit = W.miscSplit || []; W.miscSplit.push({desc, qty:''}); commit(); const ix = W.miscSplit.length-1; setTimeout(()=>{ const el = document.querySelector(`[data-k="miscSplit.${ix}.qty"]`); if (el) el.focus(); }, 40); toast('Second line added. Give it a quantity and pick its booth section.'); }
@@ -2000,8 +2012,8 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
   <tr class="tot"><td>Total</td><td></td><td></td><td></td><td></td><td></td><td class="r num">${money(Lb.cost)}</td><td class="r num">${money(Lb.price)}</td><td></td></tr></tbody></table></div>
   <p class="mut sm" style="margin-top:10px">Showroom = I&amp;D person-hours on install days and the first five dismantle days (${R.id.ph13.toFixed(1)}) x ${R.id.ph13>200?'1.1':'1.2'}, plus infill and backer labor from Rental Misc, less hanging sign hours. Design and Creative Resources stay out of the total, the same as 2.5.</p>`; },
 
-'rental-misc': (R, head) => { const f = R.labor.feed, ml = R.labor.ml;
-  return head('Rental Misc', 'Rental Misc', 'Same lines as 2.5, with unit costs from the rate card. Type over a unit cost, markup, or price to change it on this job. Constru lighting is Constru feet times the sides lit. Connectors follow the Constru feet; type a quantity to set your own. The labor lines below feed Rental Labor.', `${hideToggle()}`) + `
+'rental-misc': (R, head) => { const f = R.labor.feed, ml = R.labor.ml; connSettle(W, R);
+  return head('Rental Misc', 'Rental Misc', 'Same lines as 2.5, with unit costs from the rate card. Type over a unit cost, markup, or price to change it on this job. Constru lighting is Constru feet times the sides lit. Connectors are calculated from the Constru feet, one every '+(n0(gv(R.RC,'constru_conn_spacing'))>0?+gv(R.RC,'constru_conn_spacing'):10)+' ft; use the pencil on that line to set your own. The labor lines below feed Rental Labor.', `${hideToggle()}`) + `
   <div class="tw"><table class="fixt"><colgroup><col><col style="width:132px"><col style="width:104px"><col style="width:84px"><col style="width:100px"><col style="width:112px"><col style="width:184px"></colgroup><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Unit cost</th><th class="r">M/U</th><th class="r">Cost</th><th class="r">Price</th><th></th></tr></thead><tbody>${lock()?'':addTop('miscCustom','misc','Add custom line',7)}
   ${W.miscCustom.map((m,i)=>`<tr class="custom"><td>${nm('o:miscCustom.'+i, wT(`miscCustom.${i}.desc`, m.desc, 'Custom item'))}</td><td class="r w100">${wN(`miscCustom.${i}.qty`, m.qty)}</td><td class="r w100">${wN(`miscCustom.${i}.cost`, m.cost)}</td><td class="r w80">${wN(`miscCustom.${i}.mu`, m.mu)}</td><td class="r num">${money(n0(m.qty)*n0(m.cost))}</td><td class="r num">${money(n0(m.qty)*n0(m.cost)*n0(m.mu))}</td>${delTd('miscCustom', i)}</tr>`).join('')}
   ${MISC_CATS.map(cat=>{ const base = R.misc.rows.filter(x=>x.custom==null && x.split==null && x.cat===cat); const vis = base.filter(x=>!S.hideEmpty || x.q>0 || R.misc.rows.some(y=>y.split!=null && y.n===x.n));

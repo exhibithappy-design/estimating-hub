@@ -181,6 +181,9 @@
 
 - Connectors are `construConn(length, spacing, rule)` unless `connMan(w)` is true (a person typed a quantity, or Claude's stamp `m:misc:<connectors>` is on the line); spacing and rounding are rate card globals `constru_conn_spacing` and `constru_conn_round` (1 up, 2 nearest, 3 down). Why: an admin changes them in the rate card, never in code.
 - `normW` sets `connMan` once: true on issued and signed versions and on drafts that already hold a quantity. `makeW` (sample and benchmark versions) keeps `connMan:true` and four sides; only `newVersion`'s first version starts at one side lit and calculated connectors. Why: no existing total may move, and the V2.5 parity cases price four sides.
+- `connMan` is `2` when a person typed the count (`setConn`) and `true` when an older version only kept the one it had. A kept count equal to the calculation reads as calculated (`connKept`) and, on a draft, `connSettle` hands it back to the calculation; a typed count and Claude's stamped count never are. Why: practice and older shows must not say Manual for a number nobody typed, and no total may move.
+- The connectors Qty cell is text (`20 ft ÷ 10 ft = 2`), never an open box; the box appears only in the row's pencil edit mode. Why: an empty box read as "type this in" (Naomi, Dec 21 2026).
+- On a locked version `rowEd` draws the pencil as a link (`lockEd`) that opens `lockAsk` (New version / Reopen as draft); it never edits. Why: a button inside the locked fieldset cannot be pressed, and issued versions stay read only.
 - Tests: `src/test/constru.test.ts`.
 
 ## Beta feedback Part B: workflow fixes (Dec 17 2026)

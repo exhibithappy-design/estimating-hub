@@ -83,6 +83,34 @@ describe("Constru connectors", () => {
   });
 });
 
+describe("Constru connectors shown as a calculation", () => {
+  it("carries the length, the spacing and the calculated count on the line", () => {
+    const r = run<{ ft: number; per: number; calcQ: number; q: number }>(
+      `(() => { const w = cNew(); w.misc['Constru (linear ft)'] = 20; return cRow(w, ${JSON.stringify(CONN)}); })()`,
+    );
+    expect(r).toMatchObject({ ft: 20, per: 10, calcQ: 2, q: 2 });
+  });
+  const settle = (setup: string) =>
+    run<{ man: unknown; q: number; shown: boolean }>(`(() => { const w = cNew(); w.misc['Constru (linear ft)'] = 20; ${setup};
+      let R = compute(w, RC0); const x = R.misc.rows.find(r => r.n === MISC.conn && r.split == null); const shown = x.auto || connKept(w, x);
+      connSettle(w, R); R = compute(w, RC0); return {man: w.connMan, q: R.misc.rows.find(r => r.n === MISC.conn && r.split == null).q, shown}; })()`);
+  it("an older draft whose kept count equals the calculation follows the length from then on", () => {
+    expect(settle("w.misc[MISC.conn] = 2; w.connMan = true")).toEqual({ man: false, q: 2, shown: true });
+  });
+  it("an older draft with a different count keeps it, marked manual", () => {
+    expect(settle("w.misc[MISC.conn] = 6; w.connMan = true")).toEqual({ man: true, q: 6, shown: false });
+  });
+  it("a count a person typed stays manual even when it equals the calculation", () => {
+    expect(settle("w.misc[MISC.conn] = 2; w.connMan = 2")).toEqual({ man: 2, q: 2, shown: false });
+  });
+  it("an issued version is never changed, and reads as calculated when the counts agree", () => {
+    expect(settle("w.misc[MISC.conn] = 2; w.connMan = true; w.version.status = 'Issued'")).toEqual({ man: true, q: 2, shown: true });
+  });
+  it("a count Claude wrote stays marked until accepted", () => {
+    expect(settle("w.misc[MISC.conn] = 2; w.connMan = true; w.ai = {['m:misc:' + MISC.conn]: 1}").shown).toBe(false);
+  });
+});
+
 describe("Constru lighting by sides lit", () => {
   it("lighting length is Constru length times sides lit", () => {
     expect(row("w.misc['Constru (linear ft)'] = 40", STRIP).q).toBe(40);

@@ -287,3 +287,11 @@
 - [ ] Not checked: a real published client link on proposal.exhibithappy.com (live has no shows), the downloaded PDF itself, the email draft opening in a mail app
 - [ ] Expiry reminder emails still reach only Alex until he says otherwise
 - [ ] Waiting on Alex: publish
+
+## Connectors shown as a calculation, pencil on locked versions (Dec 21)
+- [x] Constru Connectors Qty reads "20 ft ÷ 10 ft = 2" with Calculated, no open box; the pencil sets a manual count, Reset returns to the calculation
+- [x] Older versions: a kept count equal to the calculation reads as calculated; a different one stays, marked Manual
+- [x] Locked (issued) version: the pencil shows on every line and opens "New version / Reopen as draft"; nothing on a locked version can be edited
+- [x] Checked as Alex and with the Estimator role on practice data, every write stopped; 338 tests pass
+- [ ] Not checked: Naomi's own session; practice shows whose stored count differs from the calculation still say Manual until Reset
+- [ ] Waiting on Alex: publish
