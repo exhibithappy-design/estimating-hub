@@ -2974,6 +2974,7 @@ table.invtb col.ic-sku{width:150px} table.invtb col.ic-pn{width:32%} table.invtb
 @media (max-width:1699px){.invcard .invlay{grid-template-columns:240px minmax(0,1fr)} table.invtb col.ic-sku{width:140px} table.invtb col.ic-pn{width:auto} table.invtb col.ic-80{width:60px} table.invtb col.ic-100{width:86px} table.invtb col.ic-ed{width:36px} table.invtb td,table.invtb th{padding-left:6px;padding-right:6px}}
 @media (max-width:900px){.invcard .invlay{grid-template-columns:1fr} .invcard .tw{overflow-x:auto} table.invtb{min-width:720px}}
 table.rc.invtb th,table.rc.invtb th:last-child{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.rc.invtb th:nth-child(7){overflow:visible;text-overflow:clip;position:relative;z-index:1}
 table.invtb td{height:40px;padding:0 8px;overflow:hidden;white-space:nowrap;vertical-align:middle;text-align:left}
 table.invtb td.num{font-variant-numeric:tabular-nums}
 .invcell{display:flex;align-items:center;gap:6px;min-width:0} .invcell .tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
