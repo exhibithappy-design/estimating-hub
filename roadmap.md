@@ -1,3 +1,9 @@
+# Dec 22: Deal discounts and Proposal navigation
+
+- [x] Label the Deal card Discounts and explain category discounts; allow its Proposal arrow through the workbook form lock without unlocking prices.
+- [x] Browser checked draft, issued and signed practice versions and Space activation with saving blocked; locked prices stay locked. All 344 tests pass.
+- [ ] Published-site check waits on publishing; Naomi’s session is not checked.
+
 # Dec 21: full GC template on practice workbooks
 
 - [x] Display all GC template sections on locked practice versions without changing saved lines, quantities, rates or totals; live versions remain unchanged.

@@ -2729,7 +2729,8 @@ VIEWS['deal'] = (R, head) => { const D = dealWindow(R, dealQuote(R)); const ro =
       return `<tr class="rwrow"><td>${ico('spark')} Points, a way to pay <span class="mut sm">${q.on?`${pts(q.use)} of ${pts(q.max)} usable`:'Off for this version'}</span></td><td></td><td></td><td class="r num">${q.use?`(${money(q.use)})`:'&#8211;'}</td></tr>
       <tr class="tot rwcash"><td>Cash collected before tax</td><td></td><td></td><td class="r num">${money(sub - q.use)} <span class="mgc ${t2}">${pct(q.cashMg)}</span></td></tr>`; })()}
     </tbody></table></div>`;
-  const propCard = `<div class="card dprop"><div class="rc-head"><h3>On the proposal</h3><button class="dgo" aria-label="Go to the Proposal step" data-tip="Go to the Proposal step" onclick="go('proposal')">${ico('arrow-r')}</button></div>
+  const propCard = `<div class="card dprop"><div class="rc-head"><h3>Discounts</h3><a class="dgo" href="#" role="button" aria-label="Go to the Proposal step" data-tip="Go to the Proposal step" onclick="event.preventDefault();go('proposal')" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${ico('arrow-r')}</a></div>
+    <p class="mut sm">On the proposal · Set category discounts or show them as a line</p>
     <p class="dsum">${sumTxt}</p>
     <details class="dsplit" ${split?'open':''} ontoggle="S.dsplit=this.open"><summary>By category <span class="mut sm">Set a discount on one category, or show it as its own line</span></summary>${tbl}</details>
     ${rwDealCard(R, list)}</div>`;
@@ -5577,7 +5578,7 @@ const TOURS = {
     {ch:'Wrap up', go:tourGoWb('terms'), sel:'#main .tcside', t:'Terms & Conditions', b:'Pull a template into this job, edit the terms for this job only, or save them as a new template for everyone.'},
     {ch:'Wrap up', go:tourGoWb('deal'), sel:'#main .drange', t:'Where the price lands', b:"The range for this show's month. Pick Target, Lowest, or the advisor's suggestion. Going below the lowest needs Melissa's OK."},
     {ch:'Wrap up', go:tourGoWb('deal'), sel:'#main .drh-r', alt:'#main .drange', t:'Seasonal range and Pricing advisor', b:'The seasonal range shows each month\'s margin window. The pricing advisor shows why it suggests what it does.'},
-    {ch:'Wrap up', go:tourGoWb('deal'), sel:'#main .dprop', t:'On the proposal', b:'Price the discount in quietly, or show it on the proposal. Set it by category when sales wants a visible line.'},
+    {ch:'Wrap up', go:tourGoWb('deal'), sel:'#main .dprop', t:'Discounts', b:'Price the discount in quietly, or show it on the proposal. Set it by category when sales wants a visible line.'},
     {ch:'Wrap up', go:tourGoWb('deal'), sel:'#main .dnote', t:'Why this price', b:'A short note on the price. It is required before the version issues when the price leaves the range.'},
     {ch:'Wrap up', go:tourGoWb('value-eng'), sel:'#main .veidea', alt:'#main .page-head', t:'Value engineering', b:'When the client needs the number to come down, start from the ready-made ideas. Each one shows what it saves, priced through the whole workbook.'},
     {ch:'Wrap up', go:tourGoWb('value-eng'), sel:'#main .veon', alt:'#main .page-head', t:'Option sets', b:'Approved option sets are what the client can compare in the proposal room.'},
