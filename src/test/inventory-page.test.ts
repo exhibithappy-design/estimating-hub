@@ -89,6 +89,16 @@ describe("saving from the item pop-up", () => {
 });
 
 describe("the table", () => {
+  it("rounds displayed hours upward to three decimals, without changing the record or edit value", () => {
+    expect(run("[invHours(0.833361714764633), invHours(0.5), invHours(0), invHours(9.07382847693706e-8), invHours(1.001), invHours(null), invHours('')]")).toEqual(["0.834", "0.5", "0", "0.001", "1.001", "–", "–"]);
+    run("RCS.draft.inventory[0].hrs = 0.833361714764633; invOpen(sku0, true)");
+    expect(run("S.invm.hrs")).toBe("0.833361714764633");
+    expect(run("invHours(RCS.draft.inventory[0].hrs)")).toBe("0.834");
+    expect(run("RCS.draft.inventory[0].hrs")).toBe(0.833361714764633);
+    expect(run("invHrsDiff()")).toBe(1);
+    run("RCS.draft.inventory[0].hrs = hrs0");
+    expect(run("invHrsDiff()")).toBe(0);
+  });
   it("draws 200 rows first, with no input boxes, and counts every item for the sidebar", () => {
     run("S.layer = 'home'; S.page = 'inventory'; S.rq = ''; S.icat = null; S.isub = null; S.iflt = {}; S.ikey = null;");
     const html = run<string>("invEditor()");

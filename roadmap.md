@@ -1,3 +1,10 @@
+# Dec 22: Inventory spacing and hours display
+
+- [x] Widen and pad categories, compact hours and pencil columns, neutral outlined pencil hover.
+- [x] Round hours upward to three decimals for display only; keep stored and editable precision unchanged.
+- [x] All 416 tests pass; browser checked focus clearance, compact columns and outlined pencils at 1280, 1384 and 1800 px in light and dark with writes blocked. Rounded table/details and full-precision editing checked; build OK.
+- [ ] Main-link check waits on publishing; Naomi’s own session was not checked.
+
 # Dec 22: Inventory pop-up editing
 
 - [x] Wider 700 px pop-up, multiline proposal name, direct Edit action, and reserved photo area for future Stream connection.
