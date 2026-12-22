@@ -9,6 +9,7 @@ import {
   buildRCS,
   buildTimeOff,
   modeOf,
+  sampleRCS,
   sampleShift,
   shiftDates,
   withViewTime,
@@ -124,8 +125,19 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     WBK[r.id] = confirmed ? { ...doc, ve: { ...asDoc(doc["ve"]), confirmed } } : doc;
   }
 
-  const RCS = buildRCS((rates.data ?? []) as RateCardRow[]);
-  if (!RCS) throw new ToolError("No published rate card was found.");
+  const built = buildRCS((rates.data ?? []) as RateCardRow[]);
+  if (!built) throw new ToolError("No published rate card was found.");
+  // The last ExhibitForce sync and the proposal names reviewed in the Hub, as the app loads them.
+  // A failed read leaves them out: the tools then answer as before the sync existed.
+  const [efState, names] = await Promise.all([
+    db.from("sync_state").select("doc").eq("key", "exhibitforce").maybeSingle(),
+    db.from("proposal_names").select("id,doc"),
+  ]);
+  const ef = asDoc((efState.data as { doc?: unknown } | null)?.doc);
+  // The sample set keeps its own inventory.
+  const RCS = live
+    ? built
+    : sampleRCS(built, typeof ef["sample_version"] === "string" ? ef["sample_version"] : null);
 
   const reasonOf = new Map(
     ((reasons.data ?? []) as { time_off_id: string; reason: string }[]).map((r) => [
@@ -161,6 +173,12 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
   const engine = await startEngine(today, {
     [STORE_KEY]: JSON.stringify(blob),
     [ME_KEY]: JSON.stringify(mergeMe(null, state.self)),
+    "eh-ef-sync": JSON.stringify(ef),
+    "eh-pnames": JSON.stringify(
+      Object.fromEntries(
+        ((names.data ?? []) as { id: string; doc: Doc }[]).map((r) => [r.id, r.doc]),
+      ),
+    ),
   });
   const emails: Record<string, string> = {};
   for (const p of (profiles.data ?? []) as { name: string; email: string }[])

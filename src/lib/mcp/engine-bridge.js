@@ -177,7 +177,9 @@ function __summary(w) { return withW(w, () => { const R = compute(W), M = R.main
 function __flags(w) { return withW(w, () => { const R = compute(W), EX = exceptions(R, W), by = {};
   EX.forEach(e => { (by[e.tab] = by[e.tab] || []).push({flag: e.kind, detail: e.detail}); });
   const AI = __stampsOf(W).filter(s => !s.accepted);
-  return {...__wbHead(W), open_flags: EX.length, filled_by_claude_to_accept: AI.length, filled_by_claude: AI, steps: Object.entries(by).map(([tab, flags]) => ({step: tab, name: __tabName(tab), flags}))}; }); }
+  // The Proposal step's warning: lines whose client-facing name nobody has reviewed. It warns only and never blocks issuing.
+  const NW = nameWarn(R, W), names = NW.length ? {warning: `${NW.length} item${NW.length === 1 ? ' uses' : 's use'} a name that hasn't been reviewed for clients.`, blocks_issuing: false, items: NW.map(x => ({sku: x.sku, name_on_proposal: x.name}))} : null;
+  return {...__wbHead(W), open_flags: EX.length, names_not_reviewed: names, filled_by_claude_to_accept: AI.length, filled_by_claude: AI, steps: Object.entries(by).map(([tab, flags]) => ({step: tab, name: __tabName(tab), flags}))}; }); }
 
 // ---------- proposal room ----------
 function __room(ref) { const p = __findProject(ref); if (!p) return null; const key = __mayKey(p);
@@ -200,11 +202,13 @@ function __room(ref) { const p = __findProject(ref); if (!p) return null; const 
 // ---------- library ----------
 function __inventory(f) { f = f || {}; const RC = rcData(f.version), q = String(f.query || '').trim().toLowerCase(), cat = String(f.category || '').trim().toLowerCase(), lim = Math.max(1, Math.min(200, +f.limit || 50));
   const nq = q ? normSku(q) : '';
-  const hit = (RC.inventory || []).filter(i => { const g = glOf(RC, i.sku);
-    return (!cat || String(i.cat || '').toLowerCase().includes(cat)) && (!q || normSku(i.sku).includes(nq) || String(i.name || '').toLowerCase().includes(q) || (g && String(g.name || '').toLowerCase().includes(q))); });
+  // Client-owned property (Client Specific, Client Items) shows only when that category is asked for.
+  const GM = glMap(RC); const hit = (RC.inventory || []).filter(i => { const g = GM.get(normSku(i.sku));
+    return (cat ? String(i.cat || '').toLowerCase().includes(cat) : !i.client) && (!q || normSku(i.sku).includes(nq) || String(i.name || '').toLowerCase().includes(q) || (g && String(g.name || '').toLowerCase().includes(q))); });
   return {rate_card_version: (RCS.versions.find(z => z.v === f.version) || latest()).v, matches: hit.length, shown: Math.min(lim, hit.length),
     categories: q || cat ? undefined : Array.from(new Set((RC.inventory || []).map(i => i.cat))).sort(),
-    items: hit.slice(0, lim).map(i => { const g = glOf(RC, i.sku); return {sku: i.sku, name: i.name, category: __str(i.cat), owned: i.owned == null ? null : +i.owned, cost: __cent(i.cost), retail: __cent(i.retail), install_hours: i.hrs == null ? null : +i.hrs, proposal_name: g ? __str(g.name) : null}; })}; }
+    synced_from_exhibitforce: __str(efState().at),
+    items: hit.slice(0, lim).map(i => { const pn = propName(RC, i.sku, i); return {sku: i.sku, name: i.name, category: __str(i.cat), sub_category: __str(i.sub), color: __str(i.color), location: __str(i.loc), owned: i.owned == null ? null : +i.owned, cost: __cent(i.cost), retail: __cent(i.retail), install_hours: i.hrs == null ? null : +i.hrs, proposal_name: __str(pn.name), proposal_name_reviewed: pn.reviewed, client_owned: !!i.client, in_exhibitforce: !i.gone}; })}; }
 function __rateCard(f) { f = f || {}; const V = RCS.versions.find(z => z.v === f.version) || latest(), D = V.data, t = __str(f.table);
   const head = {version: V.v, published_on: __day(V.date), published_by: __str(V.by), note: __str(V.note), versions: RCS.versions.map(z => z.v), tables: Object.keys(D).map(k => ({table: k, rows: Array.isArray(D[k]) ? D[k].length : null}))};
   if (t) { if (!(t in D)) return {...head, error: `No table named "${t}" in rate card ${V.v}.`}; return {...head, table: t, rows: D[t]}; }
@@ -633,7 +637,7 @@ function __matchItems(a) { a = a || {}; const RC = rcData(a.version), inv = RC.i
   if (exact) return {query: raw, in_inventory: true, item: item(exact), matches: []};
   const nums = s => (String(s).match(/\d+(\.\d+)?/g) || []).map(Number), fam = s => (normSku(s).match(/^#?[A-Z]+(-[A-Z]+)*/) || [''])[0], words = s => String(s).toLowerCase().split(/[^a-z0-9.]+/).filter(x => x.length > 1);
   const qn = nums(raw), qf = a.sku ? fam(raw) : '', qw = new Set(words(a.description || raw.replace(/[#_-]/g, ' ')));
-  const scored = inv.map(i => { let s = 0; const why = []; const f = fam(i.sku);
+  const scored = inv.filter(i => !i.gone && !i.client).map(i => { let s = 0; const why = []; const f = fam(i.sku);
     if (qf && f === qf) { s += 6; why.push(`same item family ${qf}`); } else if (qf && f && (f.startsWith(qf.split('-')[0]) )) { s += 2; why.push(`same prefix ${qf.split('-')[0]}`); }
     const inums = nums(i.sku), hit = qn.filter(n => inums.includes(n)); if (hit.length) { s += 2 * hit.length; why.push(`same size ${hit.join(' x ')}`); }
     const near = qn.filter(n => !inums.includes(n)).map(n => { const c = inums.slice().sort((x, y) => Math.abs(x - n) - Math.abs(y - n))[0]; return c != null && n && Math.abs(c - n) / n <= 0.15 ? `${c} for ${n}` : null; }).filter(Boolean); if (near.length && hit.length + near.length === qn.length) { s += near.length; why.push(`close size ${near.join(', ')}`); }
@@ -678,7 +682,9 @@ function __dataHealth(a) { a = a || {}; const L = dhLists(), H = dhHits(L), lim 
   const counts = DH_COUNTS.map(([k, area, label, note]) => { const o = {key: __DH_KEY[k], label, what_it_counts: note, owner_area: area, count: L[k].length, job_lines_hit: Object.values(H[k]).reduce((x, y) => x + y, 0)};
     if (k === 'hrs') { o.by_category = {}; L.hrs.forEach(x => { const c = x.cat || 'No category'; o.by_category[c] = (o.by_category[c] || 0) + 1; }); } return o; });
   const top = DH_COUNTS.flatMap(([k, , label]) => L[k].map(x => ({gap: __DH_KEY[k], label, item: __str(x.id), name: __str(x.name), category: __str(x.cat), missing: __str(x.detail), job_lines_hit: dhHit(H, k, x.id)}))).filter(t => t.job_lines_hit > 0).sort((x, y) => y.job_lines_hit - x.job_lines_hit).slice(0, lim);
-  return {rate_card: latest().v, published: __day(latest().date), window_days: DH_STALE, counts, top_gaps: top}; }
+  const EL = efLists(), st = efState();
+  const from_exhibitforce = {synced: __str(st.at), file_exported: __day(st.exported), last_sync_ok: st.ok !== false, counts: EF_LISTS.map(([k, label, note]) => ({key: k, label, what_it_counts: note, count: EL[k].length, examples: EL[k].slice(0, lim).map(x => ({item: __str(x.id), name: __str(x.name), category: __str(x.cat), detail: __str(x.detail)}))}))};
+  return {rate_card: latest().v, published: __day(latest().date), window_days: DH_STALE, counts, top_gaps: top, from_exhibitforce}; }
 
 return {
   today: TODAY, me: () => ({name: ME.name, email: ME.email, role: ME.role}), setEmails: m => { Object.assign(__emails, m || {}); },

@@ -1,4 +1,4 @@
-// Run every minute by the scheduler: refreshes the public capacity page when live data it
+// Run every hour by the scheduler (and asked for after a save or when the public page opens): refreshes the public capacity page when live data it
 // shows has changed, or the day has turned. The sample page takes a run of its own, when the
 // live page had nothing to do, so one run never does both. Only the scheduler's own credential gets in.
 import { createFileRoute } from "@tanstack/react-router";

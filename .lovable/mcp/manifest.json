@@ -212,7 +212,7 @@
       {
         "name": "get_flags",
         "title": "Get a version's open flags",
-        "description": "Open flags on one version, grouped by step: items not in inventory, more than we own, overbooked, missing or stale freight quotes, and a margin below the floor. Flags someone has already reviewed are left out. Use it before a version is issued, or when asked what still needs checking.",
+        "description": "Open flags on one version, grouped by step: items not in inventory, more than we own, overbooked, missing or stale freight quotes, an item no longer in ExhibitForce, and a margin below the floor. names_not_reviewed lists items whose client-facing name nobody has reviewed; it is a warning only and never blocks issuing. Flags someone has already reviewed are left out. Use it before a version is issued, or when asked what still needs checking.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -400,7 +400,7 @@
       {
         "name": "search_inventory",
         "title": "Search inventory",
-        "description": "Find rental inventory items by SKU, name or category in the rate card: how many we own, cost, retail, install hours and the name the proposal uses. Use it to check an item number or to see what we own before pricing. With no search text it lists the categories.",
+        "description": "Find rental inventory items by SKU, name or category in the rate card: how many we own, cost, retail, install hours, category, sub-category, color, location, and the name the proposal uses with whether it has been reviewed for clients. The inventory is synced from ExhibitForce. Client-owned items (Client Specific, Client Items) are listed only when you ask for that category; in_exhibitforce false means the item is no longer in ExhibitForce and should not be suggested. Use it to check an item number or to see what we own before pricing. With no search text it lists the categories.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -651,7 +651,7 @@
       {
         "name": "match_items",
         "title": "Find the closest inventory items",
-        "description": "For an item number that is not in inventory, or a plain description, the closest inventory items with a short reason for each (same family, same or close size, matching words). Use it when an import or get_flags reports an item number not in inventory, to suggest what the estimator might swap in. It suggests only; it changes nothing.",
+        "description": "For an item number that is not in inventory, or a plain description, the closest inventory items with a short reason for each (same family, same or close size, matching words). Use it when an import or get_flags reports an item number not in inventory, to suggest what the estimator might swap in. Client-owned items and items no longer in ExhibitForce are never suggested. It suggests only; it changes nothing.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1796,7 +1796,7 @@
       {
         "name": "get_data_health",
         "title": "Get data health",
-        "description": "Gaps in the published rate card and inventory, as the app's Data health page counts them: owned and priced items with 0 install hours (by category), items with no cost or retail (Constru left out), freight lanes with no quote in 90 days, 3D letter rows whose detailing minimum is still to verify, items with no proposal name, and glossary names with no item. Each count comes with its owner and how many job lines it sat under in the last 90 days, plus the top gaps by job lines hit. Use it for \"what is missing on the rate card\" or \"which gaps hurt real jobs most\". Read only.",
+        "description": "Gaps in the published rate card and inventory, as the app's Data health page counts them: owned and priced items with 0 install hours (by category), items with no cost or retail (Constru left out), freight lanes with no quote in 90 days, 3D letter rows whose detailing minimum is still to verify, items whose proposal name has not been reviewed (the proposal shows their ExhibitForce name), and glossary names with no item. It also returns from_exhibitforce: when the inventory was last synced and what that file held (duplicate item numbers, negative quantities, rows without an item number, items at $0, items no longer in ExhibitForce). Each count comes with its owner and how many job lines it sat under in the last 90 days, plus the top gaps by job lines hit. Use it for \"what is missing on the rate card\" or \"which gaps hurt real jobs most\". Read only.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

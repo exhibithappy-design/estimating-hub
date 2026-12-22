@@ -2,6 +2,7 @@
 // prototype's own functions (capView, clientPage) from a published copy read by link, with no
 // account. Nothing in public/legacy is edited: after its scripts load, a small classic script
 // hands them the published copy and a render() that draws only the public page.
+import { capacityCheck } from "@/lib/capacity.functions";
 import { loadLegacyPublic } from "./loader";
 import { publicClient } from "./public-client";
 import { tellConfirmed } from "./emails";
@@ -66,6 +67,7 @@ const CAPACITY =
 // How often an open page asks whether the Hub has changed. The server remakes the copy within
 // a minute of a change, so the page follows it without a reload.
 const CAPACITY_CHECK_MS = 20_000;
+const NUDGE_EVERY = 3;
 
 interface CapacityCopy {
   doc?: Doc;
@@ -88,6 +90,8 @@ async function readCapacity(sample: boolean): Promise<CapacityCopy | null> {
 // One permanent address, /capacity: no code, and always the live set's published copy.
 // /capacity?sample=true is the same page drawn from the sample set's copy, marked "Sample data".
 export async function showCapacity(sample = false): Promise<void> {
+  // If the Hub changed since the copy was made, the server makes it again before it is read.
+  await capacityCheck({ data: { sample } }).catch(() => undefined);
   const found = await readCapacity(sample);
   const doc = found?.doc ?? null;
   const today = typeof doc?.["today"] === "string" ? doc["today"] : todayIn(new Date());
@@ -104,10 +108,13 @@ export async function showCapacity(sample = false): Promise<void> {
 function followCapacity(sample: boolean, at: string, today: string): void {
   let shown = at;
   let busy = false;
+  let asked = 0;
   const check = async (): Promise<void> => {
     if (busy || document.visibilityState !== "visible") return;
     busy = true;
     try {
+      // About once a minute the server is asked to catch up with the Hub, if anything changed.
+      if (++asked % NUDGE_EVERY === 0) await capacityCheck({ data: { sample } }).catch(() => undefined);
       const { data, error } = await publicClient().rpc(
         sample ? "public_capacity_sample" : "public_capacity_page",
       );

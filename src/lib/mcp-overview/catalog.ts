@@ -77,7 +77,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       read(
         "get_flags",
         "Get a version's open flags",
-        "What still needs checking on a version: items not in inventory, shortages, freight quotes, margin below the floor.",
+        "What still needs checking on a version: items not in inventory or no longer in ExhibitForce, shortages, freight quotes, margin below the floor, and names not yet reviewed for clients.",
       ),
       read(
         "trace_price",
@@ -169,7 +169,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       read(
         "search_inventory",
         "Search inventory",
-        "Finds rental items by item number, name or category: how many we own, cost, retail, install hours and proposal name.",
+        "Finds rental items by item number, name or category in the inventory synced from ExhibitForce: how many we own, where, cost, retail, install hours and the proposal name.",
       ),
       read(
         "match_items",
@@ -218,7 +218,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       read(
         "get_data_health",
         "Get data health",
-        "The gaps the Data health page counts: missing install hours, prices, freight quotes and proposal names, with the ones jobs hit most.",
+        "The gaps the Data health page counts: missing install hours, prices, freight quotes and proposal names not reviewed, with the ones jobs hit most, plus what the last ExhibitForce sync found.",
       ),
       write(
         "suggest_data_fixes",

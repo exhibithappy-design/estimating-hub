@@ -27,7 +27,9 @@ import {
   drawnOrEdit,
   hideSampleNow,
   hubDoc,
-  inventoryDate,
+  packInventories,
+  savedCard,
+  stockRCS,
   isTcKey,
   listSaves,
   liveTeamPhotos,
@@ -65,10 +67,16 @@ import { todayIn } from "./today";
 const STORE_KEY = "eh-pw-v3-state-11"; // the prototype's STORE_KEY
 const LOCAL_KEY = "eh-pw-v3-state-11.local"; // the browser-only copy, set aside while signed in
 const OWNER_KEY = "eh-cloud-owner";
+// The old monthly "inventory refreshed" date: no longer shown, and its row is left where it is.
 const INVENTORY_KEY = "eh-inv-at";
+// What the prototype reads: the last ExhibitForce sync, and proposal names reviewed in the Hub.
+const EF_KEY = "eh-ef-sync";
+const NAMES_KEY = "eh-pnames";
+const CAP_KEY = "eh-cap-at";
 // Hub settings for the whole team (timer idle limit, review cadences, hide sample data): one live row.
 const HUB_KEY = "eh-hub-cfg";
-let sharedInventory: string | null = null;
+/** The rate card whose inventory the sample set keeps (recorded by the ExhibitForce sync). */
+let sampleVersion: string | null = null;
 let sharedHub: Doc = {};
 /** Which data set this browser was left on; cleared at sign-in, so that opens on live data. */
 export const MODE_KEY = "eh-hub-data-mode";
@@ -166,7 +174,6 @@ interface LegacyWindow {
   setDataMode: (mode: Mode) => void;
   render: () => void;
   home: (page: string) => void;
-  setInvAt: () => void;
   hubCfgSet: (patch: Doc) => void;
   notify: (kind: string, text: string, link: unknown) => void;
   normW: (w: Doc) => void;
@@ -391,6 +398,8 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     reasons,
     viewed,
     published,
+    states,
+    names,
   ] = await Promise.all([
     db.from("projects").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
     db.from("workbooks").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
@@ -420,6 +429,8 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     db
       .from("rooms")
       .select("slug,concept,project_id,confirmed,at:body->pub->>at,version_id:body->pub->>wbId"),
+    db.from("sync_state").select("key,doc").in("key", ["exhibitforce", "capacity", "capacity_sample"]),
+    db.from("proposal_names").select("id,doc"),
   ]);
   sampleDays = sampleShift("sample", todayIn(new Date()));
   const shown = <T extends { dataset: Dataset; doc: Doc }>(r: T): T => ({
@@ -445,11 +456,24 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   const contactRows = rows<SharedRow & { id: string }>(contacts);
   const feedbackRows = rows<{ id: string; doc: Doc; updated_at: string }>(feedback);
   const settingRows = rows<SharedRow & { key: string }>(settings);
-  sharedInventory = inventoryDate(
-    settingRows.find((r) => r.dataset === "live" && r.key === INVENTORY_KEY)?.doc["date"],
+  localStorage.removeItem(INVENTORY_KEY);
+  const stateRows = rows<{ key: string; doc: Doc | null }>(states);
+  const ef = stateRows.find((r) => r.key === "exhibitforce")?.doc ?? null;
+  sampleVersion = typeof ef?.["sample_version"] === "string" ? ef["sample_version"] : null;
+  localStorage.setItem(EF_KEY, JSON.stringify(ef ?? {}));
+  localStorage.setItem(
+    CAP_KEY,
+    JSON.stringify({
+      live: stateRows.find((r) => r.key === "capacity")?.doc?.["at"] ?? null,
+      sample: stateRows.find((r) => r.key === "capacity_sample")?.doc?.["at"] ?? null,
+    }),
   );
-  if (sharedInventory) localStorage.setItem(INVENTORY_KEY, sharedInventory);
-  else localStorage.removeItem(INVENTORY_KEY);
+  localStorage.setItem(
+    NAMES_KEY,
+    JSON.stringify(
+      Object.fromEntries(rows<{ id: string; doc: Doc }>(names).map((r) => [r.id, r.doc])),
+    ),
+  );
   sharedHub = hubDoc(settingRows.find((r) => r.dataset === "live" && r.key === HUB_KEY)?.doc);
   localStorage.setItem(HUB_KEY, JSON.stringify(sharedHub));
   const offRows = rows<{ id: string; doc: Doc | null }>(off);
@@ -587,7 +611,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   };
   return JSON.stringify(
     buildBlob({
-      RCS,
+      RCS: packInventories(RCS),
       mode,
       current: { PROJ: current.PROJ, WBK: current.WBK, NOTES: current.NOTES, MARKS: current.MARKS },
       alt,
@@ -1567,6 +1591,12 @@ export function checkBamboo(force: boolean): Promise<void> {
   });
 }
 
+/** A rate card as it is saved: with the live inventory, whichever set is on screen. */
+const cardOf = (st: Store, d: unknown): unknown =>
+  savedCard(st.RCS as unknown as Doc, d as Doc, datasetOf(st.DMODE), sampleVersion);
+const draftJson = (st: Store): string =>
+  JSON.stringify({ draft: cardOf(st, st.RCS.draft), log: st.RCS.log });
+
 async function syncRateCards(st: Store): Promise<void> {
   for (const version of st.RCS.versions) {
     const v = String(version["v"]);
@@ -1579,15 +1609,17 @@ async function syncRateCards(st: Store): Promise<void> {
         published_at: typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
         published_by: by ?? null,
         note: note ?? null,
-        doc: data,
+        doc: cardOf(st, data),
         meta: Object.keys(rest).length ? rest : null,
       }),
     );
     if (ok) base.versions.add(v);
   }
-  const json = JSON.stringify({ draft: st.RCS.draft, log: st.RCS.log });
+  const json = draftJson(st);
   if (json === base.draft) return;
-  const row = { doc: st.RCS.draft, meta: { log: st.RCS.log } };
+  const row = { doc: cardOf(st, st.RCS.draft), meta: { log: st.RCS.log } };
+  // A card published or a draft discarded while the sample set shows: it shows the sample inventory too.
+  stockRCS(st.RCS as unknown as Doc, datasetOf(st.DMODE), sampleVersion);
   if (!draftId) {
     const made = await db
       .from("rate_cards")
@@ -1784,6 +1816,8 @@ async function sync(): Promise<void> {
   if (st.DMODE === "clean") {
     await syncRooms(st);
     askApproval();
+    // The public capacity page is made again on the server shortly after (src/legacy/exhibitforce.ts).
+    window.dispatchEvent(new Event("eh:live-saved"));
   }
   // Every edit made before this save started has been sent.
   if (!editsPending()) touched.clear();
@@ -2414,7 +2448,8 @@ export function installStorage(): void {
       });
     }
   }
-  base.draft = JSON.stringify({ draft: st.RCS.draft, log: st.RCS.log });
+  stockRCS(st.RCS as unknown as Doc, datasetOf(st.DMODE), sampleVersion);
+  base.draft = draftJson(st);
 
   // Feedback, Chip and rate card notifications are for admins. One that someone else causes
   // (an estimator sending feedback) is saved for the admins and never shown to its sender.
@@ -2522,6 +2557,7 @@ export function installStorage(): void {
     switching = true;
     try {
       setDataMode(mode);
+      stockRCS(b.get().RCS as unknown as Doc, to, sampleVersion);
       const first = !stash[to];
       b.setShared(stash[to] ?? makeShared(to, feedback));
       b.init();
@@ -2549,27 +2585,6 @@ export function installStorage(): void {
 
   installDecks();
   installRefs();
-  // The legacy button stays unchanged; the shared value is saved before its success message.
-  const setInvAt = w.setInvAt;
-  w.setInvAt = () => {
-    if (!ctx?.admin) return;
-    const date = todayIn(new Date());
-    void enqueue(async () => {
-      if (
-        await check(
-          db
-            .from("settings")
-            .upsert(
-              { dataset: "live", key: INVENTORY_KEY, doc: { date } },
-              { onConflict: "dataset,key" },
-            ),
-        )
-      ) {
-        sharedInventory = date;
-        setInvAt();
-      }
-    });
-  };
   // Hub settings: an admin's change is saved to the shared row first, then drawn.
   const hubCfgSet = w.hubCfgSet;
   w.hubCfgSet = (patch) => {
@@ -2596,16 +2611,12 @@ export function installStorage(): void {
         .from("settings")
         .select("key,doc")
         .eq("dataset", "live")
-        .in("key", [INVENTORY_KEY, HUB_KEY]);
+        .in("key", [HUB_KEY]);
       const found = rows<{ key: string; doc: Doc }>(result);
-      const date = inventoryDate(found.find((r) => r.key === INVENTORY_KEY)?.doc["date"]);
       const hub = hubDoc(found.find((r) => r.key === HUB_KEY)?.doc);
       const hubChanged = JSON.stringify(hub) !== JSON.stringify(sharedHub);
-      if (date === sharedInventory && !hubChanged) return;
-      sharedInventory = date;
-      if (date) localStorage.setItem(INVENTORY_KEY, date);
-      else localStorage.removeItem(INVENTORY_KEY);
-      if (hubChanged) {
+      if (!hubChanged) return;
+      {
         sharedHub = hub;
         localStorage.setItem(HUB_KEY, JSON.stringify(hub));
         // Sample data hidden by an admin while this browser shows it: back to the live set.

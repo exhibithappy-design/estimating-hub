@@ -20,3 +20,16 @@
 - `setTeamStandby` (`team.functions.ts`) is for admins and team leads (`is_team_admin`); `team.server.ts` changes the live team record (guarded on its `updated_at`) and writes one `audit_log` line with tool `Bring in` or `Stand down` under the caller's name. Rules in `team-rules.ts`, tested.
 - It never touches the account, role or sign-in (Alex, Dec 14 2026). Why: standby is about estimating only; the standby person signs in as an admin either way.
 - Stand down is refused while `projects` holds an open show (`active`, `hold`) for that estimator in either data set.
+
+# ExhibitForce inventory sync
+
+- `exhibitforce.server.ts` downloads the export from `EXHIBITFORCE_INVENTORY_URL`, reads it with SheetJS and applies `exhibitforce-rules.ts` (tested). Everything is read and checked before anything is written; a failed check (download, token, file, headings, over 10% fewer items) changes nothing, marks `sync_state` key `exhibitforce` failed and tells admins once. Why: a bad download must never wipe inventory.
+- The link carries a token: read it from the environment inside the handler, never log it, the response, or a fetch error's own message. Why: the repository is public.
+- Non-price fields and new items are written into the latest published rate card in place and into the draft; a cost or retail change on an existing item inserts a new published version instead (`meta.ef`, note listing each change) and leaves the published card alone. ExhibitForce's price wins, a $0 included (Alex, Dec 22 2026). Why: issued versions keep their rate card.
+- Never written by the sync: `hrs`, anything else the Hub added to an item, `proposal_names`. Items missing from the export are kept with `gone: true`, never removed. Why: older versions price from them.
+- One `audit_log` row per sync with tool `ExhibitForce sync`; the last good file is kept as `exhibitforce/last-good.xls` (private bucket, server only).
+- Runs from the managed schedule `exhibitforce-inventory-sync` (`0 12-14 * * 1` UTC, `/api/public/jobs/exhibitforce-sync`): `efDue` acts only at 5:00 AM Pacific and once an hour later after a failure. Also the admin-only `syncInventoryNow`.
+
+# Capacity page refresh
+
+- `capacity-page-refresh` runs hourly at :23. Between runs `capacityCheck` (no sign-in, returns no Hub data) rebuilds only when the database's stale stamp is newer than the last rebuild: the app asks 20 seconds after its last live save, the public page asks when it opens and about once a minute while showing. `refreshCapacityNow` is the admin's Refresh now. Why: no every-minute job, and a change still shows within a minute with no app tab open.

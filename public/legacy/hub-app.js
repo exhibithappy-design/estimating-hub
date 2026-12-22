@@ -385,9 +385,15 @@ const STORE_KEY = 'eh-pw-v3-state-11';
 let RCS, PROJ, WBK, TEAM, NOTES = null, DIR = null, W = null, SAVE = {t:0, status:'saved', at:null};
 // The inventory master is large. Rate card versions that still carry the seeded master store a marker instead of a copy.
 let SEED_INV = null; const seedInv = () => SEED_INV || (SEED_INV = JSON.stringify(RC0.inventory));
-function packRCS(r){ const pk = d => d && JSON.stringify(d.inventory)===seedInv() ? {...d, inventory:'__seed__'} : d;
-  return {...r, versions:r.versions.map(v=>({...v, data:pk(v.data)})), draft:pk(r.draft)}; }
-function unpackRCS(r){ const up = d => { if (d && d.inventory==='__seed__') d.inventory = clone(RC0.inventory); if (!d) return;
+// A version whose inventory is the one before it with a few rows changed stores only those rows (ExhibitForce sync, Dec 2026).
+function invDelta(a, b){ if (!Array.isArray(a) || !Array.isArray(b) || !b.length || a.length < b.length) return null; const ch = [], lim = b.length * 0.2;
+  for (let i = 0; i < b.length; i++) if (a[i] !== b[i] && JSON.stringify(a[i]) !== JSON.stringify(b[i])) { ch.push([i, a[i]]); if (ch.length > lim) return null; }
+  return {__delta:1, ch, add:a.slice(b.length)}; }
+function invUndelta(d, b){ if (!Array.isArray(b)) return []; const out = clone(b); (d.ch||[]).forEach(([i, row])=>{ out[i] = row; }); return out.concat(d.add||[]); }
+function packRCS(r){ const pk = (d, b) => { if (!d) return d; if (JSON.stringify(d.inventory)===seedInv()) return {...d, inventory:'__seed__'}; const dl = b ? invDelta(d.inventory, b.inventory) : null; return dl ? {...d, inventory:dl} : d; };
+  const V = r.versions, last = V.length ? V[V.length-1].data : null;
+  return {...r, versions:V.map((v,i)=>({...v, data:pk(v.data, i ? V[i-1].data : null)})), draft:pk(r.draft, last)}; }
+function unpackRCS(r){ let prev = null; const up = d => { if (d && d.inventory==='__seed__') d.inventory = clone(RC0.inventory); else if (d && d.inventory && d.inventory.__delta) d.inventory = invUndelta(d.inventory, prev && prev.inventory); if (!d) return; if (d !== r.draft) prev = d;
     Object.keys(RC0).forEach(k=>{ if (!(k in d)) d[k] = clone(RC0[k]); }); RC0.global.forEach(g=>{ if (!d.global.some(x=>x.k===g.k)) d.global.push(clone(g)); });
     const ml = d.global.find(g=>g.k==='mu_long'); if (ml) ml.label = 'Markup, outside Las Vegas freight';
     const ck = (RC0.letters[0]||{}).check; (d.letters||[]).forEach(l=>{ if (l.check==null) l.check = ck; });
@@ -925,6 +931,7 @@ function exceptions(R, Wb = W){
     else if (l.ob) ex.push({key:'ob'+l.sku+'.'+l.ob.q, ix, kind:'Overbooked', detail:`${l.sku}: need ${+l.qty}, ${l.ob.q} held on ${l.ob.jobs.length} other show${l.ob.jobs.length===1?'':'s'} the same weeks, own ${l.i.owned}.`, act:'review', tab:'steelhead-items'});
     else if (l.short) ex.push({key:'s'+l.sku, ix, kind:'More than we own', detail:`${l.sku}: need ${l.qty}, own ${l.i.owned}`, act:'build', tab:'steelhead-items'});
     else if (l.hrsReview) ex.push({key:'h'+l.sku, ix, kind:'No install-hour standard', detail:`${l.sku}: counts 0 install hours, the same as 2.5. Add a standard to the inventory master.`, act:'review', tab:'steelhead-items', gap:{area:'inventory', gap:'hrs', rc_table:'inventory', item:l.sku, item_name:l.i.name||'', field:'hrs', value:'', fields:['hrs']}});
+    if (!l.missing && l.i && l.i.gone && n0(l.qty)>0) ex.push({key:'g'+l.sku, ix, kind:'Not in ExhibitForce', detail:`${l.sku} is no longer in the ExhibitForce inventory. Swap it for a current item, or clear this if it is still available.`, act:'review', tab:'steelhead-items'});
     if (!l.missing && l.i && n0(l.qty)>0 && !n0(l.ur) && !/^constru$/i.test(String(l.i.cat||'').trim())) ex.push({key:'z'+l.sku, ix, kind:'Item priced at $0', detail:`${l.sku}: the rate card has no retail price for it. Type a price on the line, or report the gap.`, act:'review', tab:'steelhead-items', gap:{area:'inventory', gap:'price', rc_table:'inventory', item:l.sku, item_name:l.i.name||'', field:'retail', value:'', fields:['retail','cost']}});
   });
   R.nb.rows.concat(R.cp.rows).forEach((r,ix)=>r.mats.forEach(m=>{ if (m.missing) ex.push({key:'nm'+ix+m.mat, kind:'Material not on the rate card', detail:`${m.mat}. 2.5 shows "Not Found" here.`, act:'review', tab: ix < R.nb.rows.length ? 'new-build' : 'client-purchase'}); }));
@@ -2293,7 +2300,7 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
         <ul>${bad.map(([t,,fix])=>`<li><span>${esc(t)}</span>${fix||''}</li>`).join('')}</ul></div>`;
     const allChecks = `<details class="pschk"><summary>All ${checks.length} checks</summary><div>${checks.map(([t,k])=>`<div class="out"><span>${t}</span>${k?`<span class="tag synced">Pass</span>`:`<span class="tag check">Fix</span>`}</div>`).join('')}</div></details>`;
     const sub = (id, title, sum, body) => ppPanel(id, false, title, sum, '', body, 'ppsub');
-    const body = gate + allChecks + `<div class="ppsubs">
+    const body = gate + nameWarnCard(R) + allChecks + `<div class="ppsubs">
       ${sub('ps-head', 'Header and contact', `${esc(PJ.number)} &#183; Prepared for ${esc(PJ.contact.name)}`, `  <div class="card"><h3>Header</h3><fieldset class="lockset" ${lock()?'disabled':''}><div class="kv hkv">
     <span class="k lbl">Proposal #</span><span class="v">${esc(PJ.number)}</span><span></span>
     <span class="k lbl">Date</span><span class="v">${dfmt(PJ.date)}</span><span></span>
@@ -3384,7 +3391,7 @@ function areaLines(R, n){ const P = x => +x.price || 0;
 // Scope bullets drafted from an area's lines, in client words. The estimator can rewrite them.
 function areaDraft(R, id){ const f = [], add = s => { s = String(s||'').trim(); if (s && !f.includes(s)) f.push(s); };
   W.nb.forEach(it=>{ if (it.sec===id && it.built>0) add(it.name); });
-  const agg = {}; R.items.lines.forEach((l,i)=>{ if ((W.items[i]||{}).sec!==id || !l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const g = glOf(R.RC, l.sku), k = g ? g.name : cleanName(l.i.name); agg[k] = (agg[k]||0) + (+l.qty); });
+  const agg = {}; R.items.lines.forEach((l,i)=>{ if ((W.items[i]||{}).sec!==id || !l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const k = propName(R.RC, l.sku, l.i).name; agg[k] = (agg[k]||0) + (+l.qty); });
   Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([k])=>add(k));
   W.gfx.forEach(x=>{ if (x.sec===id && x.qty>0) add(x.desc); });
   R.av.rows.forEach(x=>{ if (x.price>0 && !x.custom && !x.auto && !/fee|service charge/i.test(x.n) && lineSec(x.key||'')===id) add(x.n.replace(/\bHD or 4K\b/,'4K')); });
@@ -3493,7 +3500,7 @@ const veTab = k => { const p = veParse(k); return p ? VE_TAB[p.list] : ''; };
 function veName(R, k){ const p = veParse(k); if (!p) return 'Missing line'; if (p.kind==='pad') return 'Carpet pad';
   if (p.kind==='rc') { const r = (R[p.list].rows||[]).find(x=>x.key===k); return r ? (r.label || r.n) : p.d; }
   const o = (W[p.list]||[])[p.i]; if (!o) return 'Missing line';
-  if (p.list==='items') { const l = R.items.lines[p.i] || {}, g = glOf(R.RC, o.sku); return g ? g.name : cleanName((l.i||{}).name || o.sku); }
+  if (p.list==='items') { const l = R.items.lines[p.i] || {}; return propName(R.RC, o.sku, l.i).name; }
   return o.name || o.desc || 'Custom line'; }
 const veExists = k => { const p = veParse(k); return p && (p.kind==='rc' || p.kind==='pad' || !!(W[p.list]||[])[p.i]); };
 // Every line an estimator can put in a set, grouped by tab, with its standard price
@@ -4286,8 +4293,8 @@ const cxInc = (path, id) => String(((W[path]||[]).find(c=>c.id===id)||{}).inc||'
 function draftScope(R){
   const J = W.job, out = {};
   const feats = []; W.nb.forEach(it=>{ if (it.built>0) feats.push(`${it.name}, custom built to the approved design${it.built>1?` (${it.built})`:''}`); });
-  const agg = {}; R.items.lines.forEach(l=>{ if (!l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const g = glOf(R.RC, l.sku); const k = g ? g.name : cleanName(l.i.name); agg[k] = (agg[k]||0) + (+l.qty); });
-  // Names come from the proposal glossary when the item is in it.
+  const agg = {}; R.items.lines.forEach(l=>{ if (!l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const k = propName(R.RC, l.sku, l.i).name; agg[k] = (agg[k]||0) + (+l.qty); });
+  // Names: reviewed in the Hub, then the proposal glossary, else the ExhibitForce item name as it stands.
   Object.entries(agg).sort((a,b)=>b[1]-a[1]).forEach(([k,q])=>feats.push(`${k}${q>1?` (${q})`:''}`));
   out.rental = {features:feats.slice(0,14), note:'Structure is our beMatrix SEG frame system throughout, with premium-grade materials and finishes. Reference the rendering on page 1.', short:'Exhibit rental', discount_label:'Rental discount'};
   out.client_purchase = {row_style:'qty', rows:W.cp.filter(x=>x.built>0).map(x=>[String(x.built), `${x.name}, built for you to keep`])};
@@ -4981,6 +4988,58 @@ function procTrack(p){
 
 // ---------- proposal glossary import (the glossary workbook) ----------
 const glOf = (RC, sku) => (RC.glossary||[]).find(g=>normSku(g.sku)===normSku(sku));
+// Proposal names (Dec 22 2026). A name reviewed in the Hub wins, then the glossary's; both count as reviewed. With neither, the
+// proposal uses the ExhibitForce item name as it stands and the name reads "Not reviewed". Reviewed names are live data only:
+// the sample set keeps its own. The live app loads them into this browser and saves each edit as its own record.
+const PN_KEY = 'eh-pnames'; let PNM = null;
+// The glossary by item number, built once per glossary list: the inventory has thousands of rows to name.
+const GL_MAPS = new WeakMap();
+function glMap(RC){ const gl = RC.glossary||[]; let m = GL_MAPS.get(gl); if (!m || m.n !== gl.length) { m = new Map(); gl.forEach(g=>{ const k = normSku(g.sku); if (!m.has(k)) m.set(k, g); }); m.n = gl.length; GL_MAPS.set(gl, m); } return m; }
+function pnAll(){ if (!PNM) { try { PNM = JSON.parse(localStorage.getItem(PN_KEY) || '{}') || {}; } catch(e){ PNM = {}; } } return PNM; }
+function propName(RC, sku, item){ const h = DMODE==='clean' ? pnAll()[normSku(sku)] : null; if (h && h.name) return {name:h.name, reviewed:true, src:'hub', by:h.by||'', at:h.at||''};
+  const g = glMap(RC).get(normSku(sku)); if (g && g.name) return {name:g.name, reviewed:true, src:'glossary'};
+  const i = item || invMap(RC)[normSku(sku)]; return {name:i ? String(i.name||'') : String(sku||''), reviewed:false, src:'ef'}; }
+const canPn = () => DMODE==='clean' && !!window.EH_ef && (ME.role==='Admin' || ME.name==='Naomi Maggio');
+function pnSet(sku, raw, quiet){ if (!canPn()) return; const name = String(raw||'').trim(), k = normSku(sku), RC = RCS.draft, cur = propName(RC, sku); if (!name || (cur.reviewed && cur.name===name && cur.src==='hub')) { if (!quiet) render(); return; }
+  const it = invMap(RC)[k], rec = {name, ef_name:it ? String(it.name||'') : '', sku:it ? it.sku : String(sku), by:ME.name, at:new Date().toISOString()}, before = pnAll()[k];
+  pnAll()[k] = rec; try { localStorage.setItem(PN_KEY, JSON.stringify(PNM)); } catch(e){}
+  if (!quiet) render();
+  window.EH_ef.saveName(k, rec).then(ok=>{ if (ok) { if (!quiet) toast('Proposal name saved and marked reviewed.'); return; } if (before) PNM[k] = before; else delete PNM[k]; try { localStorage.setItem(PN_KEY, JSON.stringify(PNM)); } catch(e){} toast('The name was not saved. Try again.'); render(); }); }
+// Lines on this version whose proposal name nobody has reviewed for clients. Warns only: it never blocks issuing.
+function nameWarn(R, Wb = W){ const seen = new Set(), out = []; R.items.lines.forEach((l,ix)=>{ if (l.hdr || l.missing || !l.i || !(+l.qty) || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku)) return; const k = normSku(l.sku); if (seen.has(k)) return; const p = propName(R.RC, l.sku, l.i); if (p.reviewed) return; seen.add(k); out.push({ix, sku:l.sku, name:p.name}); }); return out; }
+function nameWarnCard(R){ const L = nameWarn(R); if (!L.length) return ''; const ed = canPn();
+  return `<div class="sgate pnwarn" id="pnwarn"><div class="sgh">${ico('alert')}<b>${L.length} item${L.length===1?' uses':'s use'} a name that hasn't been reviewed for clients.</b><span class="mut sm">A warning only. It does not stop you issuing or publishing.</span></div>
+    <ul>${L.slice(0,40).map(x=>`<li><span><b class="num">${esc(x.sku)}</b> ${esc(x.name)}</span><a class="linkbtn" href="#" role="button" onclick="event.preventDefault();pnOpen('${A(x.sku)}')" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${ed?'Edit name':'See in inventory'}</a></li>`).join('')}${L.length>40?`<li class="mut">and ${L.length-40} more</li>`:''}</ul></div>`; }
+function pnOpen(sku){ S.icat = null; S.isub = null; S.iflt = {}; home('inventory'); S.rq = String(sku); render(); }
+async function pnExport(){ let X; try { X = await loadXLSX(); } catch(e){ toast('Could not load the spreadsheet writer. Check the connection and try again.'); return; }
+  const RC = latest().data, rows = Object.entries(pnAll()).filter(([k,v])=>v && v.name && !glOf(RC, k)).map(([k,v])=>[v.sku||k, v.ef_name||((invMap(RC)[k]||{}).name)||'', v.name, v.by||'', String(v.at||'').slice(0,10)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  if (!rows.length) { toast('No names reviewed in the Hub are waiting to go into the glossary.'); return; }
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Item #','ExhibitForce name','Proposal name','Reviewed by','Date'], ...rows]), 'Reviewed names'); X.writeFile(wb, `reviewed-proposal-names-${TODAY}.xlsx`); toast(`Exported ${rows.length} name${rows.length===1?'':'s'}`); }
+// ExhibitForce sync (Dec 22 2026): the inventory comes from ExhibitForce every Monday, on the server. This page shows when,
+// and gives admins "Sync now". Cost and retail never change a published rate card; a change publishes a new version.
+const EF_KEY = 'eh-ef-sync';
+function efState(){ try { return JSON.parse(localStorage.getItem(EF_KEY) || 'null') || {}; } catch(e){ return {}; } }
+const efWhen = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('en-US',{month:'short', day:'numeric', year:'numeric'}) + ', ' + d.toLocaleTimeString('en-US',{hour:'numeric', minute:'2-digit'}); };
+function efBar(){ if (DMODE!=='clean' || !window.EH_ef) return ''; const st = efState();
+  return `<span class="efbar">${st.ok===false?`<span class="tag check" title="${esc(st.problem||'')}">Last sync failed</span>`:''}<span class="mut sm">${st.at?`Synced from ExhibitForce ${efWhen(st.at)}`:'Not synced from ExhibitForce yet'}</span>${ME.role==='Admin'?`<button class="btn sm icb" aria-label="Sync inventory from ExhibitForce now" data-tip="Sync inventory from ExhibitForce now" ${S.efBusy?'disabled':''} onclick="efSync()">${ico('reset')}</button>`:''}</span>`; }
+function efSync(){ const B = window.EH_ef; if (!B || S.efBusy || ME.role!=='Admin') return; S.efBusy = true; render(); toast('Syncing inventory from ExhibitForce. This takes a moment.');
+  B.sync().then(r=>{ S.efBusy = false; if (!r || !r.ok) { toast(`ExhibitForce inventory sync failed. ${r && r.problem ? r.problem : 'Inventory may be out of date.'}`); render(); return; }
+    toast(r.changed ? `Inventory synced: ${r.added} new, ${r.owned} owned counts changed${r.version?`, rate card ${r.version} published`:''}. Reloading.` : 'Inventory is already up to date.'); if (r.changed) setTimeout(()=>location.reload(), 1400); else render(); },
+    ()=>{ S.efBusy = false; toast('ExhibitForce inventory sync failed. Inventory may be out of date.'); render(); }); }
+// What the last sync found in the ExhibitForce file, for Data health.
+const EF_LISTS = [['dup','Duplicate in ExhibitForce','An item number on more than one row. Quantities are added; the priced row gives cost and retail.'],['neg','Negative quantity','Counted as 0 owned.'],['nonum','Rows without an item number','Skipped. They cannot be matched to anything.'],['zero','Items at $0','In ExhibitForce with no cost and no retail.'],['gone','No longer in ExhibitForce','Kept, because older versions price from them. Hidden from suggestions.']];
+function efLists(RC = latest().data){ const st = efState(), inv = RC.inventory||[], row = (i, detail) => ({id:i.sku||'', name:i.name||'', cat:i.cat||'', detail});
+  return {dup:(st.duplicates||[]).map(x=>row(x, x.detail)), neg:(st.negative||[]).map(x=>row(x, x.detail)), nonum:(st.no_number||[]).map(x=>row(x, x.detail)),
+    zero:inv.filter(i=>!i.gone && !(+i.cost>0) && !(+i.retail>0)).map(i=>row(i, i.client?'Client-owned':'No cost and no retail')), gone:inv.filter(i=>i.gone).map(i=>row(i, 'Not in the last ExhibitForce file'))}; }
+async function efExport(k){ let X; try { X = await loadXLSX(); } catch(e){ toast('Could not load the spreadsheet writer. Check the connection and try again.'); return; }
+  const c = EF_LISTS.find(x=>x[0]===k); if (!c) return; const rows = efLists()[k].map(x=>[x.id, x.name, x.cat, x.detail]);
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Item','Name','Category','Detail'], ...rows]), c[1].slice(0,31)); X.writeFile(wb, `exhibitforce-${k}-${TODAY}.xlsx`); toast(`Exported ${rows.length} row${rows.length===1?'':'s'}`); }
+function efCard(){ if (DMODE!=='clean') return ''; const L = efLists(), sel = EF_LISTS.some(c=>c[0]===S.dhef) ? S.dhef : 'dup', C = EF_LISTS.find(c=>c[0]===sel), st = efState(), cap = 100;
+  return `<div class="card dhlist dhef" id="dhef"><div class="dhhead"><div><h3>From ExhibitForce</h3><p class="mut sm">${st.at?`What the sync of ${efWhen(st.at)} found in the file${st.exported?`, exported ${dfmt(st.exported)}`:''}.`:'Nothing has been synced yet.'}</p></div>
+      <div class="dhtools"><button class="btn sm" ${L[sel].length?'':'disabled'} onclick="efExport('${sel}')">${ico('export')} Export to Excel</button></div></div>
+    <div class="dhcats" role="tablist" aria-label="From ExhibitForce">${EF_LISTS.map(([k,l])=>`<button class="${sel===k?'on':''}" role="tab" aria-selected="${sel===k}" onclick="S.dhef='${k}';render()">${esc(l)} ${L[k].length.toLocaleString('en-US')}</button>`).join('')}</div>
+    <p class="mut sm" style="margin:0 0 10px">${C[2]}</p>
+    ${L[sel].length?`<div class="tw flat"><table class="dhtb"><thead><tr><th>Item</th><th>Name</th><th>Category</th><th>Detail</th></tr></thead><tbody>${L[sel].slice(0,cap).map(x=>`<tr><td class="num">${esc(x.id||'No item number')}</td><td>${esc(x.name)}</td><td>${esc(x.cat)}</td><td class="mut">${esc(x.detail)}</td></tr>`).join('')}</tbody></table></div>${L[sel].length>cap?`<p class="mut sm dhmore">Showing the first ${cap} of ${L[sel].length.toLocaleString('en-US')}. Export to Excel for the full list.</p>`:''}`:`<div class="flempty">${ico('check')}<span><b>Nothing here.</b></span></div>`}</div>`; }
 async function loadXLSX(){ if (window.XLSX) return window.XLSX;
   await new Promise((res, rej)=>{ const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); return window.XLSX; }
 async function readGlossary(input){ const f = input.files && input.files[0]; if (!f) return;
@@ -5015,23 +5074,27 @@ function glResolve(out, conf, gloss){ const drop = new Set(), keep = [], renum =
     else if (c.pick==='add') { if (old) keep.push(old); }
     else renum.push({from:c.old.sku, to:c.sku}); });
   return {glossary: out.filter((g,ix)=>!drop.has(ix)).concat(keep), renum, n}; }
+// A name reviewed in the Hub against a different name for the same item in the file: a person picks which one stands.
+function glNameConflicts(out, names){ const res = [], seen = new Set(); out.forEach((g,ix)=>{ const k = normSku(g.sku), h = names[k]; if (!h || !h.name || seen.has(k) || glNorm(h.name)===glNorm(g.name)) return; seen.add(k); res.push({ix, kind:'name', sku:g.sku, name:g.name, old:{sku:g.sku, name:h.name, from:'hub'}, pick:''}); }); return res; }
 function glRows(){ const out = []; S.gloss.sheets.filter(s=>s.use && s.sku>=0 && s.desc>=0).forEach(sh=>sh.data.forEach(r=>{ let sku = String(r[sh.sku]).trim(); const name = String(r[sh.desc]).trim(); if (!sku || !name) return; if (!sku.startsWith('#')) sku = '#'+sku; out.push({sku, name, tab:sh.name}); })); return out; }
-function glPick(i, v){ const C = S.gloss.conf; if (i==null) C.forEach(c=>{ c.pick = v; }); else C[i].pick = v; render(); }
+function glPick(i, v){ const C = S.gloss.conf, ok = (c, k) => (c.kind==='name') === (k==='file' || k==='hub'); if (i==null) C.forEach(c=>{ if (ok(c, v)) c.pick = v; }); else C[i].pick = v; render(); }
 function applyGlossary(){ const out = glRows();
   if (!out.length) { toast('Nothing to import. Check the columns.'); return; }
-  if (!S.gloss.conf) { const C = glConflicts(out, RCS.draft.glossary||[], RCS.draft.inventory||[]); if (C.length) { S.gloss.conf = C; render(); return; } }
-  const C = S.gloss.conf || []; if (C.some(c=>!c.pick)) { toast('Pick what to do with each row first.'); return; }
+  if (!S.gloss.conf) { const C = glConflicts(out, RCS.draft.glossary||[], RCS.draft.inventory||[]).concat(glNameConflicts(out, DMODE==='clean' ? pnAll() : {})); if (C.length) { S.gloss.conf = C; render(); return; } }
+  const C0 = S.gloss.conf || []; if (C0.some(c=>!c.pick)) { toast('Pick what to do with each row first.'); return; }
+  C0.filter(c=>c.kind==='name' && c.pick==='file').forEach(c=>pnSet(c.sku, c.name, true));
+  const C = C0.filter(c=>c.kind!=='name');
   const res = glResolve(out, C, RCS.draft.glossary||[]), when = new Date().toISOString();
   res.renum.forEach(r=>{ const it = RCS.draft.inventory.find(x=>normSku(x.sku)===normSku(r.from)); if (it && !RCS.draft.inventory.some(x=>normSku(x.sku)===normSku(r.to))) { it.sku = r.to; RCS.log.unshift({when, table:'inventory', row:it.name||r.to, field:'sku', from:r.from, to:r.to}); } });
   const inv = new Set(RCS.draft.inventory.map(i=>normSku(i.sku))); const hit = res.glossary.filter(g=>inv.has(normSku(g.sku))).length;
   RCS.draft.glossary = res.glossary; RCS.log.unshift({when, table:'glossary', row:S.gloss.file, field:'', from:null, to:`${res.glossary.length} names`});
   S.modal = null; S.gloss = null; S.rq = ''; scheduleSave(); render(); toast(`${res.glossary.length} names imported. ${hit} match items in the inventory.${C.length?` ${res.n.update} updated, ${res.n.add} added as new, ${res.n.skip} skipped.`:''} Publish the rate card to make them live.`); }
-function glConfBody(){ const G = S.gloss, C = G.conf, left = C.filter(c=>!c.pick).length, O = [['update','Update existing item'],['add','Add as new item'],['skip','Skip']];
-  return `<p class="mut" style="margin:0 0 12px">${C.length} row${C.length===1?' has':'s have'} a new item number but the same name as an item already here. Nothing is saved until you pick what to do with each one.</p>
+function glConfBody(){ const G = S.gloss, C = G.conf, left = C.filter(c=>!c.pick).length, O = [['update','Update existing item'],['add','Add as new item'],['skip','Skip']], ON = [['file','Use the file\'s name'],['hub','Keep the Hub\'s name']], names = C.some(c=>c.kind==='name');
+  return `<p class="mut" style="margin:0 0 12px">${C.length} row${C.length===1?' needs':'s need'} a decision: a new item number with the same name as an item already here${names?', or a name that differs from one reviewed in the Hub':''}. Nothing is saved until you pick what to do with each one.</p>
     <div class="row-a" style="justify-content:flex-start;gap:8px;margin:0 0 10px;flex-wrap:wrap"><span class="lbl" style="margin:0">Set every row to</span>${O.map(([k,l])=>`<button class="btn sm" onclick="glPick(null,'${k}')">${l}</button>`).join('')}</div>
     <div class="tw flat glconf" data-sk="glconf"><table class="settb"><thead><tr><th>In the file</th><th>Already here</th><th>What to do</th></tr></thead><tbody>
-    ${C.map((c,i)=>`<tr><td><b>${esc(c.sku)}</b><div class="mut sm">${esc(c.name)}</div></td><td><b>${esc(c.old.sku)}</b><div class="mut sm">${esc(c.old.name)} &#183; ${c.old.from==='inventory'?'inventory':'glossary'}</div></td>
-      <td><div class="seg sm" role="radiogroup" aria-label="What to do with ${esc(c.sku)}">${O.map(([k,l])=>`<button role="radio" aria-checked="${c.pick===k}" class="${c.pick===k?'on':''}" onclick="glPick(${i},'${k}')">${l}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
+    ${C.map((c,i)=>`<tr><td><b>${esc(c.sku)}</b><div class="mut sm">${esc(c.name)}</div></td><td><b>${esc(c.old.sku)}</b><div class="mut sm">${esc(c.old.name)} &#183; ${c.old.from==='inventory'?'inventory':c.old.from==='hub'?'reviewed in the Hub':'glossary'}</div></td>
+      <td><div class="seg sm" role="radiogroup" aria-label="What to do with ${esc(c.sku)}">${(c.kind==='name'?ON:O).map(([k,l])=>`<button role="radio" aria-checked="${c.pick===k}" class="${c.pick===k?'on':''}" onclick="glPick(${i},'${k}')">${l}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
     <p class="mut sm" style="margin:10px 0 0">Update changes the item number on the item already here, in the glossary and in the inventory master. Add keeps both. Skip leaves the file's row out.</p>
     <div class="row-a" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.gloss.conf=null;render()">Back</button><button class="btn primary" ${left?'disabled':''} onclick="applyGlossary()">${left?`${left} left to pick`:'Import into the draft'}</button></div>`; }
 
@@ -5744,7 +5807,12 @@ function capPop(){ if (!S.cappop) return ''; const c = capCfg(), src = capSrc(),
     ${smp?`<p class="capnote mut sm">Public link switches the sample page on and off too. Its made-up client and show names always show.</p>`:`<label class="capsw"><span><b>Client and show names</b><small>${c.names?'Shown. Client and show names are visible to anyone with the link.':'Hidden. Shows read as booth size and city.'}</small></span><button class="capt${c.names?' on':''}" role="switch" aria-checked="${c.names}" aria-label="Client and show names" onclick="capSet('names', ${!c.names})"><i></i></button></label>`}`:`<p class="capnote mut sm">${smp?'This link opens the sample page: practice shows with made-up clients. Turn Sample data off to switch the public pages on or off.':'This link always opens the live page. Turn Sample data off to change its switches.'}</p>`}
     <div class="caplink${off?' off':''}"><span>${ico('link')}</span><input class="in" readonly value="${esc(capUrl(src))}" onclick="this.select()" aria-label="Public link">
       <button class="btn sm icb" aria-label="Copy link" data-tip="Copy link" onclick="capCopy()" ${off?'disabled':''}>${ico('copy')}</button>
-      <button class="btn sm icb" aria-label="Open" data-tip="Open" onclick="window.open(capUrl(capSrc()), '_blank', 'noopener')" ${off?'disabled':''}>${ico('ext')}</button></div></div>`; }
+      <button class="btn sm icb" aria-label="Open" data-tip="Open" onclick="window.open(capUrl(capSrc()), '_blank', 'noopener')" ${off?'disabled':''}>${ico('ext')}</button></div>${capFresh(smp)}</div>`; }
+// The public page is made on the server: within a minute of a change in live data, and every hour. Admins can make it now.
+function capFresh(smp){ const B = window.EH_cap; if (!B) return ''; const at = B.at(smp);
+  return `<div class="capfresh"><span class="mut sm">${at?`Updated ${efWhen(at)}`:'Not made yet'}</span>${ME.role==='Admin'?`<button class="btn sm icb" aria-label="Refresh the capacity page now" data-tip="Refresh the capacity page now" ${S.capBusy?'disabled':''} onclick="capRefresh()">${ico('reset')}</button>`:''}</div>`; }
+function capRefresh(){ const B = window.EH_cap; if (!B || S.capBusy || ME.role!=='Admin') return; S.capBusy = true; render();
+  B.refresh(capSrc()==='sample').then(ok=>{ S.capBusy = false; toast(ok ? 'Capacity page refreshed.' : 'The capacity page was not refreshed. Try again.'); render(); }, ()=>{ S.capBusy = false; toast('The capacity page was not refreshed. Try again.'); render(); }); }
 // Public rows: hide names unless the admin turned them on
 function capRows(){ const c = capCfg(); return qRows().filter(q=>q.state!=='client' && q.state!=='hold').map(q=>c.names ? q : {...q, p:{...q.p, client:`${q.p.w}x${q.p.d} booth`, show:q.p.city||'Show', jobno:'', efNo:''}}); }
 // No hours anywhere on this page (Alex, Dec 15 2026): counts, a meter and a word for load, dates and status only.
@@ -6250,9 +6318,6 @@ function rcBody(tab, ctx){ const nav = RTABLES.filter(([g])=>g!=='Proposal').map
       ${open?`<div class="rcgi">${items.map(([k,l])=>`<button class="rcgt${k===tab?' on':''}" ${k===tab?'aria-current="true"':''} title="${esc(l)}" onclick="S.rtab='${k}';S.rq='';render()">${esc(l)}</button>`).join('')}</div>`:''}</div>`; }).join('');
   return `<div class="rcm2body ${ctx==='modal'?'inmodal':ctx}"><nav class="rcm2nav" aria-label="Rate card tables" data-sk="rcnav-${ctx}">${nav}</nav><div class="rcm2main" data-sk="rcmain-${ctx}:${esc(tab)}">${rcReminders(tab)}${rcEditor(tab)}</div></div>`; }
 // Reminders. Intervals live in the rate card's general settings. The inventory date is a settings row in Lovable.
-const INV_KEY = 'eh-inv-at', INV_SEED = '2026-11-03';
-function invAt(){ try { return localStorage.getItem(INV_KEY) || INV_SEED; } catch(e){ return INV_SEED; } }
-function setInvAt(){ try { localStorage.setItem(INV_KEY, TODAY); } catch(e){} toast('Inventory marked as refreshed today.'); render(); }
 // Hub settings (beta feedback, Dec 2026): one shared record for the whole team, kept by the live app as a settings row and
 // mirrored in this browser. Timer idle limit, rate card review cadences and dates, and the switch that hides sample data.
 const HUB_KEY = 'eh-hub-cfg';
@@ -6283,18 +6348,13 @@ function setGeneral(){ const c = hubCfg(), adm = ME.role==='Admin', dis = adm ? 
     ${RV.map(r=>`<tr><td><b>${r.label}</b></td><td><span class="inline rwin"><input class="cell num" inputmode="numeric" data-k="hub.rc.${r.k}" aria-label="${r.label}, months between reviews" value="${r.months}" ${dis} onchange="rcCadSet('${r.k}', this.value)"><span class="mut">months</span></span></td>
       <td>${dfmt(r.last)}${r.marked?'':'<div class="mut sm">last publish</div>'}</td><td>${r.due?`<span class="tag check">Due</span> `:r.soon?`<span class="tag">Soon</span> `:''}${dfmt(r.next)}</td><td class="r">${adm?`<button class="btn sm" onclick="rcMark('${r.k}')" title="Mark ${r.label} as reviewed today">Mark reviewed</button>`:''}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="card" style="margin-top:14px"><h3>Sample data</h3><div class="setlist"><label class="setrow"><span><b>Hide sample data for everyone</b><small class="mut">Takes the Sample data switch and the practice shows away for every person. Off until the team rollout.</small></span><span class="tgl"><input type="checkbox" data-k="hub.hideSample" ${c.hideSample?'checked':''} ${dis} onchange="hubCfgSet({hideSample:this.checked})"><i></i></span></label></div></div>`; }
-function remindState(){ const L = latest(), RC = L.data, invLim = gv(RC,'inv_refresh_days') || 30, ia = invAt(), cats = rcReview();
-  const invAge = daysSince(ia);
-  return {L, cats, rcDue: cats.some(c=>c.due), ia, invAge, invDue: invAge!=null && invAge >= invLim, invNext: isoOf(addDays(ia, invLim))}; }
+function remindState(){ const L = latest(), cats = rcReview(); return {L, cats, rcDue: cats.some(c=>c.due)}; }
 function rcRmd(c){ const adm = ME.role==='Admin';
   return `<div class="rmd${c.due?' due':''}">${ico(c.due?'alert':'cal')}<span><b>${c.due?`${c.label} review is due.`:`${c.label} review`}</b> Reviewed ${rcEvery(c.months)}. Last ${c.marked?'reviewed':'published'} ${dfmt(c.last)}. ${c.due?'Check the rates, publish what changed, then mark it reviewed.':`Next review by ${dfmt(c.next)}.`}</span>${adm && (c.due || c.soon)?`<button class="btn sm" onclick="rcMark('${c.k}')">Mark reviewed today</button>`:''}</div>`; }
 function rcReminders(tab){ const s = remindState(), cur = rcCatOf(tab);
   const rc = s.cats.filter(c=>c.k===cur || c.due || c.soon).map(rcRmd).join('');
-  const invSoon = s.invDue || (daysSince(s.invNext) ?? -99) >= -7;
-  const inv = tab==='inventory' && invSoon ? `<div class="rmd${s.invDue?' due':''}">${ico(s.invDue?'alert':'cal')}<span><b>${s.invDue?'Inventory refresh is due.':'Inventory'}</b> Last refreshed from the ExhibitForce export ${dfmt(s.ia)}. ${s.invDue?'Pull a new export and update the master.':`Next refresh by ${dfmt(s.invNext)}.`}</span>${isAdminish()?`<button class="btn sm" onclick="setInvAt()">Mark refreshed today</button>`:''}</div>` : '';
-  return rc + inv; }
+  return rc; }
 function dashRemind(){ if (!isAdminish()) return ''; const s = remindState(); const rows = [];
-  if (s.invDue) rows.push(`<div class="drow"><span class="dflag">${ico('alert')}</span><div class="drt"><b>Refresh inventory from ExhibitForce</b><span class="mut sm">Last refreshed ${dfmt(s.ia)}, ${s.invAge} days ago. Availability on every workbook reads from it.</span></div><span class="dract"><button class="btn sm" onclick="S.rtab='inventory';home('rates')">Open inventory</button></span></div>`);
   s.cats.filter(c=>c.due || c.soon).forEach(c=>rows.push(`<div class="drow"><span class="dflag">${ico(c.due?'alert':'cal')}</span><div class="drt"><b>${c.label} review ${c.due?'is due':'is due '+dfmt(c.next)}</b><span class="mut sm">Reviewed ${rcEvery(c.months)}. Last ${c.marked?'reviewed':'published'} ${dfmt(c.last)}.</span></div><span class="dract"><button class="btn sm" onclick="S.rtab='${c.tabs?c.tabs[0]:'global:general'}';home('rates')">Open rate cards</button></span></div>`));
   return rows.length ? `<div class="card dcard drev"><div class="dch"><h3>Reminders</h3><span class="mut sm">Admins and the team lead see this</span></div>${rows.join('')}</div>` : ''; }
 // Team members: who can sign in, their role in the hub, and whether they are active
@@ -7067,7 +7127,7 @@ const RCOLS = {
   gfx_fees:[['item','Fee','t'],['cost','Cost','$'],['mu','Markup','x']], letters:[['name','Letter','t'],['check','Detailing check shown when picked','t'],['group','Graphics row','t'],['omc','Other material, retail','$'],['b18','Up to 18" retail','$'],['b36','19 to 36" retail','$'],['b48','37 to 48" retail','$'],['mins','Minutes / letter','n']],
   freight_local:[['service','Service','t'],['cost','Per shipment','$'],['ship','Shipments (blank = trucks x 2)','n']], det_draw:[['item','Drawing','t'],['mins','Minutes each','n']],
   creative:[['upTo','Graphics total up to','$'],['kind','Type (flat, pct, enterprise)','t'],['fee','Fee ($, or share for pct)','n'],['revisions','Revisions','n']],
-  inventory:[['sku','Item #','t'],['name','Name','t'],['_gl','Proposal name','gl'],['cat','Category','t'],['cost','Cost','$'],['retail','Retail','$'],['owned','Owned','n'],['hrs','Install hrs','n']],
+  inventory:[['sku','Item #','ro'],['name','Name','ro'],['_gl','Proposal name','gl'],['cat','Category','ro'],['sub','Sub-category','ro'],['color','Color','ro'],['loc','Location','ro'],['cost','Cost','ro$'],['retail','Retail','ro$'],['owned','Owned','ro#'],['hrs','Install hrs','n']],
   glossary:[['sku','Item #','t'],['name','Client-facing name','t'],['tab','Glossary tab','t']],
   tax_states:[['state','State','t'],['rate','Combined rate','%']],
   gc_template:[['group','Section','t'],['cat','Line','t'],['rate','Default rate','$'],['mu','MU','n']],
@@ -7083,7 +7143,7 @@ const RNOTE = {
   det_draw:'The construction drawing calculator from 2.5 Rental Labor. Quantity times minutes, in hours, adds to Detailing PKG.',
   tier_det:'Reference only, the same as 2.5. Detailing PKG hours come from the task hours and drawing calculator on the Rental Labor tab.',
   freight_local:'The Las Vegas section of Transportation. Flatbed ships twice and the advance-warehouse half ships once, the same as 2.5. Blank means trucks times two. The markup is "Markup, Las Vegas freight" in Freight rules.',
-  inventory:'The full 2.5 inventory master (Table3), with install hours from the 2.5 Dictionary. Items without an hours standard count zero install hours, the same as 2.5. In V3 this syncs from Stream once it is live. Proposal name comes from the proposal glossary and is what the client reads. Damaged units count as available, so every owned unit can be priced. Missing units are deleted from the master, the same as Stream. Until Stream, refresh this from the ExhibitForce export every month.',
+  inventory:'The rental inventory, synced from ExhibitForce every Monday at 5:00 AM Pacific: item number, name, category, color, location, owned count, cost and retail. Install hours and proposal names are kept in the Hub and never overwritten by the sync. A cost or retail change publishes a new rate card version; issued versions keep theirs. An item ExhibitForce no longer lists stays here, marked, because older versions price from it. Client-owned items show when you pick their category.',
   glossary:'The controlled vocabulary for proposal scope, imported from the glossary workbook. The proposal uses these names in place of inventory names. Publishing the rate card makes a new import live for every workbook.',
   gc_template:'The GC tab starts every job with these lines, in this order, matching the GC tab in the Master Pricing Tool. Estimators enter the quantity and rate. MU defaults to 1.00. A new section name here adds a section on the GC tab.',
   gc_groups:'Each GC section and the wording that prints under it on the GC estimate, for example Includes 500 lbs of client freight under Material Handling.',
@@ -7109,8 +7169,8 @@ function rcSet(t, i, f, raw, kind){
   RCS.log.unshift({when:new Date().toISOString(), table:t, row:label, field:f, from, to:v});
   scheduleSave(); requestAnimationFrame(render);
 }
-function rcAdd(t){ const cols = RCOLS[t]; const r = {}; cols.forEach(([k,,ty])=>{ if (ty!=='calc') r[k] = ty==='t' ? '' : ty==='date' ? TODAY : 0; }); RCS.draft[t].push(r); RCS.log.unshift({when:new Date().toISOString(), table:t, row:'New row', field:'', from:null, to:'added'}); scheduleSave(); requestAnimationFrame(render); }
-function rcDel(t, i){ const r = RCS.draft[t][i]; RCS.draft[t].splice(i,1); RCS.log.unshift({when:new Date().toISOString(), table:t, row:(r.city||r.desc||r.item||r.name||r.role||r.service||'Row'), field:'', from:'row', to:'removed'}); scheduleSave(); requestAnimationFrame(render); }
+function rcAdd(t){ if (t==='inventory') return; const cols = RCOLS[t]; const r = {}; cols.forEach(([k,,ty])=>{ if (ty!=='calc') r[k] = ty==='t' ? '' : ty==='date' ? TODAY : 0; }); RCS.draft[t].push(r); RCS.log.unshift({when:new Date().toISOString(), table:t, row:'New row', field:'', from:null, to:'added'}); scheduleSave(); requestAnimationFrame(render); }
+function rcDel(t, i){ if (t==='inventory') return; const r = RCS.draft[t][i]; RCS.draft[t].splice(i,1); RCS.log.unshift({when:new Date().toISOString(), table:t, row:(r.city||r.desc||r.item||r.name||r.role||r.service||'Row'), field:'', from:'row', to:'removed'}); scheduleSave(); requestAnimationFrame(render); }
 function useLowest(i){ const r = RCS.draft.freight_lanes[i]; const qs = ['champion','superior','team','ea','asset'].map(k=>r[k]).filter(x=>x>0); if (!qs.length) return; rcSet('freight_lanes', i, 'used', Math.min(...qs), 'n'); }
 function nextVersion(){ const base = TODAY.slice(0,7).replace('-','.'); let v = base, n = 1; while (RCS.versions.some(x=>x.v===v)) { n++; v = base+'.'+n; } return v; }
 function publish(){ const n = rcDiffCount(); if (!n) { toast('No changes to publish'); return; } const note = S.pubNote.trim(); if (!note) { toast('Add a short note on what changed'); return; }
@@ -7120,18 +7180,19 @@ function discardDraft(){ RCS.draft = clone(latest().data); RCS.log = []; schedul
 
 // ---- Inventory master: category sidebar and quick filters ----
 // Type is read from the item name, the text before the first " - " (for example "Monitor Shroud").
-// Lovable: use ExhibitForce's own category and subcategory fields when the import carries them.
-const invType = r => { const n = String(r.name||'').split(' - ')[0].trim(); return n || 'Other'; };
-const INV_F = [['owned','We own some'],['zero','None owned'],['nohrs','No install hours'],['nogl','Not in glossary'],['noprice','No retail price']];
+// Since the ExhibitForce sync the sidebar uses ExhibitForce's own category and sub-category; the name is the fallback.
+// Client-owned property (Client Specific, Client Items) is left out unless someone picks that category.
+const invType = r => String(r.sub||'').trim() || (String(r.name||'').split(' - ')[0].trim() || 'Other');
+const INV_F = [['owned','We own some'],['zero','None owned'],['nohrs','No install hours'],['nogl','Name not reviewed'],['noprice','No retail price'],['gone','Not in ExhibitForce']];
 function invPass(D){ const F = S.iflt || {}, cat = S.icat, sub = S.isub;
-  return r => (!cat || r.cat===cat) && (!sub || invType(r)===sub) && (!F.owned || +r.owned > 0) && (!F.zero || !(+r.owned > 0)) && (!F.nohrs || !(+r.hrs > 0)) && (!F.nogl || !glOf(D, r.sku)) && (!F.noprice || !(+r.retail > 0)); }
+  return r => (cat ? r.cat===cat : !r.client) && (!sub || invType(r)===sub) && (!F.gone || !!r.gone) && (!F.owned || +r.owned > 0) && (!F.zero || !(+r.owned > 0)) && (!F.nohrs || !(+r.hrs > 0)) && (!F.nogl || !propName(D, r.sku, r).reviewed) && (!F.noprice || !(+r.retail > 0)); }
 function invTog(c){ if (S.icat===c) { S.iclosed = !S.iclosed; if (S.iclosed && S.isub) { invPick(c, null); return; } const y = window.scrollY; render(); (document.scrollingElement||document.documentElement).scrollTop = y; return; } S.iclosed = false; invPick(c, null); }
 function invPick(c, sub){ const y = window.scrollY, sc = document.scrollingElement || document.documentElement; S.icat = c; S.isub = sub || null; render(); sc.scrollTop = y; requestAnimationFrame(()=>{ sc.scrollTop = y; }); }
 function invSide(D, rows){ const m = {}; rows.forEach(r=>{ const c = r.cat || 'Uncategorized'; m[c] = (m[c]||0) + 1; });
   const cats = Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0])), cq = String(S.icq||'').toLowerCase();
   const subs = S.icat ? (()=>{ const t = {}; rows.filter(r=>r.cat===S.icat).forEach(r=>{ const k = invType(r); t[k] = (t[k]||0) + 1; }); return Object.entries(t).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0])); })() : [];
   return `<aside class="invside" data-sk="invside"><input class="in" data-k="icq" value="${esc(S.icq||'')}" placeholder="Find a category" aria-label="Find a category" oninput="S.icq=this.value;render()">
-    <button class="invc${!S.icat?' on':''}" onclick="invPick(null)"><span>All items</span><b>${rows.length.toLocaleString()}</b></button>
+    <button class="invc${!S.icat?' on':''}" onclick="invPick(null)"><span>All items</span><b>${rows.filter(r=>!r.client).length.toLocaleString()}</b></button>
     ${cats.filter(([c])=>!cq || c.toLowerCase().includes(cq)).map(([c,n])=>`<button class="invc${S.icat===c?' on':''}" aria-expanded="${S.icat===c && !S.iclosed}" onclick="invTog('${A(c)}')"><span>${esc(c)}</span><b>${n}</b></button>
       ${S.icat===c && !S.iclosed && subs.length > 1 ? `<div class="invsubs">${subs.slice(0, 40).map(([k,v])=>`<button class="invs${S.isub===k?' on':''}" onclick="invPick('${A(c)}', ${S.isub===k?'null':`'${A(k)}'`})"><span>${esc(k)}</span><b>${v}</b></button>`).join('')}${subs.length > 40 ? `<span class="mut sm invmore">${subs.length-40} more types. Use the filter.</span>` : ''}</div>` : ''}`).join('')}</aside>`; }
 function invChips(){ const F = S.iflt || {}, any = S.icat || S.isub || Object.values(F).some(Boolean);
@@ -7148,18 +7209,19 @@ function rcEditor(t){ if (t==='terms') return tcEditor();
   const inv = t==='inventory', invOk = inv ? invPass(D) : ()=>true;
   const hits = rows.map((r,i)=>[r,i]).filter(([r])=>invOk(r) && (!q || Object.values(r).join(' ').toLowerCase().includes(q))); const vis = hits.slice(0, 200);
   const stale = gv(D,'stale_days');
-  return `<div class="card rc-card"><div class="rc-head"><h3>${title}</h3>${big?`<input class="in rc-search" data-k="rq" value="${esc(S.rq)}" placeholder="Filter ${rows.length} rows" oninput="S.rq=this.value;render()">`:''}${t==='inventory'||t==='glossary'?`<label class="btn upl">${ico('image-up')}<span>Import glossary (.xlsx)</span><input type="file" accept=".xlsx,.xls,.csv" onchange="readGlossary(this)"></label>`:''}<button class="btn" onclick="agentFor('${t}')">${ico('spark')} Update with the assistant</button><button class="btn" onclick="rcAdd('${t}')">${ico('plus')} Add row</button></div>
+  return `<div class="card rc-card"><div class="rc-head"><h3>${title}</h3>${big?`<input class="in rc-search" data-k="rq" value="${esc(S.rq)}" placeholder="Filter ${rows.length} rows" oninput="S.rq=this.value;render()">`:''}${inv?efBar():''}${inv && canPn()?`<button class="btn" onclick="pnExport()">${ico('export')} Export reviewed names</button>`:''}${t==='inventory'||t==='glossary'?`<label class="btn upl">${ico('image-up')}<span>Import glossary (.xlsx)</span><input type="file" accept=".xlsx,.xls,.csv" onchange="readGlossary(this)"></label>`:''}${inv?'':`<button class="btn" onclick="agentFor('${t}')">${ico('spark')} Update with the assistant</button><button class="btn" onclick="rcAdd('${t}')">${ico('plus')} Add row</button>`}</div>
     ${RNOTE[t]?`<p class="mut sm" style="margin:0 0 12px">${RNOTE[t]}</p>`:''}${hits.length>vis.length && t!=='inventory'?`<p class="mut sm" style="margin:0 0 12px">Showing ${vis.length} of ${hits.length.toLocaleString()} rows. Filter to find the rest.</p>`:''}
     ${inv ? `<div class="invlay">${invSide(D, rows)}<div class="invmain">${invChips()}` : ''}<div class="tw flat"><table class="rc"><thead><tr>${cols.map(([k,l,ty])=>`<th class="${inv||ty==='t'||ty==='date'?'':'r'}">${l}</th>`).join('')}${t==='freight_lanes'?'<th></th>':''}<th></th></tr></thead><tbody>
     ${vis.map(([r,i])=>`<tr>${cols.map(([k,,ty])=>{
-      if (ty==='gl'){ const g = glOf(D, r.sku); return `<td class="glc">${g?esc(g.name):'<span class="mut sm">Not in glossary</span>'}</td>`; }
+      if (ty==='gl'){ const pn = propName(D, r.sku, r), tag = pn.reviewed ? '' : ' <span class="tag pnr">Not reviewed</span>'; return `<td class="glc">${canPn() ? `<span class="pnin">${cellT('pn.'+i, pn.name, `pnSet('${A(r.sku)}', this.value)`)}${tag}</span>` : esc(pn.name)+tag}</td>`; }
+      if (ty==='ro'||ty==='ro$'||ty==='ro#'){ const v = r[k]; return `<td class="${ty==='ro'?'':'r num'}">${ty==='ro$' ? (v==null||v===''?'&#8211;':money2(+v)) : esc(v==null?'':String(v))}${k==='name' && r.gone?' <span class="tag check">Not in ExhibitForce</span>':''}${k==='name' && r.client?' <span class="tag">Client-owned</span>':''}</td>`; }
       if (ty==='calc'){ const qs = ['champion','superior','team','ea','asset'].map(x=>r[x]).filter(x=>x>0); const low = qs.length?Math.min(...qs):null; return `<td class="r num mut">${low?money(low):'&#8211;'}</td>`; }
       if (ty==='date'){ const age = daysSince(r[k]); return `<td>${r[k]?`<span class="tag ${age>stale?'check':'synced'}">${dfmt(r[k])}</span>`:'<span class="tag check">No date</span>'}</td>`; }
       const ch = cellChanged(t,i,k) ? 'chg' : '';
       if (ty==='t') return `<td class="tc ${ch}">${cellT('rc.'+t+'.'+i+'.'+k, r[k], `rcSet('${t}', ${i}, '${k}', this.value, 't')`)}</td>`;
       const shown = ty==='%' ? (r[k]==null?'':+(r[k]*100).toFixed(4)) : r[k];
       return `<td class="r w120 ${ch}"><span class="unitwrap">${ty==='$'?'<i>$</i>':''}${cellN('rc.'+t+'.'+i+'.'+k, shown, `rcSet('${t}', ${i}, '${k}', this.value, '${ty==='%'?'%':'n'}')`)}${ty==='%'?'<i>%</i>':ty==='x'?'<i>x</i>':''}</span></td>`; }).join('')}
-      ${t==='freight_lanes'?`<td><button class="linkbtn" onclick="useLowest(${i})">Use lowest</button></td>`:''}<td><button class="icon-btn" title="Remove row" aria-label="Remove row" onclick="rcDel('${t}', ${i})">${ico('trash')}</button></td></tr>`).join('')}
+      ${t==='freight_lanes'?`<td><button class="linkbtn" onclick="useLowest(${i})">Use lowest</button></td>`:''}<td>${inv?'':`<button class="icon-btn" title="Remove row" aria-label="Remove row" onclick="rcDel('${t}', ${i})">${ico('trash')}</button>`}</td></tr>`).join('')}
     </tbody></table></div>${inv && !hits.length ? `<div class="invnone mut">No items match. Clear a filter.</div>` : ''}${inv ? '</div></div>' : ''}</div>`;
 }
 function changeSummary(){ const by = {}; RCS.log.forEach(c=>{ const t = RTABLES.flatMap(g=>g[1]).find(x=>x[0]===c.table||x[0]==='global:'+c.table)?.[1] || c.table; (by[t] = by[t] || new Set()).add(c.row); });
@@ -7176,7 +7238,7 @@ function ratesPage(hh, t, onlyInv){
   const L = latest(), n = rcDiffCount(), tab = onlyInv ? 'inventory' : t;
   const nav = `<p class="rc-label">Account</p><button class="rc-tab ${tab==='profile'?'on':''}" onclick="S.rtab='profile';S.rq='';render()">Profile</button>` + RTABLES.map(([g,items])=>`<p class="rc-label">${g}</p>${items.map(([k,l])=>`<button class="rc-tab ${tab===k?'on':''}" onclick="S.rtab='${k}';S.rq='';render()">${l}</button>`).join('')}`).join('');
   const badges = rcBadges();
-  return `<div class="page-head slim"><div><p class="eyebrow"><b>Library</b></p><h1>${onlyInv?'Inventory':'Rate cards'}</h1><p class="lead wide">${onlyInv?'The inventory master and the proposal glossary. Edits save to the draft and go live when you publish.':'Every rate the pricing engine uses. Edits save to a draft and go live when you publish.'}</p></div><div class="act">${badges}</div></div>
+  return `<div class="page-head slim"><div><p class="eyebrow"><b>Library</b></p><h1>${onlyInv?'Inventory':'Rate cards'}</h1><p class="lead wide">${onlyInv?'The rental inventory comes from ExhibitForce every Monday. Install hours and proposal names are kept here.':'Every rate the pricing engine uses. Edits save to a draft and go live when you publish.'}</p></div><div class="act">${badges}</div></div>
     <div class="rc-layout ${onlyInv?'one':''}">${onlyInv?'':`<nav class="rc-nav" aria-label="Settings" data-sk="rcnav-page">${nav}</nav>`}<div class="rc-main">${tab==='profile'?profileEditor():rcEditor(tab)}${onlyInv?`<div style="margin-top:16px">${rcEditor('glossary')}</div>`:''}</div></div>`;
 }
 function profileEditor(){ const ini = ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);
@@ -7209,7 +7271,7 @@ const DH_COUNTS = [
   ['price','inventory','Items with no cost or retail','Inventory items missing a cost or a retail price. Constru is left out, because the Hub prices it itself.'],
   ['freight','freight','Freight lanes with no recent quote',`Lanes with no quote date, or a quote older than ${DH_STALE} days.`],
   ['letters','letters','3D letters with a minimum to verify','Letter rows whose detailing minimum is still marked [VERIFY].'],
-  ['noname','glossary','Items with no proposal name','Inventory items the proposal glossary has no name for.'],
+  ['noname','glossary','Proposal names not reviewed','Inventory items with no name in the glossary and none reviewed in the Hub. The proposal shows their ExhibitForce name.'],
   ['orphan','glossary','Glossary names with no item','Glossary names whose item number is not in the inventory master.']];
 const DH_FIELD = {hrs:'Install hours', cost:'Cost', retail:'Retail price', name:'Name', used:'Round-trip quote', check:'Detailing minimum'};
 const DH_TABLE = {inventory:'Inventory master', glossary:'Proposal glossary', freight_lanes:'Freight lanes', letters:'3D letters'};
@@ -7219,11 +7281,11 @@ function dhLists(RC = latest().data, today = TODAY){
   const inv = RC.inventory||[], gl = RC.glossary||[], named = new Set(gl.map(g=>normSku(g.sku))), known = new Set(inv.map(i=>normSku(i.sku)));
   const row = (i, detail) => ({id:i.sku, name:i.name||'', cat:i.cat||'', detail});
   return {
-    hrs: inv.filter(i=>+i.owned>0 && +i.retail>0 && dhNone(i.hrs)).map(i=>row(i, `Own ${+i.owned}, retail ${money2(+i.retail)}`)),
-    price: inv.filter(i=>!/^constru$/i.test(String(i.cat||'').trim()) && (dhNone(i.cost) || dhNone(i.retail))).map(i=>row(i, dhNone(i.cost) && dhNone(i.retail) ? 'No cost and no retail' : dhNone(i.cost) ? 'No cost' : 'No retail')),
+    hrs: inv.filter(i=>!i.gone && !i.client && +i.owned>0 && +i.retail>0 && dhNone(i.hrs)).map(i=>row(i, `Own ${+i.owned}, retail ${money2(+i.retail)}`)),
+    price: inv.filter(i=>!i.gone && !i.client && !/^constru$/i.test(String(i.cat||'').trim()) && (dhNone(i.cost) || dhNone(i.retail))).map(i=>row(i, dhNone(i.cost) && dhNone(i.retail) ? 'No cost and no retail' : dhNone(i.cost) ? 'No cost' : 'No retail')),
     freight: (RC.freight_lanes||[]).filter(l=>!l.updated || dhDays(l.updated, today) > DH_STALE).map(l=>({id:l.city, name:l.city, cat:'', detail: l.updated ? `Quoted ${dhDays(l.updated, today)} days ago` : 'No quote date'})),
     letters: (RC.letters||[]).filter(l=>/\[VERIFY/i.test(String(l.check||''))).map(l=>({id:l.name, name:l.name, cat:l.group||'', detail:String(l.check||'')})),
-    noname: inv.filter(i=>!named.has(normSku(i.sku))).map(i=>row(i, 'Not in the glossary')),
+    noname: inv.filter(i=>!i.gone && !i.client && !propName(RC, i.sku, i).reviewed).map(i=>row(i, 'Not reviewed: the proposal uses the ExhibitForce name')),
     orphan: gl.filter(g=>!known.has(normSku(g.sku))).map(g=>({id:g.sku, name:g.name||'', cat:g.tab||'', detail:'Item number not in the inventory master'})),
   };
 }
@@ -7251,7 +7313,7 @@ const dhNums = s => (String(s).match(/\d+(?:\.\d+)?/g)||[]).map(Number);
 const dhFam = i => String(i.name||'').split(' - ')[0].trim().toLowerCase();
 const dhWords = s => String(s||'').toLowerCase().split(/[^a-z0-9.]+/).filter(x=>x.length>1);
 function dhNear(RC, item, want){ const fam = dhFam(item), nums = dhNums(item.name), sum = nums.reduce((a,x)=>a+x,0), words = new Set(dhWords(item.name));
-  return (RC.inventory||[]).filter(i=>i!==item && want(i) && String(i.cat||'')===String(item.cat||'') && dhFam(i)===fam).map(i=>{ const w2 = dhWords(i.name), share = w2.filter(x=>words.has(x)).length / Math.max(1, words.size, w2.length), n2 = dhNums(i.name);
+  return (RC.inventory||[]).filter(i=>i!==item && !i.gone && !i.client && want(i) && String(i.cat||'')===String(item.cat||'') && dhFam(i)===fam).map(i=>{ const w2 = dhWords(i.name), share = w2.filter(x=>words.has(x)).length / Math.max(1, words.size, w2.length), n2 = dhNums(i.name);
     const size = nums.length && n2.length ? 1/(1 + Math.abs(sum - n2.reduce((a,x)=>a+x,0))/Math.max(1, sum)) : 0.5; return {i, s:share*0.6 + size*0.4}; }).sort((a,b)=>b.s-a.s || String(a.i.sku).localeCompare(String(b.i.sku))).slice(0,3); }
 const dhMed = a => { const s = a.slice().sort((x,y)=>x-y), m = s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; };
 function dhName(name){ const P = String(name||'').split(' - ').map(x=>x.trim()).filter(Boolean); if (P.length < 2) return P[0]||''; const size = P.slice(1).filter(x=>/\d/.test(x)), desc = P.slice(1).filter(x=>!/\d/.test(x)); return [...desc, P[0]].join(' ') + (size.length ? ', ' + size.join(', ') : ''); }
@@ -7261,7 +7323,7 @@ function dhSuggest(kinds, limit){ const RC = latest().data, L = dhLists(RC), H =
   const near = (it, f) => { const N = dhNear(RC, it, i=>+i[f]>0); return N.length ? {v:r2(dhMed(N.map(n=>+n.i[f]))), why:`Closest items in the same family and size: ${N.map(n=>`${n.i.sku} (${f==='hrs' ? r2(+n.i[f])+' hrs' : money2(+n.i[f])})`).join(', ')}.`} : null; };
   if (want('install_hours')) top('hrs').forEach(x=>{ const it = inv[normSku(x.id)], s = near(it, 'hrs'); if (s) push('hrs', it, 'hrs', s.v, s.why, 'No install-hour standard on the rate card.'); else skipped.push({item:it.sku, missing:'install hours'}); });
   if (want('cost')) top('price').forEach(x=>{ const it = inv[normSku(x.id)]; ['cost','retail'].filter(f=>dhNone(it[f])).forEach(f=>{ const s = near(it, f); if (s) push('price', it, f, s.v, s.why, `No ${f==='cost'?'cost':'retail price'} on the rate card.`); else skipped.push({item:it.sku, missing:f}); }); });
-  if (want('proposal_name')) top('noname').forEach(x=>{ const it = inv[normSku(x.id)], nm2 = dhName(it.name); if (nm2) push('noname', it, 'name', nm2, 'Drafted from the inventory name. Check the wording before accepting.', 'No proposal name in the glossary.'); });
+  if (want('proposal_name')) top('noname').forEach(x=>{ const it = inv[normSku(x.id)], nm2 = dhName(it.name); if (nm2) push('noname', it, 'name', nm2, 'Drafted from the ExhibitForce name. Check the wording before accepting.', 'The proposal name has not been reviewed for clients.'); });
   out.sort((a,b)=>b.lines_hit-a.lines_hit); return {rate_card:latest().v, suggestions:out.slice(0, limit), more:Math.max(0, out.length-limit), no_close_item:skipped.length}; }
 
 // ---- what an accepted report writes: the draft rate card, one cell or one new row
@@ -7335,6 +7397,7 @@ function healthView(hh){ if (ME.role!=='Admin') return HOME_VIEWS.projects(hh);
       ${!st && !on?`<div class="dhracts"><button class="btn sm primary" onclick="dhAct('${g.id}','accepted')">${ico('check')} Accept</button><button class="btn sm" onclick="dhAct('${g.id}','rejected')">Reject</button><button class="btn sm" onclick="dhAct('${g.id}','duplicate')">Duplicate</button></div>`:''}</div>`; };
   return hh('Admin', 'Data health', `Gaps in rate card ${esc(latest().v)}, the published one, and how often each has hit a job in the last ${DH_STALE} days${DMODE==='sample'?' in the sample set':''}. Fix them in the draft rate card, then publish.`, `<button class="btn" onclick="S.rtab='inventory';home('rates')">${ico('rates')} Open the rate card</button>`) + `
     <div class="dhtiles" role="tablist" aria-label="Gap counts">${DH_COUNTS.map(([k,area,label])=>`<button class="dhtile${sel===k?' on':''}" role="tab" aria-selected="${sel===k}" onclick="S.dh='${k}';S.dhq='';S.dhcat='';render()"><span class="dhl">${label}</span><strong>${L[k].length.toLocaleString('en-US')}</strong>${dhSpark(k)}<span class="dhm"><span>Owner: ${own(area)}</span><span>${tot(k)} job line${tot(k)===1?'':'s'} hit</span></span></button>`).join('')}</div>
+    ${efCard()}
     <div class="dhgrid"><div class="card dhlist"><div class="dhhead"><div><h3>${C[2]} <span class="mut">${L[sel].length.toLocaleString('en-US')}</span></h3><p class="mut sm">${C[3]} Owner: ${own(C[1])}.</p></div>
         <div class="dhtools"><input class="in" data-k="dhq" value="${esc(S.dhq||'')}" placeholder="Filter this list" aria-label="Filter this list" oninput="S.dhq=this.value;render()"><button class="btn sm" ${L[sel].length?'':'disabled'} onclick="dhExport('${sel}')">${ico('export')} Export to Excel</button></div></div>
       ${cats.length?`<div class="dhcats"><button class="${cat?'':'on'}" onclick="S.dhcat='';render()">All ${L.hrs.length}</button>${cats.map(([c,n])=>`<button class="${cat===c?'on':''}" onclick="S.dhcat='${A(c)}';render()">${esc(c)} ${n}</button>`).join('')}</div>`:''}

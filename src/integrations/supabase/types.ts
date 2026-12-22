@@ -649,6 +649,28 @@ export type Database = {
           },
         ]
       }
+      proposal_names: {
+        Row: {
+          doc: NonNullable<Json>
+          id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          doc: NonNullable<Json>
+          id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          doc?: NonNullable<Json>
+          id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       push_deliveries: {
         Row: {
           attempts: number
@@ -1221,6 +1243,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_name_reviewer: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_team_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       mark_seen: { Args: Record<PropertyKey, never>; Returns: undefined }

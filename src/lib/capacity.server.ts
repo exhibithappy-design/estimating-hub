@@ -12,6 +12,7 @@ import {
   buildRCS,
   buildTimeOff,
   modeOf,
+  sampleRCS,
   sampleShift,
   shiftDates,
   type Dataset,
@@ -73,8 +74,15 @@ async function openSet(dataset: Dataset, today: string): Promise<Opened> {
   const WBK: Record<string, Doc> = {};
   for (const r of (workbooks.data ?? []) as { id: string; doc: Doc }[])
     WBK[r.id] = shiftDates(r.doc, days);
-  const RCS = buildRCS((rates.data ?? []) as RateCardRow[]);
-  if (!RCS) throw new Error("No published rate card was found");
+  const built = buildRCS((rates.data ?? []) as RateCardRow[]);
+  if (!built) throw new Error("No published rate card was found");
+  let RCS = built;
+  if (!live) {
+    // The sample set keeps its own inventory (the card before the first ExhibitForce sync).
+    const ef = await admin.from("sync_state").select("doc").eq("key", "exhibitforce").maybeSingle();
+    const v = (ef.data?.doc as Doc | undefined)?.["sample_version"];
+    RCS = sampleRCS(built, typeof v === "string" ? v : null);
+  }
   const ooo = buildTimeOff(
     ((off.data ?? []) as { id: string; doc: Doc | null }[]).filter((r) => r.doc),
     new Map(),

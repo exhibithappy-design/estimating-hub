@@ -8,7 +8,7 @@ export default defineTool({
   name: "match_items",
   title: "Find the closest inventory items",
   description:
-    "For an item number that is not in inventory, or a plain description, the closest inventory items with a short reason for each (same family, same or close size, matching words). Use it when an import or get_flags reports an item number not in inventory, to suggest what the estimator might swap in. It suggests only; it changes nothing.",
+    "For an item number that is not in inventory, or a plain description, the closest inventory items with a short reason for each (same family, same or close size, matching words). Use it when an import or get_flags reports an item number not in inventory, to suggest what the estimator might swap in. Client-owned items and items no longer in ExhibitForce are never suggested. It suggests only; it changes nothing.",
   inputSchema: {
     sku: z.string().optional().describe("The item number to match."),
     description: z.string().optional().describe("Or words describing the item."),

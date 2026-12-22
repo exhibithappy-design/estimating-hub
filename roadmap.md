@@ -327,3 +327,13 @@
 - [ ] Not checked: Naomi's own session, the downloaded proposal PDF, the proposal room's price list (the notes print on the proposal document)
 - [ ] Waiting on Naomi/Amy: whether a newer Nth Degree selling conditions sheet replaces the 2024 one
 - [ ] Waiting on Alex: publish
+
+## ExhibitForce sync, proposal names, capacity refresh (Dec 22)
+- [x] Weekly ExhibitForce inventory sync (Mondays 5 AM Pacific) with admin Sync now; first real sync run: 4,216 item numbers, 1,492 matched, 2,724 new, 87 no longer in ExhibitForce; rate card 2026.12.2 published for 227 cost or retail changes
+- [x] Inventory page on ExhibitForce categories; client-owned hidden by default; old monthly reminder removed; Data health "From ExhibitForce"
+- [x] Proposal names fall back to the ExhibitForce name with "Not reviewed"; admins and Naomi edit and export; Proposal step warning; get_flags
+- [x] Capacity page: hourly at :23, rebuilt after a live change, admin Refresh now
+- [x] Checked as Alex in the preview and signed out; 395 tests pass
+- [ ] Not checked: Naomi's and Liz's own sign-ins (checked by role in Alex's session; the database rules decide), the Monday job itself (first run Dec 28), the glossary-import conflict screen for a Hub-reviewed name in the browser
+- [ ] Waiting on Alex: whether Naomi should get into Data health to accept name suggestions (admins only today)
+- [ ] One test name stays on live: "#testitemfordamages" reads "Test item (damages)" (names cannot be deleted)

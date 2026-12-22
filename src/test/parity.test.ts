@@ -108,16 +108,30 @@ describe("V2.5 benchmark parity with the unchanged prototype engine", () => {
     ) as Result["gc"];
     expect(gc.total.toFixed(2)).toBe("450.90");
   });
-  it("Inventory refresh is hidden until seven days before due, then shown through overdue", () => {
-    // The unchanged script's TODAY is Nov 6; shift the refresh input, not its date functions.
-    const visibility = (refreshed: string) => {
-      runEngine(`localStorage.setItem('eh-inv-at','${refreshed}');`);
-      return runEngine("rcReminders('inventory').includes('Mark refreshed today')");
-    };
-    expect(visibility("2026-10-15")).toBe(false); // Due Nov 14: eight days away.
-    expect(visibility("2026-10-14")).toBe(true); // Due Nov 13: seven days away.
-    expect(visibility("2026-10-07")).toBe(true); // Due today.
-    expect(visibility("2026-10-06")).toBe(true); // Overdue.
+  it("the monthly inventory refresh reminder is gone: the ExhibitForce sync date replaces it", () => {
+    // Alex, Dec 22 2026: remove the reminder, its shared setting and its button.
+    runEngine("localStorage.setItem('eh-inv-at','2026-01-01');");
+    expect(runEngine("rcReminders('inventory').includes('refresh')")).toBe(false);
+    expect(runEngine("typeof setInvAt")).toBe("undefined");
+  });
+  it("a proposal name: reviewed in the Hub, then the glossary, else the ExhibitForce name as it stands", () => {
+    const name = (store: string) =>
+      runEngine(`(function(){ var was=DMODE; DMODE='clean'; PNM=${store}; var RC={glossary:[{sku:'#G-1',name:'Glossary name'}],inventory:[{sku:'#G-1',name:'EF - G - 1 x 2'},{sku:'#N-1',name:'EF - N - 1 x 2'}]};
+        var out=[propName(RC,'#G-1'),propName(RC,'#N-1')]; DMODE=was; PNM=null; return out; })()`) as { name: string; reviewed: boolean }[];
+    expect(name("{}")).toMatchObject([
+      { name: "Glossary name", reviewed: true },
+      { name: "EF - N - 1 x 2", reviewed: false },
+    ]);
+    expect(name("{'#N-1':{name:'Reviewed by Naomi'},'#G-1':{name:'Hub wins'}}")).toMatchObject([
+      { name: "Hub wins", reviewed: true },
+      { name: "Reviewed by Naomi", reviewed: true },
+    ]);
+  });
+  it("a glossary import never overwrites a name reviewed in the Hub: the differing row goes to the conflict list", () => {
+    const conf = runEngine(
+      "glNameConflicts([{sku:'#A',name:'File name'},{sku:'#B',name:'Same Name'}], {'#A':{name:'Hub name'},'#B':{name:'same name'}})",
+    ) as { sku: string; kind: string }[];
+    expect(conf.map((c) => [c.sku, c.kind])).toEqual([["#A", "name"]]);
   });
   it("I&D Chicago: three days at $211 straight time and $292 overtime, 10.25% install tax, no Genie", () => {
     const id = runEngine(`
