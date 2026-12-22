@@ -2184,23 +2184,36 @@ function installDecks(): void {
   };
 }
 
-// ---------- rule sheets: staff-only PDFs in the reference bucket, opened from the I&D step ----------
+// ---------- rule sheets: staff-only files in the reference bucket, opened from the I&D step ----------
 
-const REF_SHEETS = new Set(["union-holidays-2026", "nth-degree-selling-conditions-2024"]);
+const REF_SHEETS: Record<string, string> = {
+  "union-holidays-2026": "union-holidays-2026.pdf",
+  "nth-degree-selling-conditions-2027": "nth-degree-selling-conditions-2027.xlsx",
+};
 
 function installRefs(): void {
   legacy().openRef = (key) => {
-    if (!REF_SHEETS.has(key)) return;
+    const file = Object.hasOwn(REF_SHEETS, key) ? REF_SHEETS[key] : undefined;
+    if (!file) return;
+    const download = file.endsWith(".xlsx");
     // The tab is opened during the click itself; a tab opened after the wait is blocked.
-    const tab = window.open("", "_blank");
+    const tab = download ? null : window.open("", "_blank");
     void (async () => {
-      const link = await db.storage.from("reference").createSignedUrl(`${key}.pdf`, 300);
+      const link = await db.storage.from("reference").createSignedUrl(file, 300,
+        download ? { download: "Labor_Rates_2027_Selling_Conditions_Worldwide_Final.xlsx" } : {});
       if (link.error || !link.data) {
         tab?.close();
         notice("That sheet could not be opened. Try again in a moment.");
         return;
       }
-      if (tab) tab.location.href = link.data.signedUrl;
+      if (download) {
+        const anchor = document.createElement("a");
+        anchor.href = link.data.signedUrl;
+        anchor.download = "Labor_Rates_2027_Selling_Conditions_Worldwide_Final.xlsx";
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+      } else if (tab) tab.location.href = link.data.signedUrl;
       else window.location.href = link.data.signedUrl;
     })();
   };

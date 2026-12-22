@@ -1259,7 +1259,7 @@ const hideToggle = () => `<a href="#" role="button" onkeydown="if(event.key===' 
 const rcLink = (t, label) => `<a class="linkbtn" href="#" role="button" onclick="event.preventDefault();openRc('${t}')" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${label}</a>`;
 // Inside a workbook the rate card opens over the workbook; close it and you are back where you were
 // Rule sheets kept as files (staff only). The storage adapter opens them; on its own the prototype has nowhere to read them from.
-const REF_DOCS = {'union-holidays-2026':'Union holidays 2026', 'nth-degree-selling-conditions-2024':'Nth Degree selling conditions 2024'};
+const REF_DOCS = {'union-holidays-2026':'Union holidays 2026', 'nth-degree-selling-conditions-2027':'Nth Degree selling conditions 2027'};
 function openRef(k){ toast('This sheet opens once you are signed in.'); }
 const refLink = k => `<a class="linkbtn" href="#" role="button" onclick="event.preventDefault();openRef('${k}')" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${REF_DOCS[k]}</a>`;
 function openRc(t){ if (t) S.rtab = t; S.rq = ''; if (S.layer==='wb' && W) { S.drawer = null; S.rcm = 'master'; render(); } else home('rates'); }

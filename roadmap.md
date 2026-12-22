@@ -332,7 +332,7 @@
 - [x] Timeline: show kit boxes; not-guaranteed notes on the proposal (transportation only with a box ticked and 60+ days out)
 - [x] Checked as Alex on a practice show with saving stopped; 365 tests pass
 - [ ] Not checked: Naomi's own session, the downloaded proposal PDF, the proposal room's price list (the notes print on the proposal document)
-- [ ] Waiting on Naomi/Amy: whether a newer Nth Degree selling conditions sheet replaces the 2024 one
+- [x] Amy supplied the comprehensive Nth Degree 2027 workbook; replaced the 2024 I&D link with its staff-only download, preserving all six tabs and the separate 2026 holidays link
 - [ ] Waiting on Alex: publish
 
 ## ExhibitForce sync, proposal names, capacity refresh (Dec 22)
