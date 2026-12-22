@@ -15,7 +15,7 @@ import {
   readExport,
   type InvItem,
 } from "@/lib/exhibitforce-rules";
-import { packInventories, sampleRCS, savedCard, stockRCS } from "@/legacy/storage-rules";
+import { packInventories } from "@/legacy/storage-rules";
 
 const row = (qty: number, sku: string, name: string, cat = "Exhibit Solutions", cost = 10, retail = 100, loc = "") =>
   [qty, sku, name, cat, "Demo Stations", "", loc, cost, retail, 0, 0];
@@ -157,48 +157,6 @@ describe("when it runs", () => {
 });
 
 describe("the sample set keeps its own inventory", () => {
-  const make = () => {
-    const old = [{ sku: "#S" }];
-    const live = [{ sku: "#S" }, { sku: "#L" }];
-    return {
-      old,
-      live,
-      RCS: {
-        versions: [
-          { v: "2026.12", data: { inventory: old, labor: [] } },
-          { v: "2026.12.2", data: { inventory: live, labor: [] } },
-        ],
-        draft: { inventory: structuredClone(live), labor: [] },
-        log: [],
-      } as Record<string, unknown>,
-    };
-  };
-  const inv = (RCS: Record<string, unknown>, i: number) =>
-    ((RCS["versions"] as { data: { inventory: unknown[] } }[])[i]?.data.inventory ?? []).length;
-  it("shows the sample inventory on the sample set and the live one back on live", () => {
-    const { RCS } = make();
-    stockRCS(RCS, "sample", "2026.12");
-    expect(inv(RCS, 1)).toBe(1);
-    expect((RCS["draft"] as { inventory: unknown[] }).inventory).toHaveLength(1);
-    stockRCS(RCS, "live", "2026.12");
-    expect(inv(RCS, 1)).toBe(2);
-  });
-  it("always saves a rate card with the live inventory, even one made while sample data showed", () => {
-    const { RCS } = make();
-    stockRCS(RCS, "sample", "2026.12");
-    const draft = RCS["draft"] as Record<string, unknown>;
-    expect((savedCard(RCS, draft, "sample", "2026.12")["inventory"] as unknown[]).length).toBe(2);
-    expect(JSON.stringify(draft)).not.toContain("#L"); // the live list is not copied into browser storage
-    const discarded = JSON.parse(JSON.stringify(draft)) as Record<string, unknown>;
-    RCS["draft"] = discarded;
-    expect((savedCard(RCS, discarded, "sample", "2026.12")["inventory"] as unknown[]).length).toBe(2);
-  });
-  it("gives the server the sample set's view without touching the card before the sync", () => {
-    const { RCS, old } = make();
-    sampleRCS(RCS, "2026.12");
-    expect(inv(RCS, 1)).toBe(1);
-    expect(inv(RCS, 0)).toBe(old.length);
-  });
   it("stores a later card as the rows that differ from the one before", () => {
     const base = Array.from({ length: 50 }, (_, i) => ({ sku: `#${i}`, owned: 1 }));
     const next = base.map((r, i) => (i === 3 ? { ...r, owned: 9 } : r)).concat([{ sku: "#new", owned: 1 }]);

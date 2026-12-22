@@ -114,20 +114,30 @@ describe("V2.5 benchmark parity with the unchanged prototype engine", () => {
     expect(runEngine("rcReminders('inventory').includes('refresh')")).toBe(false);
     expect(runEngine("typeof setInvAt")).toBe("undefined");
   });
-  it("a proposal name: reviewed in the Hub, then the glossary, else the ExhibitForce name as it stands", () => {
-    const name = (store: string) =>
-      runEngine(`(function(){ var was=DMODE; DMODE='clean'; PNM=${store}; var RC={glossary:[{sku:'#G-1',name:'Glossary name'}],inventory:[{sku:'#G-1',name:'EF - G - 1 x 2'},{sku:'#N-1',name:'EF - N - 1 x 2'}]};
-        var out=[propName(RC,'#G-1'),propName(RC,'#N-1')]; DMODE=was; PNM=null; return out; })()`) as { name: string; reviewed: boolean }[];
+  it("a proposal name: the one reviewed in the Hub, else the ExhibitForce name as it stands, in both data sets", () => {
+    // Alex, Dec 22 2026: the rate card's glossary is no longer read for a draft.
+    const name = (store: string, mode = "clean") =>
+      runEngine(`(function(){ var was=DMODE; DMODE='${mode}'; PNM=${store}; var RC={glossary:[{sku:'#G-1',name:'Old glossary name'}],inventory:[{sku:'#G-1',name:'EF - G - 1 x 2'},{sku:'#N-1',name:'EF - N - 1 x 2'}]};
+        var out=[propName(RC,'#G-1'),propName(RC,'#N-1')]; DMODE=was; PNM=null; return out; })()`) as { name: string; reviewed: boolean; src: string }[];
     expect(name("{}")).toMatchObject([
-      { name: "Glossary name", reviewed: true },
+      { name: "EF - G - 1 x 2", reviewed: false },
       { name: "EF - N - 1 x 2", reviewed: false },
     ]);
-    expect(name("{'#N-1':{name:'Reviewed by Naomi'},'#G-1':{name:'Hub wins'}}")).toMatchObject([
-      { name: "Hub wins", reviewed: true },
-      { name: "Reviewed by Naomi", reviewed: true },
-    ]);
+    const hub = "{'#N-1':{name:'Reviewed by Naomi'},'#G-1':{name:'From the glossary',src:'glossary'}}";
+    for (const mode of ["clean", "sample"])
+      expect(name(hub, mode)).toMatchObject([
+        { name: "From the glossary", reviewed: true, src: "glossary" },
+        { name: "Reviewed by Naomi", reviewed: true, src: "hub" },
+      ]);
   });
-  it("a glossary import never overwrites a name reviewed in the Hub: the differing row goes to the conflict list", () => {
+  it("an issued version keeps the names it was issued with", () => {
+    const names = runEngine(`(function(){ PNM={'#G-1':{name:'Changed after issue'}}; var RC={glossary:[{sku:'#G-1',name:'Glossary name'}],inventory:[{sku:'#G-1',name:'EF - G - 1 x 2'},{sku:'#N-1',name:'EF - N - 1 x 2'}]};
+      var old={version:{status:'Issued'}}, frozen={version:{status:'Issued'}, pn:{'#G-1':'As issued'}}, draft={version:{status:'Draft'}};
+      var out=[propName(RC,'#G-1',null,old).name, propName(RC,'#N-1',null,old).name, propName(RC,'#G-1',null,frozen).name, propName(RC,'#G-1',null,draft).name]; PNM=null; return out; })()`);
+    // Issued before names moved to the Hub: its own card's glossary, else its card's item name. Issued since: the frozen name.
+    expect(names).toEqual(["Glossary name", "EF - N - 1 x 2", "As issued", "Changed after issue"]);
+  });
+  it("an import never overwrites a name reviewed in the Hub: the differing row goes to the conflict list", () => {
     const conf = runEngine(
       "glNameConflicts([{sku:'#A',name:'File name'},{sku:'#B',name:'Same Name'}], {'#A':{name:'Hub name'},'#B':{name:'same name'}})",
     ) as { sku: string; kind: string }[];

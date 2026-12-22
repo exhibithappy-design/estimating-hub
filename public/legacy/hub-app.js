@@ -462,6 +462,10 @@ function delRow(path, i){ getPath(W, path).splice(i,1); commit(); }
 const tier = (rows, sq, key='hours') => { for (const r of rows) if (sq <= r.upTo) return +r[key]; return rows.length ? +rows[rows.length-1][key] : 0; };
 // Excel ROUNDUP for positive numbers, guarded against binary noise (15.75000000001 stays 15.75)
 const RUP = (x, d=0) => { const f = 10**d; const v = +(x*f).toPrecision(12); return (v>=0 ? Math.ceil(v) : Math.floor(v)) / f; };
+const LIVE_MAPS = new WeakMap();
+function liveInv(){ const L = latest().data.inventory||[]; let m = LIVE_MAPS.get(L); if (!m || m.n!==L.length) { m = {n:L.length, map:invMap({inventory:L})}; LIVE_MAPS.set(L, m); } return m.map; }
+// On a draft, an item the live ExhibitForce list no longer has (or never had) is flagged, whichever rate card the draft is on.
+function efGone(l, Wb){ if (l.i && l.i.gone) return true; if (pnLocked(Wb)) return false; const x = liveInv()[normSku(l.sku)]; return !x || !!x.gone; }
 function invMap(RC){ const m = {}; for (const i of RC.inventory){ const k = normSku(i.sku); if (!(k in m)) m[k] = i; } return m; }
 const normSku = s => String(s).replace(/\s+/g,'').toUpperCase();
 const n0 = v => +v || 0;
@@ -931,7 +935,7 @@ function exceptions(R, Wb = W){
     else if (l.ob) ex.push({key:'ob'+l.sku+'.'+l.ob.q, ix, kind:'Overbooked', detail:`${l.sku}: need ${+l.qty}, ${l.ob.q} held on ${l.ob.jobs.length} other show${l.ob.jobs.length===1?'':'s'} the same weeks, own ${l.i.owned}.`, act:'review', tab:'steelhead-items'});
     else if (l.short) ex.push({key:'s'+l.sku, ix, kind:'More than we own', detail:`${l.sku}: need ${l.qty}, own ${l.i.owned}`, act:'build', tab:'steelhead-items'});
     else if (l.hrsReview) ex.push({key:'h'+l.sku, ix, kind:'No install-hour standard', detail:`${l.sku}: counts 0 install hours, the same as 2.5. Add a standard to the inventory master.`, act:'review', tab:'steelhead-items', gap:{area:'inventory', gap:'hrs', rc_table:'inventory', item:l.sku, item_name:l.i.name||'', field:'hrs', value:'', fields:['hrs']}});
-    if (!l.missing && l.i && l.i.gone && n0(l.qty)>0) ex.push({key:'g'+l.sku, ix, kind:'Not in ExhibitForce', detail:`${l.sku} is no longer in the ExhibitForce inventory. Swap it for a current item, or clear this if it is still available.`, act:'review', tab:'steelhead-items'});
+    if (!l.missing && l.i && n0(l.qty)>0 && efGone(l, Wb)) ex.push({key:'g'+l.sku, ix, kind:'Not in ExhibitForce', detail:`${l.sku} is no longer in the ExhibitForce inventory. Swap it for a current item, or clear this if it is still available.`, act:'review', tab:'steelhead-items'});
     if (!l.missing && l.i && n0(l.qty)>0 && !n0(l.ur) && !/^constru$/i.test(String(l.i.cat||'').trim())) ex.push({key:'z'+l.sku, ix, kind:'Item priced at $0', detail:`${l.sku}: the rate card has no retail price for it. Type a price on the line, or report the gap.`, act:'review', tab:'steelhead-items', gap:{area:'inventory', gap:'price', rc_table:'inventory', item:l.sku, item_name:l.i.name||'', field:'retail', value:'', fields:['retail','cost']}});
   });
   R.nb.rows.concat(R.cp.rows).forEach((r,ix)=>r.mats.forEach(m=>{ if (m.missing) ex.push({key:'nm'+ix+m.mat, kind:'Material not on the rate card', detail:`${m.mat}. 2.5 shows "Not Found" here.`, act:'review', tab: ix < R.nb.rows.length ? 'new-build' : 'client-purchase'}); }));
@@ -1223,7 +1227,7 @@ function newVersion(pid, fromId, phaseLabel, con){
   WBK[id] = w; p.wbs.push(id); flushSave(); scheduleSave(); return id;
 }
 function nextRoundNow(){ const pj = projOf(W); if (pj.status!=='active') { toast('This show is not active. Reopen it from the project page first.'); return; } const lbl = nextRoundLabel(); const id = newVersion(pj.id, W.id, lbl); openWb(id); toast(`v${WBK[id].vno} · ${lblName(lbl)} started from v${WBK[id].vno-1}, on rate card ${WBK[id].rcv}. Upload the new render when it's ready.`); }
-function issueNow(){ if (lock()) return; { const am = aiBlock(); if (am) { toast(am); return; } } try { W.tcFollowed = !!jobTerms(W).follows; tcFreeze(W); W.priced = dealSnapshot(compute()); } catch(e){} W.version.status='Issued'; W.issuedAt=TODAY; const pj = projOf(W); notify('issued', `${esc(ME.name)} issued ${cpre(W)}v${W.vno} &#183; ${vLabel(W)} for ${esc(pj.client)}, ${esc(pj.show)}`, {wb:W.id}); commit(); toast(`v${W.vno} · ${vLabel(W)} issued and locked. Pushed to the Hub.`); }
+function issueNow(){ if (lock()) return; { const am = aiBlock(); if (am) { toast(am); return; } } try { W.tcFollowed = !!jobTerms(W).follows; tcFreeze(W); W.priced = dealSnapshot(compute()); } catch(e){} try { pnFreeze(W); } catch(e){} W.version.status='Issued'; W.issuedAt=TODAY; const pj = projOf(W); notify('issued', `${esc(ME.name)} issued ${cpre(W)}v${W.vno} &#183; ${vLabel(W)} for ${esc(pj.client)}, ${esc(pj.show)}`, {wb:W.id}); commit(); toast(`v${W.vno} · ${vLabel(W)} issued and locked. Pushed to the Hub.`); }
 function reprice(){ const was = compute().main.sub; W.rcv = latest().v; const now = compute().main.sub; commit(); toast(`Re-priced on ${W.rcv}. Total ${now>=was?'up':'down'} ${money(Math.abs(now-was))}.`); }
 
 // ---------- workbook tabs ----------
@@ -3391,7 +3395,7 @@ function areaLines(R, n){ const P = x => +x.price || 0;
 // Scope bullets drafted from an area's lines, in client words. The estimator can rewrite them.
 function areaDraft(R, id){ const f = [], add = s => { s = String(s||'').trim(); if (s && !f.includes(s)) f.push(s); };
   W.nb.forEach(it=>{ if (it.sec===id && it.built>0) add(it.name); });
-  const agg = {}; R.items.lines.forEach((l,i)=>{ if ((W.items[i]||{}).sec!==id || !l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const k = propName(R.RC, l.sku, l.i).name; agg[k] = (agg[k]||0) + (+l.qty); });
+  const agg = {}; R.items.lines.forEach((l,i)=>{ if ((W.items[i]||{}).sec!==id || !l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const k = propName(R.RC, l.sku, l.i, W).name; agg[k] = (agg[k]||0) + (+l.qty); });
   Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([k])=>add(k));
   W.gfx.forEach(x=>{ if (x.sec===id && x.qty>0) add(x.desc); });
   R.av.rows.forEach(x=>{ if (x.price>0 && !x.custom && !x.auto && !/fee|service charge/i.test(x.n) && lineSec(x.key||'')===id) add(x.n.replace(/\bHD or 4K\b/,'4K')); });
@@ -3500,7 +3504,7 @@ const veTab = k => { const p = veParse(k); return p ? VE_TAB[p.list] : ''; };
 function veName(R, k){ const p = veParse(k); if (!p) return 'Missing line'; if (p.kind==='pad') return 'Carpet pad';
   if (p.kind==='rc') { const r = (R[p.list].rows||[]).find(x=>x.key===k); return r ? (r.label || r.n) : p.d; }
   const o = (W[p.list]||[])[p.i]; if (!o) return 'Missing line';
-  if (p.list==='items') { const l = R.items.lines[p.i] || {}; return propName(R.RC, o.sku, l.i).name; }
+  if (p.list==='items') { const l = R.items.lines[p.i] || {}; return propName(R.RC, o.sku, l.i, W).name; }
   return o.name || o.desc || 'Custom line'; }
 const veExists = k => { const p = veParse(k); return p && (p.kind==='rc' || p.kind==='pad' || !!(W[p.list]||[])[p.i]); };
 // Every line an estimator can put in a set, grouped by tab, with its standard price
@@ -4293,7 +4297,7 @@ const cxInc = (path, id) => String(((W[path]||[]).find(c=>c.id===id)||{}).inc||'
 function draftScope(R){
   const J = W.job, out = {};
   const feats = []; W.nb.forEach(it=>{ if (it.built>0) feats.push(`${it.name}, custom built to the approved design${it.built>1?` (${it.built})`:''}`); });
-  const agg = {}; R.items.lines.forEach(l=>{ if (!l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const k = propName(R.RC, l.sku, l.i).name; agg[k] = (agg[k]||0) + (+l.qty); });
+  const agg = {}; R.items.lines.forEach(l=>{ if (!l.i || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku) || !(+l.qty)) return; const k = propName(R.RC, l.sku, l.i, W).name; agg[k] = (agg[k]||0) + (+l.qty); });
   // Names: reviewed in the Hub, then the proposal glossary, else the ExhibitForce item name as it stands.
   Object.entries(agg).sort((a,b)=>b[1]-a[1]).forEach(([k,q])=>feats.push(`${k}${q>1?` (${q})`:''}`));
   out.rental = {features:feats.slice(0,14), note:'Structure is our beMatrix SEG frame system throughout, with premium-grade materials and finishes. Reference the rendering on page 1.', short:'Exhibit rental', discount_label:'Rental discount'};
@@ -4988,40 +4992,52 @@ function procTrack(p){
 
 // ---------- proposal glossary import (the glossary workbook) ----------
 const glOf = (RC, sku) => (RC.glossary||[]).find(g=>normSku(g.sku)===normSku(sku));
-// Proposal names (Dec 22 2026). A name reviewed in the Hub wins, then the glossary's; both count as reviewed. With neither, the
-// proposal uses the ExhibitForce item name as it stands and the name reads "Not reviewed". Reviewed names are live data only:
-// the sample set keeps its own. The live app loads them into this browser and saves each edit as its own record.
+// Proposal names (Dec 22 2026). They live in the Hub, one record per item number: a reviewed name (typed in the Hub, or brought in
+// from the glossary workbook) is what the proposal shows; with none, the ExhibitForce item name as it stands, tagged "Not reviewed".
+// The same names show with Sample data on or off; they are saved from live data only. An issued or signed version keeps the names
+// it was issued with: the ones frozen on it (pn), or for versions issued before that, its own rate card's glossary.
 const PN_KEY = 'eh-pnames'; let PNM = null;
 // The glossary by item number, built once per glossary list: the inventory has thousands of rows to name.
 const GL_MAPS = new WeakMap();
 function glMap(RC){ const gl = RC.glossary||[]; let m = GL_MAPS.get(gl); if (!m || m.n !== gl.length) { m = new Map(); gl.forEach(g=>{ const k = normSku(g.sku); if (!m.has(k)) m.set(k, g); }); m.n = gl.length; GL_MAPS.set(gl, m); } return m; }
 function pnAll(){ if (!PNM) { try { PNM = JSON.parse(localStorage.getItem(PN_KEY) || '{}') || {}; } catch(e){ PNM = {}; } } return PNM; }
-function propName(RC, sku, item){ const h = DMODE==='clean' ? pnAll()[normSku(sku)] : null; if (h && h.name) return {name:h.name, reviewed:true, src:'hub', by:h.by||'', at:h.at||''};
-  const g = glMap(RC).get(normSku(sku)); if (g && g.name) return {name:g.name, reviewed:true, src:'glossary'};
-  const i = item || invMap(RC)[normSku(sku)]; return {name:i ? String(i.name||'') : String(sku||''), reviewed:false, src:'ef'}; }
-const canPn = () => DMODE==='clean' && !!window.EH_ef && (ME.role==='Admin' || ME.name==='Naomi Maggio');
-function pnSet(sku, raw, quiet){ if (!canPn()) return; const name = String(raw||'').trim(), k = normSku(sku), RC = RCS.draft, cur = propName(RC, sku); if (!name || (cur.reviewed && cur.name===name && cur.src==='hub')) { if (!quiet) render(); return; }
-  const it = invMap(RC)[k], rec = {name, ef_name:it ? String(it.name||'') : '', sku:it ? it.sku : String(sku), by:ME.name, at:new Date().toISOString()}, before = pnAll()[k];
+const pnLocked = w => !!(w && w.version && (w.version.status!=='Draft' || w.signedAt));
+function propName(RC, sku, item, Wb){ const k = normSku(sku), ef = () => { const i = item || invMap(RC)[k]; return {name:i ? String(i.name||'') : String(sku||''), reviewed:false, src:'ef'}; };
+  if (pnLocked(Wb)) { if (!Wb.pn) { const g = glMap(RC).get(k); return g && g.name ? {name:g.name, reviewed:true, src:'glossary'} : ef(); } if (Wb.pn[k]) return {name:Wb.pn[k], reviewed:true, src:'issued'}; }
+  const h = pnAll()[k]; if (h && h.name) return {name:h.name, reviewed:true, src:h.src==='glossary'?'glossary':'hub', by:h.by||'', at:h.at||''};
+  return ef(); }
+// At issue: the name each item line carries is kept on the version, so a later review never rewrites an issued proposal.
+function pnFreeze(w){ const R = compute(w), m = {}; R.items.lines.forEach(l=>{ if (l.hdr || !l.sku) return; m[normSku(l.sku)] = propName(R.RC, l.sku, l.i).name; }); w.pn = m; }
+const pnRole = () => ME.role==='Admin' || ME.name==='Naomi Maggio';
+const canPn = () => DMODE==='clean' && !!window.EH_ef && pnRole();
+function pnSet(sku, raw, quiet){ if (!canPn()) return; const name = String(raw||'').trim(), k = normSku(sku), RC = RCS.draft, cur = propName(RC, sku); if (!name || (cur.reviewed && cur.name===name)) { if (!quiet) render(); return; }
+  const it = invMap(RC)[k], rec = {name, ef_name:it ? String(it.name||'') : '', sku:it ? it.sku : String(sku), by:ME.name, at:new Date().toISOString(), src:'hub'}, before = pnAll()[k];
   pnAll()[k] = rec; try { localStorage.setItem(PN_KEY, JSON.stringify(PNM)); } catch(e){}
   if (!quiet) render();
   window.EH_ef.saveName(k, rec).then(ok=>{ if (ok) { if (!quiet) toast('Proposal name saved and marked reviewed.'); return; } if (before) PNM[k] = before; else delete PNM[k]; try { localStorage.setItem(PN_KEY, JSON.stringify(PNM)); } catch(e){} toast('The name was not saved. Try again.'); render(); }); }
 // Lines on this version whose proposal name nobody has reviewed for clients. Warns only: it never blocks issuing.
-function nameWarn(R, Wb = W){ const seen = new Set(), out = []; R.items.lines.forEach((l,ix)=>{ if (l.hdr || l.missing || !l.i || !(+l.qty) || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku)) return; const k = normSku(l.sku); if (seen.has(k)) return; const p = propName(R.RC, l.sku, l.i); if (p.reviewed) return; seen.add(k); out.push({ix, sku:l.sku, name:p.name}); }); return out; }
+function nameWarn(R, Wb = W){ const seen = new Set(), out = []; R.items.lines.forEach((l,ix)=>{ if (l.hdr || l.missing || !l.i || !(+l.qty) || l.i.cat==='BeMatrix' || /^#BM/i.test(l.sku)) return; const k = normSku(l.sku); if (seen.has(k)) return; const p = propName(R.RC, l.sku, l.i, Wb); if (p.reviewed) return; seen.add(k); out.push({ix, sku:l.sku, name:p.name}); }); return out; }
 function nameWarnCard(R){ const L = nameWarn(R); if (!L.length) return ''; const ed = canPn();
   return `<div class="sgate pnwarn" id="pnwarn"><div class="sgh">${ico('alert')}<b>${L.length} item${L.length===1?' uses':'s use'} a name that hasn't been reviewed for clients.</b><span class="mut sm">A warning only. It does not stop you issuing or publishing.</span></div>
     <ul>${L.slice(0,40).map(x=>`<li><span><b class="num">${esc(x.sku)}</b> ${esc(x.name)}</span><a class="linkbtn" href="#" role="button" onclick="event.preventDefault();pnOpen('${A(x.sku)}')" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${ed?'Edit name':'See in inventory'}</a></li>`).join('')}${L.length>40?`<li class="mut">and ${L.length-40} more</li>`:''}</ul></div>`; }
 function pnOpen(sku){ S.icat = null; S.isub = null; S.iflt = {}; home('inventory'); S.rq = String(sku); render(); }
-async function pnExport(){ let X; try { X = await loadXLSX(); } catch(e){ toast('Could not load the spreadsheet writer. Check the connection and try again.'); return; }
-  const RC = latest().data, rows = Object.entries(pnAll()).filter(([k,v])=>v && v.name && !glOf(RC, k)).map(([k,v])=>[v.sku||k, v.ef_name||((invMap(RC)[k]||{}).name)||'', v.name, v.by||'', String(v.at||'').slice(0,10)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
-  if (!rows.length) { toast('No names reviewed in the Hub are waiting to go into the glossary.'); return; }
-  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Item #','ExhibitForce name','Proposal name','Reviewed by','Date'], ...rows]), 'Reviewed names'); X.writeFile(wb, `reviewed-proposal-names-${TODAY}.xlsx`); toast(`Exported ${rows.length} name${rows.length===1?'':'s'}`); }
+async function pnExport(){ if (!pnRole()) return; let X; try { X = await loadXLSX(); } catch(e){ toast('Could not load the spreadsheet writer. Check the connection and try again.'); return; }
+  const inv = invMap(RCS.draft), rows = Object.entries(pnAll()).filter(([k,v])=>v && v.name).map(([k,v])=>[(inv[k]||{}).sku||v.sku||k, inv[k] ? String(inv[k].name||'') : '', v.name, v.src==='glossary'?'Glossary':'Hub', v.by||'', String(v.at||'').slice(0,10)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  if (!rows.length) { toast('No proposal names have been reviewed yet.'); return; }
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Item #','ExhibitForce name','Proposal name','Source','Reviewed by','Date'], ...rows]), 'Rental'); X.writeFile(wb, `proposal-names-${TODAY}.xlsx`); toast(`Exported ${rows.length.toLocaleString('en-US')} name${rows.length===1?'':'s'}`); }
 // ExhibitForce sync (Dec 22 2026): the inventory comes from ExhibitForce every Monday, on the server. This page shows when,
 // and gives admins "Sync now". Cost and retail never change a published rate card; a change publishes a new version.
 const EF_KEY = 'eh-ef-sync';
 function efState(){ try { return JSON.parse(localStorage.getItem(EF_KEY) || 'null') || {}; } catch(e){ return {}; } }
 const efWhen = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('en-US',{month:'short', day:'numeric', year:'numeric'}) + ', ' + d.toLocaleTimeString('en-US',{hour:'numeric', minute:'2-digit'}); };
-function efBar(){ if (DMODE!=='clean' || !window.EH_ef) return ''; const st = efState();
-  return `<span class="efbar">${st.ok===false?`<span class="tag check" title="${esc(st.problem||'')}">Last sync failed</span>`:''}<span class="mut sm">${st.at?`Synced from ExhibitForce ${efWhen(st.at)}`:'Not synced from ExhibitForce yet'}</span>${ME.role==='Admin'?`<button class="btn sm icb" aria-label="Sync inventory from ExhibitForce now" data-tip="Sync inventory from ExhibitForce now" ${S.efBusy?'disabled':''} onclick="efSync()">${ico('reset')}</button>`:''}</span>`; }
+IC['import'] = '<path d="M12 15V3M7 8l5-5 5 5M4 21h16"/>';
+const invEdit = () => DMODE==='clean' && !!window.EH_ef && pnRole();
+const invHrsOk = () => DMODE==='clean' && !!window.EH_ef && ME.role==='Admin';
+function invHrsDiff(){ const M = liveInv(); let n = 0; for (const r of RCS.draft.inventory||[]) { const o = M[normSku(r.sku)]; if (o && String(o.hrs)!==String(r.hrs)) n++; } return n; }
+// One status line: when the inventory last came from ExhibitForce, Sync now for admins, the draft tag and Publish only while
+// install hours wait to be published, and the two proposal name icons for admins and Naomi.
+function invBar(page){ const st = efState(), on = !!window.EH_ef, live = on && DMODE==='clean', n = page && live ? invHrsDiff() : 0;
+  return `<div class="invbar">${st.ok===false?`<span class="tag check" data-tip="${esc(st.problem||'')}">Last sync failed</span>`:''}<span class="mut sm invsync">${st.at?`Synced from ExhibitForce ${efWhen(st.at)}`:'Not synced from ExhibitForce yet'}</span>${live && ME.role==='Admin'?`<button class="btn sm icb" aria-label="Sync inventory from ExhibitForce now" data-tip="Sync inventory from ExhibitForce now" ${S.efBusy?'disabled':''} onclick="efSync()">${ico('reset')}</button>`:''}${n?rcBadges(n):''}${invEdit()?`<label class="btn sm icb upl" data-tip="Import proposal names from Excel">${ico('import')}<input type="file" accept=".xlsx,.xls,.csv" aria-label="Import proposal names from Excel" title="Import proposal names from Excel" onchange="readGlossary(this)"></label>`:''}${on && pnRole()?`<button class="btn sm icb" aria-label="Export proposal names to Excel" data-tip="Export proposal names to Excel" onclick="pnExport()">${ico('export')}</button>`:''}</div>`; }
 function efSync(){ const B = window.EH_ef; if (!B || S.efBusy || ME.role!=='Admin') return; S.efBusy = true; render(); toast('Syncing inventory from ExhibitForce. This takes a moment.');
   B.sync().then(r=>{ S.efBusy = false; if (!r || !r.ok) { toast(`ExhibitForce inventory sync failed. ${r && r.problem ? r.problem : 'Inventory may be out of date.'}`); render(); return; }
     toast(r.changed ? `Inventory synced: ${r.added} new, ${r.owned} owned counts changed${r.version?`, rate card ${r.version} published`:''}. Reloading.` : 'Inventory is already up to date.'); if (r.changed) setTimeout(()=>location.reload(), 1400); else render(); },
@@ -5053,50 +5069,44 @@ async function readGlossary(input){ const f = input.files && input.files[0]; if 
     return {name, headers, data, sku, desc, use: sku>=0 && desc>=0 && !/naming|open items|flags/i.test(name)}; });
   S.gloss = {file:f.name, sheets}; S.modal = 'gloss'; render(); }
 function glossModal(){ if (S.modal!=='gloss' || !S.gloss) return ''; const G = S.gloss; const opts = sh => sh.headers.map((h,i)=>[String(i), h]);
-  if (G.conf) return modalShell('Check these items before importing', glConfBody(), true);
+  if (G.done) return modalShell('Proposal names imported', glDoneBody(), true);
+  if (G.conf) return modalShell('Check these names before importing', glConfBody(), true);
   const sample = sh => sh.sku>=0 && sh.desc>=0 ? sh.data.slice(0,2).map(r=>`${esc(r[sh.sku])} &#8594; ${esc(r[sh.desc])}`).join('<br>') : 'Pick both columns';
-  return modalShell('Import the proposal glossary', `<p class="mut" style="margin:0 0 12px">${esc(G.file)}. Pick the item number column and the client-facing name column on each tab. Tabs that are notes or flags are left out.</p>
+  return modalShell('Import proposal names', `<p class="mut" style="margin:0 0 12px">${esc(G.file)}. Pick the item number column and the proposal name column on each tab. Tabs that are notes or flags are left out. A name that differs from one already reviewed in the Hub is never overwritten: you pick which one stands.</p>
     <div class="glist">${G.sheets.map((sh,si)=>`<div class="gsheet ${sh.use?'':'off'}"><label class="chk"><input type="checkbox" data-k="gl.${si}" ${sh.use?'checked':''} onchange="S.gloss.sheets[${si}].use=this.checked;render()"><span><b>${esc(sh.name)}</b> <span class="mut sm">${sh.data.length} rows</span></span></label>
-      ${sh.use?`<div class="kv2"><span class="lbl">Item #</span>${selIn('gs'+si, String(sh.sku), opts(sh), `S.gloss.sheets[${si}].sku=+this.value;render()`)}<span class="lbl">Client-facing name</span>${selIn('gd'+si, String(sh.desc), opts(sh), `S.gloss.sheets[${si}].desc=+this.value;render()`)}</div><p class="mut sm" style="margin:6px 0 0">${sample(sh)}</p>`:''}</div>`).join('')}</div>
-    <div class="row-a" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.modal=null;render()">Cancel</button><button class="btn primary" onclick="applyGlossary()">Import into the draft</button></div>`, true); }
-// Import conflicts (beta feedback, Dec 2026): a row whose item number is new but whose name matches an item we already have, under a
-// number the file no longer carries, is never imported on its own. A person picks, row by row: update the item, add a new one, or skip.
+      ${sh.use?`<div class="kv2"><span class="lbl">Item #</span>${selIn('gs'+si, String(sh.sku), opts(sh), `S.gloss.sheets[${si}].sku=+this.value;render()`)}<span class="lbl">Proposal name</span>${selIn('gd'+si, String(sh.desc), opts(sh), `S.gloss.sheets[${si}].desc=+this.value;render()`)}</div><p class="mut sm" style="margin:6px 0 0">${sample(sh)}</p>`:''}</div>`).join('')}</div>
+    <div class="row-a" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.modal=null;render()">Cancel</button><button class="btn primary" ${S.glBusy?'disabled':''} onclick="applyGlossary()">Import names</button></div>`, true); }
+// Importing names (Dec 22 2026): each row of the glossary workbook becomes a reviewed proposal name in the Hub. A row with the
+// name the Hub already has changes nothing; a row that differs from a reviewed name waits for a person to pick.
 const glNorm = v => String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-function glConflicts(out, gloss, inv){ const inc = new Set(out.map(g=>normSku(g.sku))), known = new Set([...gloss, ...inv].map(x=>normSku(x.sku))), used = new Set(), res = [];
-  const olds = [...gloss.map(g=>({sku:g.sku, name:g.name, from:'glossary'})), ...inv.map(x=>({sku:x.sku, name:x.name, from:'inventory'}))].filter(o=>glNorm(o.name) && !inc.has(normSku(o.sku)));
-  out.forEach((g,ix)=>{ if (known.has(normSku(g.sku))) return; const k = glNorm(g.name); if (!k) return;
-    const o = olds.find(x=>!used.has(normSku(x.sku)) && glNorm(x.name)===k); if (o) { used.add(normSku(o.sku)); res.push({ix, sku:g.sku, name:g.name, old:o, pick:''}); } });
-  return res; }
-// What the import leaves behind, given the picks. Pure: returns the new glossary, the item numbers to change in inventory, and the counts.
-function glResolve(out, conf, gloss){ const drop = new Set(), keep = [], renum = [], n = {update:0, add:0, skip:0};
-  conf.forEach(c=>{ const old = gloss.find(g=>normSku(g.sku)===normSku(c.old.sku)); n[c.pick] = (n[c.pick]||0) + 1;
-    if (c.pick==='skip') { drop.add(c.ix); if (old) keep.push(old); }
-    else if (c.pick==='add') { if (old) keep.push(old); }
-    else renum.push({from:c.old.sku, to:c.sku}); });
-  return {glossary: out.filter((g,ix)=>!drop.has(ix)).concat(keep), renum, n}; }
 // A name reviewed in the Hub against a different name for the same item in the file: a person picks which one stands.
 function glNameConflicts(out, names){ const res = [], seen = new Set(); out.forEach((g,ix)=>{ const k = normSku(g.sku), h = names[k]; if (!h || !h.name || seen.has(k) || glNorm(h.name)===glNorm(g.name)) return; seen.add(k); res.push({ix, kind:'name', sku:g.sku, name:g.name, old:{sku:g.sku, name:h.name, from:'hub'}, pick:''}); }); return res; }
 function glRows(){ const out = []; S.gloss.sheets.filter(s=>s.use && s.sku>=0 && s.desc>=0).forEach(sh=>sh.data.forEach(r=>{ let sku = String(r[sh.sku]).trim(); const name = String(r[sh.desc]).trim(); if (!sku || !name) return; if (!sku.startsWith('#')) sku = '#'+sku; out.push({sku, name, tab:sh.name}); })); return out; }
-function glPick(i, v){ const C = S.gloss.conf, ok = (c, k) => (c.kind==='name') === (k==='file' || k==='hub'); if (i==null) C.forEach(c=>{ if (ok(c, v)) c.pick = v; }); else C[i].pick = v; render(); }
-function applyGlossary(){ const out = glRows();
+function glPick(i, v){ const C = S.gloss.conf; if (i==null) C.forEach(c=>{ c.pick = v; }); else C[i].pick = v; render(); }
+// What an import saves, given the names already in the Hub and the picks. Pure.
+function glPlan(out, names, conf, inv, by, when){ const keep = new Set((conf||[]).filter(c=>c.pick==='hub').map(c=>normSku(c.sku))), seen = new Set(), recs = [], orph = []; let same = 0;
+  out.forEach(g=>{ const k = normSku(g.sku); if (seen.has(k)) return; seen.add(k); const it = inv[k]; if (!it) orph.push({sku:g.sku, name:g.name}); if (keep.has(k)) return;
+    const h = names[k]; if (h && h.name && glNorm(h.name)===glNorm(g.name)) { same++; return; }
+    recs.push([k, {name:g.name, ef_name:it ? String(it.name||'') : '', sku:it ? it.sku : g.sku, by, at:when, src:'glossary'}]); });
+  return {recs, orph, same, kept:keep.size}; }
+function applyGlossary(){ if (!invEdit()) { toast('Switch Sample data off to import names.'); return; } if (S.glBusy) return; const out = glRows(), G = S.gloss;
   if (!out.length) { toast('Nothing to import. Check the columns.'); return; }
-  if (!S.gloss.conf) { const C = glConflicts(out, RCS.draft.glossary||[], RCS.draft.inventory||[]).concat(glNameConflicts(out, DMODE==='clean' ? pnAll() : {})); if (C.length) { S.gloss.conf = C; render(); return; } }
-  const C0 = S.gloss.conf || []; if (C0.some(c=>!c.pick)) { toast('Pick what to do with each row first.'); return; }
-  C0.filter(c=>c.kind==='name' && c.pick==='file').forEach(c=>pnSet(c.sku, c.name, true));
-  const C = C0.filter(c=>c.kind!=='name');
-  const res = glResolve(out, C, RCS.draft.glossary||[]), when = new Date().toISOString();
-  res.renum.forEach(r=>{ const it = RCS.draft.inventory.find(x=>normSku(x.sku)===normSku(r.from)); if (it && !RCS.draft.inventory.some(x=>normSku(x.sku)===normSku(r.to))) { it.sku = r.to; RCS.log.unshift({when, table:'inventory', row:it.name||r.to, field:'sku', from:r.from, to:r.to}); } });
-  const inv = new Set(RCS.draft.inventory.map(i=>normSku(i.sku))); const hit = res.glossary.filter(g=>inv.has(normSku(g.sku))).length;
-  RCS.draft.glossary = res.glossary; RCS.log.unshift({when, table:'glossary', row:S.gloss.file, field:'', from:null, to:`${res.glossary.length} names`});
-  S.modal = null; S.gloss = null; S.rq = ''; scheduleSave(); render(); toast(`${res.glossary.length} names imported. ${hit} match items in the inventory.${C.length?` ${res.n.update} updated, ${res.n.add} added as new, ${res.n.skip} skipped.`:''} Publish the rate card to make them live.`); }
-function glConfBody(){ const G = S.gloss, C = G.conf, left = C.filter(c=>!c.pick).length, O = [['update','Update existing item'],['add','Add as new item'],['skip','Skip']], ON = [['file','Use the file\'s name'],['hub','Keep the Hub\'s name']], names = C.some(c=>c.kind==='name');
-  return `<p class="mut" style="margin:0 0 12px">${C.length} row${C.length===1?' needs':'s need'} a decision: a new item number with the same name as an item already here${names?', or a name that differs from one reviewed in the Hub':''}. Nothing is saved until you pick what to do with each one.</p>
-    <div class="row-a" style="justify-content:flex-start;gap:8px;margin:0 0 10px;flex-wrap:wrap"><span class="lbl" style="margin:0">Set every row to</span>${O.map(([k,l])=>`<button class="btn sm" onclick="glPick(null,'${k}')">${l}</button>`).join('')}</div>
-    <div class="tw flat glconf" data-sk="glconf"><table class="settb"><thead><tr><th>In the file</th><th>Already here</th><th>What to do</th></tr></thead><tbody>
-    ${C.map((c,i)=>`<tr><td><b>${esc(c.sku)}</b><div class="mut sm">${esc(c.name)}</div></td><td><b>${esc(c.old.sku)}</b><div class="mut sm">${esc(c.old.name)} &#183; ${c.old.from==='inventory'?'inventory':c.old.from==='hub'?'reviewed in the Hub':'glossary'}</div></td>
-      <td><div class="seg sm" role="radiogroup" aria-label="What to do with ${esc(c.sku)}">${(c.kind==='name'?ON:O).map(([k,l])=>`<button role="radio" aria-checked="${c.pick===k}" class="${c.pick===k?'on':''}" onclick="glPick(${i},'${k}')">${l}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
-    <p class="mut sm" style="margin:10px 0 0">Update changes the item number on the item already here, in the glossary and in the inventory master. Add keeps both. Skip leaves the file's row out.</p>
-    <div class="row-a" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.gloss.conf=null;render()">Back</button><button class="btn primary" ${left?'disabled':''} onclick="applyGlossary()">${left?`${left} left to pick`:'Import into the draft'}</button></div>`; }
+  const names = pnAll(); if (!G.conf) { const C = glNameConflicts(out, names); if (C.length) { G.conf = C; render(); return; } }
+  const C = G.conf || []; if (C.some(c=>!c.pick)) { toast('Pick which name stands for each row first.'); return; }
+  const P = glPlan(out, names, C, invMap(RCS.draft), ME.name, new Date().toISOString()), done = () => { if (S.gloss) { S.gloss.conf = null; S.gloss.done = {saved:P.recs.length, same:P.same, kept:P.kept, orph:P.orph}; } render(); };
+  if (!P.recs.length) { done(); return; }
+  S.glBusy = true; render();
+  window.EH_ef.saveNames(P.recs).then(ok=>{ S.glBusy = false; if (!ok) { toast('The names were not saved. Try again.'); return; } P.recs.forEach(([k, r])=>{ names[k] = r; }); try { localStorage.setItem(PN_KEY, JSON.stringify(PNM)); } catch(e){} done(); }, ()=>{ S.glBusy = false; toast('The names were not saved. Try again.'); }); }
+function glDoneBody(){ const D = S.gloss.done, n = v => v.toLocaleString('en-US');
+  return `<p style="margin:0 0 12px"><b>${n(D.saved)} name${D.saved===1?'':'s'} saved as reviewed.</b> ${n(D.same)} already matched the Hub and ${D.same===1?'was':'were'} left as ${D.same===1?'it is':'they are'}.${D.kept?` ${n(D.kept)} kept the Hub's name.`:''}</p>
+    ${D.orph.length?`<p class="mut" style="margin:0 0 8px">${n(D.orph.length)} item number${D.orph.length===1?' is':'s are'} not in the inventory. ${D.orph.length===1?'Its name is':'Their names are'} saved for when the item appears.</p><div class="tw flat glconf" data-sk="gldone"><table class="settb"><thead><tr><th>Item #</th><th>Proposal name</th></tr></thead><tbody>${D.orph.map(o=>`<tr><td><b>${esc(o.sku)}</b></td><td>${esc(o.name)}</td></tr>`).join('')}</tbody></table></div>`:''}`; }
+function glConfBody(){ const G = S.gloss, C = G.conf, left = C.filter(c=>!c.pick).length, ON = [['file','Use the file\'s name'],['hub','Keep the Hub\'s name']];
+  return `<p class="mut" style="margin:0 0 12px">${C.length} name${C.length===1?' differs':'s differ'} from one already reviewed in the Hub. Nothing is saved until you pick which one stands for each.</p>
+    <div class="row-a" style="justify-content:flex-start;gap:8px;margin:0 0 10px;flex-wrap:wrap"><span class="lbl" style="margin:0">Set every row to</span>${ON.map(([k,l])=>`<button class="btn sm" onclick="glPick(null,'${k}')">${l}</button>`).join('')}</div>
+    <div class="tw flat glconf" data-sk="glconf"><table class="settb"><thead><tr><th>In the file</th><th>In the Hub</th><th>Which name stands</th></tr></thead><tbody>
+    ${C.map((c,i)=>`<tr><td><b>${esc(c.sku)}</b><div class="mut sm">${esc(c.name)}</div></td><td><b>${esc(c.old.sku)}</b><div class="mut sm">${esc(c.old.name)}</div></td>
+      <td><div class="seg sm" role="radiogroup" aria-label="Which name stands for ${esc(c.sku)}">${ON.map(([k,l])=>`<button role="radio" aria-checked="${c.pick===k}" class="${c.pick===k?'on':''}" onclick="glPick(${i},'${k}')">${l}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
+    <div class="row-a" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn" onclick="S.gloss.conf=null;render()">Back</button><button class="btn primary" ${left||S.glBusy?'disabled':''} onclick="applyGlossary()">${left?`${left} left to pick`:'Import names'}</button></div>`; }
 
 // Big Idea is priced with a Fastlane ballpark or a preliminary workbook. Set it where the stage is.
 function bigPricing(p){ const bi = p.bigIdea, bw = p.wbs.map(id=>WBK[id]).find(w=>w.version.phase==='Big Idea');
@@ -6780,7 +6790,7 @@ function reopenIssued(wid){ const w = WBK[wid]; if (!canReopen(w)) return; const
   confirmAsk({title:`Reopen ${vName(w)} as a draft?`, ok:'Reopen as draft', body:`<p>This opens v${w.vno} for edits and takes it back to Draft in the Hub. Use it when a version was issued by mistake or needs a fix before it goes out.</p>
     ${pub?`<p class="cfmwarn">${ico('ex')} The proposal room was published from v${w.vno}. It keeps showing the issued numbers until you publish again.</p>`:''}`}, ()=>reopenIssuedNow(wid)); }
 function reopenIssuedNow(wid){ const w = WBK[wid]; if (!canReopen(w)) return;
-  w.version.status = 'Draft'; w.issuedAt = null; delete w.priced; if (w.tcFollowed) { delete w.terms; delete w.termsV; } delete w.tcFollowed;
+  w.version.status = 'Draft'; w.issuedAt = null; delete w.priced; delete w.pn; if (w.tcFollowed) { delete w.terms; delete w.termsV; } delete w.tcFollowed;
   (w.audit = w.audit || []).push({at:new Date().toISOString(), by:ME.name, what:'reopened'});
   S.drawer = null; commit(); toast(`v${w.vno} is a draft again. Issue it when it is ready.`); }
 
@@ -7111,7 +7121,7 @@ const RTABLES = [
   ['Transportation', [['freight_lanes','Freight lanes'],['freight_local','Local freight'],['adv_wh','Advance warehouse'],['global:freight','Freight rules']]],
   ['Materials', [['misc','Rental Misc items'],['materials','Raw materials'],['flooring','Flooring'],['pads','Pad rolls']]],
   ['Vendors and graphics', [['av','AV'],['substrates','Graphic substrates'],['gfx_fees','Graphic fees'],['letters','3D letters'],['creative','Creative tiers'],['global:vendors','Vendor rules']]],
-  ['Inventory and tax', [['inventory','Inventory master'],['glossary','Proposal glossary'],['tax_states','State tax'],['furn_vendors','Furniture vendors']]],
+  ['Inventory and tax', [['inventory','Inventory master'],['tax_states','State tax'],['furn_vendors','Furniture vendors']]],
   ['GC and Stream', [['gc_template','GC lines'],['gc_groups','GC sections and wording'],['stream_ids','Stream identifiers']]],
   ['Proposal', [['terms','Terms & Conditions']]],
 ];
@@ -7143,7 +7153,7 @@ const RNOTE = {
   det_draw:'The construction drawing calculator from 2.5 Rental Labor. Quantity times minutes, in hours, adds to Detailing PKG.',
   tier_det:'Reference only, the same as 2.5. Detailing PKG hours come from the task hours and drawing calculator on the Rental Labor tab.',
   freight_local:'The Las Vegas section of Transportation. Flatbed ships twice and the advance-warehouse half ships once, the same as 2.5. Blank means trucks times two. The markup is "Markup, Las Vegas freight" in Freight rules.',
-  inventory:'The rental inventory, synced from ExhibitForce every Monday at 5:00 AM Pacific: item number, name, category, color, location, owned count, cost and retail. Install hours and proposal names are kept in the Hub and never overwritten by the sync. A cost or retail change publishes a new rate card version; issued versions keep theirs. An item ExhibitForce no longer lists stays here, marked, because older versions price from it. Client-owned items show when you pick their category.',
+  inventory:'The rental inventory, synced from ExhibitForce every Monday at 5:00 AM Pacific: item number, name, category, color, location, owned count, cost and retail. Install hours and proposal names are kept in the Hub and never overwritten by the sync. Click an item to see everything about it. A cost or retail change publishes a new rate card version; issued versions keep theirs. An item ExhibitForce no longer lists stays here, marked, because older versions price from it. Client-owned items show when you pick their category.',
   glossary:'The controlled vocabulary for proposal scope, imported from the glossary workbook. The proposal uses these names in place of inventory names. Publishing the rate card makes a new import live for every workbook.',
   gc_template:'The GC tab starts every job with these lines, in this order, matching the GC tab in the Master Pricing Tool. Estimators enter the quantity and rate. MU defaults to 1.00. A new section name here adds a section on the GC tab.',
   gc_groups:'Each GC section and the wording that prints under it on the GC estimate, for example Includes 500 lbs of client freight under Material Handling.',
@@ -7160,6 +7170,7 @@ function rcDiffCount(){ const a = latest().data, b = RCS.draft; let n = 0;
 function cellChanged(t, i, f){ const a = latest().data; const base = isGlobal(t) ? a.global : a[t]; const cur = isGlobal(t) ? RCS.draft.global : RCS.draft[t];
   const row = cur[i]; if (!base[i]) return true; return String(base[i][f]) !== String(row[f]); }
 function rcSet(t, i, f, raw, kind){
+  if (t==='inventory' && (f!=='hrs' || !invHrsOk())) return;
   const rows = isGlobal(t) ? RCS.draft.global : RCS.draft[t]; const row = rows[i]; const from = row[f];
   let v = raw; if (kind==='t') v = String(raw); else if (kind==='%') v = String(raw).trim()==='' ? null : num(raw)/100; else v = String(raw).trim()==='' ? null : num(raw);
   if (isGlobal(t) && row.fmt==='pct') v = num(raw)/100;
@@ -7200,7 +7211,50 @@ function invChips(){ const F = S.iflt || {}, any = S.icat || S.isub || Object.va
     ${any ? `<button class="linkbtn sm" onclick="S.icat=null;S.isub=null;S.iflt={};render()">Clear filters</button>` : ''}
     ${S.icat ? `<span class="invpath">${esc(S.icat)}${S.isub?` &#8250; ${esc(S.isub)}`:''}</span>` : ''}</div>`; }
 
-function rcEditor(t){ if (t==='terms') return tcEditor();
+// ---- Inventory (Dec 22 2026): seven plain columns, one line a row, everything else in the item pop-up. The same live
+// ExhibitForce list shows with Sample data on or off; with it on, nothing here can be changed.
+const INV_STEP = 200; let INV_HITS = [];
+const invT = v => `<span class="invt">${v}</span>`;
+function invHits(D){ const q = S.rq.trim().toLowerCase(), ok = invPass(D); return (D.inventory||[]).filter(r=>ok(r) && (!q || (Object.values(r).join(' ')+' '+propName(D, r.sku, r).name).toLowerCase().includes(q))); }
+function invRow(D, r, ed){ const pn = propName(D, r.sku, r), s = A(r.sku), $ = v => v==null||v==='' ? '&#8211;' : money2(+v);
+  return `<tr class="invr" tabindex="0" onclick="invOpen('${s}')" onkeydown="if(event.key==='Enter'&&event.target===this)invOpen('${s}')"><td class="num">${invT(esc(r.sku))}</td><td><span class="invcell">${invT(esc(r.name||''))}${r.gone?'<span class="tag check">Not in ExhibitForce</span>':''}${r.client?'<span class="tag">Client-owned</span>':''}</span></td><td><span class="invcell">${invT(esc(pn.name))}${pn.reviewed?'':'<span class="tag pnr">Not reviewed</span>'}</span></td><td class="num">${invT(r.owned==null||r.owned===''?'&#8211;':esc(r.owned))}</td><td class="num">${invT($(r.cost))}</td><td class="num">${invT($(r.retail))}</td><td class="num">${invT(r.hrs==null||r.hrs===''?'&#8211;':esc(+r.hrs))}</td><td class="invedc">${ed?`<button class="icon-btn invedit" aria-label="Edit item" data-tip="Edit item" onclick="event.stopPropagation();invOpen('${s}', true)">${ico('pencil')}</button>`:''}</td></tr>`; }
+function invEditor(){ const D = RCS.draft, rows = D.inventory||[], page = S.layer==='home' && S.page==='inventory', ed = invEdit(), key = JSON.stringify([S.rq, S.icat, S.isub, S.iflt, DMODE]);
+  if (S.ikey!==key) { S.ikey = key; S.ilim = INV_STEP; } INV_HITS = invHits(D); const vis = INV_HITS.slice(0, S.ilim||INV_STEP); requestAnimationFrame(invMore);
+  return `<div class="card rc-card invcard"><div class="rc-head"><h3>Inventory master</h3><input class="in rc-search" data-k="rq" value="${esc(S.rq)}" placeholder="Search items" aria-label="Search items" oninput="S.rq=this.value;render()">${page?'':invBar(false)}</div>
+    <p class="mut sm" style="margin:0 0 12px">${RNOTE.inventory}</p>
+    <div class="invlay">${invSide(D, rows)}<div class="invmain">${invChips()}${DMODE!=='clean'?`<p class="mut sm invquiet">Sample data is on. Inventory is the live ExhibitForce list and can't be edited until you switch Sample data off.</p>`:''}
+      <div class="tw flat"><table class="rc invtb"><colgroup><col class="ic-sku"><col><col class="ic-pn"><col class="ic-80"><col class="ic-100"><col class="ic-100"><col class="ic-100"><col class="ic-ed"></colgroup><thead><tr><th>Item #</th><th>Name</th><th>Proposal name</th><th>Owned</th><th>Cost</th><th>Retail</th><th>Install hrs</th><th aria-label="Edit"></th></tr></thead>
+      <tbody id="invbody">${vis.map(r=>invRow(D, r, ed)).join('')}</tbody></table></div>${INV_HITS.length ? '' : `<div class="invnone mut">No items match. Clear a filter.</div>`}${vis.length < INV_HITS.length ? '<div id="invend" aria-hidden="true"></div>' : ''}</div></div></div>`; }
+// The next 200 rows are added as the end of the table nears. Nothing is redrawn, so the page does not move.
+function invMore(){ const body = document.getElementById('invbody'); for (let i = 0; i < 40; i++) { const end = document.getElementById('invend'); if (!end || !body) return; if (end.getBoundingClientRect().top > window.innerHeight + 900) return;
+    const from = S.ilim||INV_STEP, next = INV_HITS.slice(from, from+INV_STEP), D = RCS.draft, ed = invEdit(); if (next.length) { body.insertAdjacentHTML('beforeend', next.map(r=>invRow(D, r, ed)).join('')); S.ilim = from + next.length; } if (!next.length || S.ilim >= INV_HITS.length) { end.remove(); return; } } }
+document.addEventListener('scroll', ()=>{ if (document.getElementById('invend')) invMore(); }, {capture:true, passive:true});
+// Text cut with an ellipsis shows in full in the app's own tooltip.
+document.addEventListener('pointerover', e=>{ const el = e.target && e.target.closest ? e.target.closest('.invt') : null; if (!el) return; if (el.scrollWidth > el.clientWidth + 1) el.dataset.tip = el.textContent; else delete el.dataset.tip; }, true);
+function invOpen(sku, edit){ const D = RCS.draft, r = invMap(D)[normSku(sku)]; if (!r) return; const pn = propName(D, r.sku, r), ed = !!edit && invEdit();
+  S.invm = {sku:r.sku, edit:ed, name:pn.name, rev:pn.reviewed, hrs:r.hrs==null ? '' : String(r.hrs)}; render(); if (ed) setTimeout(()=>{ const i = document.querySelector('[data-k="invm.name"]'); if (i) i.focus(); }, 0); }
+function invClose(){ S.invm = null; render(); }
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && S.invm) { e.handledEsc = true; invClose(); } });
+function invModal(){ const M = S.invm; if (!M) return ''; const D = RCS.draft, r = invMap(D)[normSku(M.sku)]; if (!r) return ''; const pn = propName(D, r.sku, r), st = efState(), ed = M.edit && invEdit(), hOk = ed && invHrsOk();
+  const t = v => v==null||v==='' ? '<span class="mut">&#8211;</span>' : esc(v), $ = v => v==null||v==='' ? '<span class="mut">&#8211;</span>' : money2(+v), row = (l, v) => `<dt>${l}</dt><dd>${v}</dd>`;
+  const src = pn.reviewed ? `<span class="tag synced">Reviewed</span><span class="mut sm">Source: ${pn.src==='glossary'?'Glossary':'Hub'}${pn.by?` &#183; ${esc(pn.by)}`:''}${pn.at?` &#183; ${dshort(String(pn.at).slice(0,10))}`:''}</span>` : `<span class="tag pnr">Not reviewed</span><span class="mut sm">Source: ExhibitForce name</span>`;
+  const status = [r.gone?'<span class="tag check">Not in ExhibitForce</span>':'', r.client?'<span class="tag">Client-owned</span>':''].join('') || 'In ExhibitForce';
+  return `<div class="mscrim"><div class="modal invm" role="dialog" aria-modal="true" aria-label="Item ${esc(r.sku)}"><div class="mhead"><div><h2 class="num">${esc(r.sku)}</h2><p class="mut sm" style="margin:4px 0 0">${esc(r.name||'')}</p></div><button class="xbtn" onclick="invClose()" aria-label="Close" title="Close">${ico('x')}</button></div>
+    <div class="invmb"><dl class="invdl">
+      ${row('Proposal name', ed ? `<input class="in" data-k="invm.name" aria-label="Proposal name" value="${esc(M.name)}" oninput="invName(this.value)"><span class="invsrc">${src}</span>${pn.reviewed?'':`<label class="chk invrev"><input type="checkbox" data-k="invm.rev" ${M.rev?'checked':''} onchange="S.invm.rev=this.checked"><span>Reviewed for clients</span></label>`}` : `<span>${esc(pn.name)}</span><span class="invsrc">${src}</span>`)}
+      ${row('Category', t(r.cat))}${row('Sub-category', t(r.sub))}${row('Color', t(r.color))}${row('Location', t(r.loc))}${row('Owned', `<span class="num">${t(r.owned)}</span>`)}${row('Cost', `<span class="num">${$(r.cost)}</span>`)}${row('Retail', `<span class="num">${$(r.retail)}</span>`)}
+      ${row('Install hours', hOk ? `<input class="in num invhrs" inputmode="decimal" data-k="invm.hrs" aria-label="Install hours" value="${esc(M.hrs)}" oninput="S.invm.hrs=this.value"><span class="mut sm">Saves to the rate card draft. Publish to make it live.</span>` : `<span class="num">${r.hrs==null||r.hrs===''?'<span class="mut">&#8211;</span>':esc(+r.hrs)}</span>`)}
+      ${row('Status', status)}${row('Last synced', st.at ? efWhen(st.at) : '<span class="mut">Not synced yet</span>')}</dl>
+      ${ed ? `<div class="invmf"><button class="btn primary" onclick="invSave()">Save</button></div>` : ''}</div></div></div>`; }
+function invName(v){ const M = S.invm; if (!M) return; M.name = v; if (!M.rev) { M.rev = true; const c = document.querySelector('[data-k="invm.rev"]'); if (c) c.checked = true; } }
+function invSave(){ const M = S.invm; if (!M || !M.edit || !invEdit()) return; const D = RCS.draft, i = D.inventory.findIndex(x=>normSku(x.sku)===normSku(M.sku)); if (i < 0) return; const r = D.inventory[i], name = String(M.name||'').trim();
+  if (!name) { toast('Enter a proposal name.'); return; }
+  const cur = propName(D, r.sku, r); let did = false;
+  if (name!==cur.name || (!cur.reviewed && M.rev)) { pnSet(r.sku, name, true); did = true; }
+  if (invHrsOk()) { const raw = String(M.hrs).trim(), v = raw==='' ? null : num(raw); if (String(v)!==String(r.hrs==null ? null : r.hrs)) { rcSet('inventory', i, 'hrs', raw, 'n'); did = true; } }
+  S.invm = null; toast(did ? 'Saved.' : 'Nothing changed.'); }
+
+function rcEditor(t){ if (t==='terms') return tcEditor(); if (t==='glossary') t = S.rtab = 'inventory'; if (t==='inventory') return invEditor();
   const D = RCS.draft; const rows = rcRows(D, t); const title = RTABLES.flatMap(g=>g[1]).find(x=>x[0]===t)?.[1] || t;
   if (isGlobal(t)) return `<div class="card rc-card"><div class="rc-head"><h3>${title}</h3><button class="btn" onclick="agentFor('${t}')">${ico('spark')} Update with the assistant</button></div><div class="tw flat"><table class="rc"><thead><tr><th>Setting</th><th class="r">Value</th></tr></thead><tbody>
     ${rows.map(r=>{ const i = D.global.indexOf(r); const shown = r.fmt==='pct' ? +(r.v*100).toFixed(4) : r.v; return `<tr><td>${esc(r.label)}</td><td class="r w150 ${cellChanged(t,i,'v')?'chg':''}"><span class="unitwrap">${r.fmt==='money'?'<i>$</i>':''}${r.k==='constru_conn_round' ? selIn('rc.'+t+'.'+i, [1,2,3].includes(+r.v)?+r.v:1, CONN_ROUND, `rcSet('${t}', ${i}, 'v', this.value, 'n')`) : cellN('rc.'+t+'.'+i, shown, `rcSet('${t}', ${i}, 'v', this.value, 'n')`)}${r.fmt==='pct'?'<i>%</i>':r.fmt==='x'?'<i>x</i>':''}</span></td></tr>`; }).join('')}
@@ -7226,20 +7280,21 @@ function rcEditor(t){ if (t==='terms') return tcEditor();
 }
 function changeSummary(){ const by = {}; RCS.log.forEach(c=>{ const t = RTABLES.flatMap(g=>g[1]).find(x=>x[0]===c.table||x[0]==='global:'+c.table)?.[1] || c.table; (by[t] = by[t] || new Set()).add(c.row); });
   return Object.entries(by).map(([t, rows])=>`${t}: ${[...rows].slice(0,3).join(', ')}${rows.size>3?` and ${rows.size-3} more`:''}`).join('. '); }
-function rcBadges(){ const L = latest(), n = rcDiffCount();
+function rcBadges(inv){ const L = latest(), n = rcDiffCount();
   const pop = S.hpop==='history' ? `<div class="hpop"><b>Version history</b>${RCS.versions.slice().reverse().map(v=>`<div class="hrow"><span><b>${v.v}</b> ${esc(v.note)}</span><span class="mut sm">${dshort(v.date)}</span></div>`).join('')}</div>`
     : S.hpop==='changes' ? `<div class="hpop"><b>${n} unpublished change${n===1?'':'s'}</b>${RCS.log.slice(0,14).map(c=>`<div class="hrow"><span>${esc(c.row)} <span class="mut">${esc(c.field||c.table)}</span></span><span class="num sm">${c.to==='added'||c.to==='removed'?c.to:`${esc(c.from??'blank')} &#8594; ${esc(c.to??'blank')}`}</span></div>`).join('')}${RCS.log.length>14?`<p class="mut sm" style="margin:6px 0 0">and ${RCS.log.length-14} more</p>`:''}<button class="btn" style="margin-top:10px" onclick="S.hpop=null;discardDraft()">Discard all</button></div>`
     : S.hpop==='publish' ? `<div class="hpop"><b>Publish ${nextVersion()}</b><p class="mut sm" style="margin:4px 0 8px">Open workbooks can re-price on it. Issued versions keep their rates.</p><textarea class="in" data-k="pubNote" style="min-height:70px" oninput="S.pubNote=this.value">${esc(S.pubNote)}</textarea><div class="row-a" style="justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" onclick="S.hpop=null;render()">Cancel</button><button class="btn primary" onclick="S.hpop=null;publish()">Publish</button></div></div>` : '';
-  const badges = `<div class="hbadges"><button class="tag hbadge" onclick="S.hpop=S.hpop==='history'?null:'history';render()">${ico('rates')} ${L.v} &#183; updated ${dshort(L.date)}</button>
-    ${n?`<button class="tag check hbadge" onclick="S.hpop=S.hpop==='changes'?null:'changes';render()">${n} draft change${n===1?'':'s'}</button><button class="btn primary" onclick="S.pubNote=S.pubNote||changeSummary();S.hpop='publish';render()">Publish</button>`:`<span class="tag synced">No draft changes</span>`}
+  // On the Inventory page (inv = install hours waiting to be published) only the draft tag and Publish show.
+  const badges = `<div class="hbadges">${inv?'':`<button class="tag hbadge" onclick="S.hpop=S.hpop==='history'?null:'history';render()">${ico('rates')} ${L.v} &#183; updated ${dshort(L.date)}</button>`}
+    ${n?`<button class="tag check hbadge" onclick="S.hpop=S.hpop==='changes'?null:'changes';render()">${inv||n} draft change${(inv||n)===1?'':'s'}</button><button class="btn primary" onclick="S.pubNote=S.pubNote||changeSummary();S.hpop='publish';render()">Publish</button>`:inv?'':`<span class="tag synced">No draft changes</span>`}
     ${pop?`<div class="popscrim" onclick="S.hpop=null;render()"></div>${pop}`:''}</div>`;
   return badges; }
 function ratesPage(hh, t, onlyInv){
   const L = latest(), n = rcDiffCount(), tab = onlyInv ? 'inventory' : t;
   const nav = `<p class="rc-label">Account</p><button class="rc-tab ${tab==='profile'?'on':''}" onclick="S.rtab='profile';S.rq='';render()">Profile</button>` + RTABLES.map(([g,items])=>`<p class="rc-label">${g}</p>${items.map(([k,l])=>`<button class="rc-tab ${tab===k?'on':''}" onclick="S.rtab='${k}';S.rq='';render()">${l}</button>`).join('')}`).join('');
-  const badges = rcBadges();
+  const badges = onlyInv ? invBar(true) : rcBadges();
   return `<div class="page-head slim"><div><p class="eyebrow"><b>Library</b></p><h1>${onlyInv?'Inventory':'Rate cards'}</h1><p class="lead wide">${onlyInv?'The rental inventory comes from ExhibitForce every Monday. Install hours and proposal names are kept here.':'Every rate the pricing engine uses. Edits save to a draft and go live when you publish.'}</p></div><div class="act">${badges}</div></div>
-    <div class="rc-layout ${onlyInv?'one':''}">${onlyInv?'':`<nav class="rc-nav" aria-label="Settings" data-sk="rcnav-page">${nav}</nav>`}<div class="rc-main">${tab==='profile'?profileEditor():rcEditor(tab)}${onlyInv?`<div style="margin-top:16px">${rcEditor('glossary')}</div>`:''}</div></div>`;
+    <div class="rc-layout ${onlyInv?'one':''}">${onlyInv?'':`<nav class="rc-nav" aria-label="Settings" data-sk="rcnav-page">${nav}</nav>`}<div class="rc-main">${tab==='profile'?profileEditor():rcEditor(tab)}</div></div>`;
 }
 function profileEditor(){ const ini = ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);
   return `<div class="card rc-card"><h3>Profile</h3><p class="mut sm" style="margin:0 0 18px">How you show up on workbooks, proposals, and the team pages.</p>
@@ -7265,20 +7320,20 @@ function profileEditor(){ const ini = ME.name.split(' ').map(w=>w[0]).join('').s
 IC['h-health'] = '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>';
 IC['gap'] = '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/><path d="M12 16v5"/><path d="M9.5 18.5h5"/>';
 const DH_STALE = 90;
-const DH_AREAS = [['inventory','Inventory'],['letters','Letters'],['glossary','Glossary'],['freight','Freight'],['publishing','Publishing']];
+const DH_AREAS = [['inventory','Inventory'],['letters','Letters'],['glossary','Proposal names'],['freight','Freight'],['publishing','Publishing']];
 const DH_COUNTS = [
   ['hrs','inventory','Owned, priced items with 0 install hours','Rental items we own and price that count no install hours.'],
   ['price','inventory','Items with no cost or retail','Inventory items missing a cost or a retail price. Constru is left out, because the Hub prices it itself.'],
   ['freight','freight','Freight lanes with no recent quote',`Lanes with no quote date, or a quote older than ${DH_STALE} days.`],
   ['letters','letters','3D letters with a minimum to verify','Letter rows whose detailing minimum is still marked [VERIFY].'],
-  ['noname','glossary','Proposal names not reviewed','Inventory items with no name in the glossary and none reviewed in the Hub. The proposal shows their ExhibitForce name.'],
-  ['orphan','glossary','Glossary names with no item','Glossary names whose item number is not in the inventory master.']];
+  ['noname','glossary','Proposal name not reviewed','Inventory items with no proposal name reviewed in the Hub. The proposal shows their ExhibitForce name.'],
+  ['orphan','glossary','Proposal names with no matching item','Reviewed proposal names whose item number is not in the inventory. They are kept for when the item appears.']];
 const DH_FIELD = {hrs:'Install hours', cost:'Cost', retail:'Retail price', name:'Name', used:'Round-trip quote', check:'Detailing minimum'};
-const DH_TABLE = {inventory:'Inventory master', glossary:'Proposal glossary', freight_lanes:'Freight lanes', letters:'3D letters'};
+const DH_TABLE = {inventory:'Inventory master', glossary:'Proposal names', freight_lanes:'Freight lanes', letters:'3D letters'};
 const dhNone = v => v==null || v==='' || +v===0;
 const dhDays = (a, b) => Math.round((new Date(b+'T12:00:00') - new Date(a+'T12:00:00'))/864e5);
 function dhLists(RC = latest().data, today = TODAY){
-  const inv = RC.inventory||[], gl = RC.glossary||[], named = new Set(gl.map(g=>normSku(g.sku))), known = new Set(inv.map(i=>normSku(i.sku)));
+  const inv = RC.inventory||[], known = new Set(inv.map(i=>normSku(i.sku)));
   const row = (i, detail) => ({id:i.sku, name:i.name||'', cat:i.cat||'', detail});
   return {
     hrs: inv.filter(i=>!i.gone && !i.client && +i.owned>0 && +i.retail>0 && dhNone(i.hrs)).map(i=>row(i, `Own ${+i.owned}, retail ${money2(+i.retail)}`)),
@@ -7286,7 +7341,7 @@ function dhLists(RC = latest().data, today = TODAY){
     freight: (RC.freight_lanes||[]).filter(l=>!l.updated || dhDays(l.updated, today) > DH_STALE).map(l=>({id:l.city, name:l.city, cat:'', detail: l.updated ? `Quoted ${dhDays(l.updated, today)} days ago` : 'No quote date'})),
     letters: (RC.letters||[]).filter(l=>/\[VERIFY/i.test(String(l.check||''))).map(l=>({id:l.name, name:l.name, cat:l.group||'', detail:String(l.check||'')})),
     noname: inv.filter(i=>!i.gone && !i.client && !propName(RC, i.sku, i).reviewed).map(i=>row(i, 'Not reviewed: the proposal uses the ExhibitForce name')),
-    orphan: gl.filter(g=>!known.has(normSku(g.sku))).map(g=>({id:g.sku, name:g.name||'', cat:g.tab||'', detail:'Item number not in the inventory master'})),
+    orphan: Object.entries(pnAll()).filter(([k,v])=>v && v.name && !known.has(k)).map(([k,v])=>({id:v.sku||k, name:v.name, cat:'', detail:'Item number not in the inventory'})),
   };
 }
 // A version counts when it was started, issued, signed or worked on in the last 90 days.
@@ -7328,14 +7383,13 @@ function dhSuggest(kinds, limit){ const RC = latest().data, L = dhLists(RC), H =
 
 // ---- what an accepted report writes: the draft rate card, one cell or one new row
 function dhPlan(g, raw){ const D = RCS.draft, t = g.rc_table, f = g.field, txt = String(raw==null?'':raw).trim(); if (!txt) return {error:'Enter the value to write to the draft.'};
-  if (dhRole()==='names') { if (!dhNameGap(g)) return {error:'This report is for an admin to decide.'}; if (!canPn()) return {error:'Switch to live data to accept a name. Reviewed names are kept on live data only.'};
+  if (dhRole()==='names' && !dhNameGap(g)) return {error:'This report is for an admin to decide.'};
+  if (dhNameGap(g)) { if (!canPn()) return {error:'Switch to live data to accept a name. Reviewed names are kept on live data only.'};
     return {names:true, applied:{table:'proposal_names', row:g.item, field:'name', from:propName(D, g.item).name, to:txt, added:false}, write:()=>pnSet(g.item, txt, true)}; }
   const isNum = ['hrs','cost','retail','used'].includes(f), v = isNum ? num(txt) : txt; if (isNum && !(v > 0)) return {error:'Enter a number above zero.'};
   const done = (row, from, write, added) => ({applied:{table:t, row, field:f, from:from==null?null:from, to:v, added:!!added}, write:()=>{ write(); RCS.log.unshift({when:new Date().toISOString(), table:t, row, field:added?'':f, from:added?null:from, to:added?`added from a data gap report (${DH_FIELD[f]} ${v})`:v}); }});
   if (t==='inventory' && ['hrs','cost','retail','name'].includes(f)) { const r = (D.inventory||[]).find(x=>normSku(x.sku)===normSku(g.item)); if (r) return done(r.sku, r[f], ()=>{ r[f] = v; });
     return done(g.item, null, ()=>{ D.inventory.push({sku:g.item, name:g.item_name||'', cat:'', cost:0, retail:0, owned:0, hrs:null, [f]:v}); }, true); }
-  if (t==='glossary' && f==='name') { D.glossary = D.glossary || []; const r = D.glossary.find(x=>normSku(x.sku)===normSku(g.item)); if (r) return done(r.sku, r.name, ()=>{ r.name = v; });
-    return done(g.item, null, ()=>{ D.glossary.push({sku:g.item, name:v, tab:'Rental'}); }, true); }
   if (t==='freight_lanes' && f==='used') { const r = (D.freight_lanes||[]).find(x=>String(x.city).toLowerCase()===String(g.item).toLowerCase()); if (r) return done(r.city, r.used, ()=>{ r.used = v; r.updated = TODAY; });
     return done(g.item, null, ()=>{ D.freight_lanes.push({city:g.item, champion:null, superior:null, team:null, ea:null, asset:null, used:v, updated:TODAY}); }, true); }
   if (t==='letters' && f==='check') { const r = (D.letters||[]).find(x=>x.name===g.item); if (!r) return {error:'That letter row is no longer on the draft rate card.'}; return done(r.name, r.check, ()=>{ r.check = v; }); }
@@ -7648,7 +7702,7 @@ function renderHome(){
   const hh = (eyebrow, title, lead, act='') => `<div class="page-head"><div><h1>${title}</h1>${lead?`<p class="lead">${lead}</p>`:''}</div><div class="act">${act}</div></div>`;
   const missing = S.dataMissing || (S.page==='project' && !PRJ()) || (S.page==='client' && !PROJ.some(p=>p.client===S.clientId));
   document.getElementById('main').innerHTML = missing ? hh('', 'Not in this data set', 'This show or version is not in '+(DMODE==='sample'?'sample':'live')+' data. Switch Sample data back to return to it.') : (HOME_VIEWS[S.page]||HOME_VIEWS.projects)(hh);
-  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.layer==='home' ? rcModal() : '') + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + newProjectModal() + conceptModal() + pickModal() + dpPop() + schedPop() + qPop() + qStPop() + flModal() + glossModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + gapModal() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
+  document.getElementById('layer').innerHTML = (S.pub ? capView() : '') + capPop() + qRepPop() + qEstPop() + (S.layer==='home' ? rcModal() : '') + (S.mnav?'<div class="mnscrim" onclick="mnavToggle(false)"></div>':'') + newProjectModal() + conceptModal() + pickModal() + dpPop() + schedPop() + qPop() + qStPop() + flModal() + glossModal() + invModal() + notePanel() + (S.tourPick ? tourPickModal() : '') + gapModal() + cfmModal() + (S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'');
 }
 
 // ---------- render, routing, boot ----------

@@ -203,7 +203,7 @@ function __room(ref) { const p = __findProject(ref); if (!p) return null; const 
 function __inventory(f) { f = f || {}; const RC = rcData(f.version), q = String(f.query || '').trim().toLowerCase(), cat = String(f.category || '').trim().toLowerCase(), lim = Math.max(1, Math.min(200, +f.limit || 50));
   const nq = q ? normSku(q) : '';
   // Client-owned property (Client Specific, Client Items) shows only when that category is asked for.
-  const GM = glMap(RC); const hit = (RC.inventory || []).filter(i => { const g = GM.get(normSku(i.sku));
+  const PN = pnAll(); const hit = (RC.inventory || []).filter(i => { const g = PN[normSku(i.sku)];
     return (cat ? String(i.cat || '').toLowerCase().includes(cat) : !i.client) && (!q || normSku(i.sku).includes(nq) || String(i.name || '').toLowerCase().includes(q) || (g && String(g.name || '').toLowerCase().includes(q))); });
   return {rate_card_version: (RCS.versions.find(z => z.v === f.version) || latest()).v, matches: hit.length, shown: Math.min(lim, hit.length),
     categories: q || cat ? undefined : Array.from(new Set((RC.inventory || []).map(i => i.cat))).sort(),

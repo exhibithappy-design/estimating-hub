@@ -9,7 +9,6 @@ import {
   buildRCS,
   buildTimeOff,
   modeOf,
-  sampleRCS,
   sampleShift,
   shiftDates,
   withViewTime,
@@ -134,10 +133,8 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     db.from("proposal_names").select("id,doc"),
   ]);
   const ef = asDoc((efState.data as { doc?: unknown } | null)?.doc);
-  // The sample set keeps its own inventory.
-  const RCS = live
-    ? built
-    : sampleRCS(built, typeof ef["sample_version"] === "string" ? ef["sample_version"] : null);
+  // One inventory for both data sets: the live ExhibitForce list (Alex, Dec 22 2026).
+  const RCS = built;
 
   const reasonOf = new Map(
     ((reasons.data ?? []) as { time_off_id: string; reason: string }[]).map((r) => [

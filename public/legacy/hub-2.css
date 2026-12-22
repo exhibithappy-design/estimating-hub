@@ -2966,3 +2966,23 @@ label.tgl.ctem{display:inline-block;vertical-align:middle}
 .sgate.pnwarn{border-left-color:var(--eh-warn-chip-ink)}.sgate.pnwarn .sgh svg{width:16px;height:16px;flex:none}
 .capfresh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 .dhef{margin:0 0 16px}
+/* Inventory: one status line, seven plain columns, the item pop-up (Dec 22 2026) */
+.invbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end} .invbar .invsync{white-space:nowrap} .invbar .upl svg{width:16px;height:16px}
+table.invtb{table-layout:fixed;width:100%;min-width:0}
+table.invtb col.ic-sku{width:150px} table.invtb col.ic-pn{width:32%} table.invtb col.ic-80{width:80px} table.invtb col.ic-100{width:100px} table.invtb col.ic-ed{width:44px}
+/* Under 1700 px the listed widths leave the two name columns no room: the number columns tighten and the names share what is left. */
+@media (max-width:1699px){.invcard .invlay{grid-template-columns:190px minmax(0,1fr)} table.invtb col.ic-sku{width:140px} table.invtb col.ic-pn{width:auto} table.invtb col.ic-80{width:60px} table.invtb col.ic-100{width:86px} table.invtb col.ic-ed{width:40px} table.invtb td,table.invtb th{padding-left:6px;padding-right:6px}}
+@media (max-width:900px){.invcard .invlay{grid-template-columns:1fr} .invcard .tw{overflow-x:auto} table.invtb{min-width:720px}}
+table.rc.invtb th,table.rc.invtb th:last-child{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.invtb td{height:40px;padding:0 8px;overflow:hidden;white-space:nowrap;vertical-align:middle;text-align:left}
+table.invtb td.num{font-variant-numeric:tabular-nums}
+.invcell{display:flex;align-items:center;gap:6px;min-width:0} .invcell .tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.invt{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .invcell .invt{flex:0 1 auto;min-width:min(100%,64px)}
+tr.invr{cursor:pointer} tr.invr:hover>td,tr.invr:focus-visible>td{background:var(--eh-surface-2)} tr.invr:focus-visible{outline:2px solid var(--eh-pink);outline-offset:-2px}
+table.invtb td.invedc{padding:0 6px;text-align:center} .invedit{width:30px;height:30px;opacity:0;cursor:pointer} tr.invr:hover .invedit,tr.invr:focus-within .invedit,.invedit:focus-visible{opacity:1} .invedit:hover{background:var(--eh-surface-3);color:var(--eh-ink)}
+@media (hover:none){.invedit{opacity:1}}
+.invquiet{margin:0 0 10px}
+.modal.invm{width:min(560px,100%)} .invmb{padding:6px 22px 22px;overflow:auto}
+.invdl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px 16px;margin:0;align-items:start} .invdl dt{color:var(--eh-muted);padding-top:2px} .invdl dd{margin:0;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start;overflow-wrap:anywhere} .invdl dd .in{width:100%} .invdl dd .invhrs{width:110px}
+.invsrc{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.invmf{display:flex;justify-content:flex-end;margin-top:18px}

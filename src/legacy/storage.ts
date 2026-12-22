@@ -28,8 +28,6 @@ import {
   hideSampleNow,
   hubDoc,
   packInventories,
-  savedCard,
-  stockRCS,
   isTcKey,
   listSaves,
   liveTeamPhotos,
@@ -76,7 +74,6 @@ const CAP_KEY = "eh-cap-at";
 // Hub settings for the whole team (timer idle limit, review cadences, hide sample data): one live row.
 const HUB_KEY = "eh-hub-cfg";
 /** The rate card whose inventory the sample set keeps (recorded by the ExhibitForce sync). */
-let sampleVersion: string | null = null;
 let sharedHub: Doc = {};
 /** Which data set this browser was left on; cleared at sign-in, so that opens on live data. */
 export const MODE_KEY = "eh-hub-data-mode";
@@ -459,7 +456,6 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   localStorage.removeItem(INVENTORY_KEY);
   const stateRows = rows<{ key: string; doc: Doc | null }>(states);
   const ef = stateRows.find((r) => r.key === "exhibitforce")?.doc ?? null;
-  sampleVersion = typeof ef?.["sample_version"] === "string" ? ef["sample_version"] : null;
   localStorage.setItem(EF_KEY, JSON.stringify(ef ?? {}));
   localStorage.setItem(
     CAP_KEY,
@@ -1591,9 +1587,8 @@ export function checkBamboo(force: boolean): Promise<void> {
   });
 }
 
-/** A rate card as it is saved: with the live inventory, whichever set is on screen. */
-const cardOf = (st: Store, d: unknown): unknown =>
-  savedCard(st.RCS as unknown as Doc, d as Doc, datasetOf(st.DMODE), sampleVersion);
+/** A rate card as it is saved. Both data sets show the same cards and the same inventory. */
+const cardOf = (_st: Store, d: unknown): unknown => d;
 const draftJson = (st: Store): string =>
   JSON.stringify({ draft: cardOf(st, st.RCS.draft), log: st.RCS.log });
 
@@ -1618,8 +1613,6 @@ async function syncRateCards(st: Store): Promise<void> {
   const json = draftJson(st);
   if (json === base.draft) return;
   const row = { doc: cardOf(st, st.RCS.draft), meta: { log: st.RCS.log } };
-  // A card published or a draft discarded while the sample set shows: it shows the sample inventory too.
-  stockRCS(st.RCS as unknown as Doc, datasetOf(st.DMODE), sampleVersion);
   if (!draftId) {
     const made = await db
       .from("rate_cards")
@@ -2448,7 +2441,6 @@ export function installStorage(): void {
       });
     }
   }
-  stockRCS(st.RCS as unknown as Doc, datasetOf(st.DMODE), sampleVersion);
   base.draft = draftJson(st);
 
   // Feedback, Chip and rate card notifications are for admins. One that someone else causes
@@ -2557,7 +2549,6 @@ export function installStorage(): void {
     switching = true;
     try {
       setDataMode(mode);
-      stockRCS(b.get().RCS as unknown as Doc, to, sampleVersion);
       const first = !stash[to];
       b.setShared(stash[to] ?? makeShared(to, feedback));
       b.init();

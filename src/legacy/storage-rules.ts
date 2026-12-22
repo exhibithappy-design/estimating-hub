@@ -655,68 +655,9 @@ export function liveTeamPhotos(liveTeam: readonly Record<string, unknown>[]): Ma
 
 // ---------- ExhibitForce inventory (Dec 22 2026) ----------
 // The live rental inventory comes from ExhibitForce and sits in the rate cards the sync wrote
-// into. The sample set keeps its own inventory: the one the last card before the first sync
-// holds (`sampleVersion`, recorded by the sync).
+// into. Both data sets show it (Alex, Dec 22 2026): a version prices from the card it was built on.
 
 type Card = Record<string, unknown>;
-const LIVE = "__live";
-const own = (d: Card, k: string): boolean => Object.prototype.hasOwnProperty.call(d, k);
-const cardsAfter = (RCS: Doc, sampleVersion: string | null): { stock: unknown; cards: Card[] } | null => {
-  const versions = Array.isArray(RCS["versions"]) ? (RCS["versions"] as Doc[]) : [];
-  const at = versions.findIndex((v) => v["v"] === sampleVersion);
-  const base = at < 0 ? null : (versions[at]?.["data"] as Card | undefined);
-  if (!base || !Array.isArray(base["inventory"])) return null;
-  const cards = versions.slice(at + 1).map((v) => v["data"] as Card);
-  if (RCS["draft"]) cards.push(RCS["draft"] as Card);
-  return { stock: base["inventory"], cards: cards.filter(Boolean) };
-};
-
-/** For the server: the rate cards as the sample set sees them. Nothing here is ever saved. */
-export function sampleRCS(RCS: Doc, sampleVersion: string | null): Doc {
-  const found = cardsAfter(RCS, sampleVersion);
-  if (!found) return RCS;
-  for (const d of found.cards) d["inventory"] = found.stock;
-  return RCS;
-}
-
-/**
- * In the browser, where sets are switched in place: on the sample set every card the sync wrote
- * into shows the sample inventory, and keeps the live one aside (not enumerable, so it is never
- * copied into the browser's own storage); back on live it is put back.
- */
-export function stockRCS(RCS: Doc, dataset: Dataset, sampleVersion: string | null): void {
-  const found = cardsAfter(RCS, sampleVersion);
-  if (!found) return;
-  for (const d of found.cards) {
-    if (dataset === "sample") {
-      if (own(d, LIVE)) continue;
-      Object.defineProperty(d, LIVE, {
-        value: d["inventory"],
-        enumerable: false,
-        configurable: true,
-        writable: true,
-      });
-      // The draft can be edited: it gets a copy of its own.
-      d["inventory"] = d === RCS["draft"] ? structuredClone(found.stock) : found.stock;
-    } else if (own(d, LIVE)) {
-      d["inventory"] = (d as Record<string, unknown>)[LIVE];
-      delete (d as Record<string, unknown>)[LIVE];
-    }
-  }
-}
-
-/**
- * A rate card as it is saved: always with the live inventory. A card made while the sample set
- * was showing (a publish, or a discarded draft) takes the live inventory of the newest card.
- */
-export function savedCard(RCS: Doc, d: Card, dataset: Dataset, sampleVersion: string | null): Card {
-  if (own(d, LIVE)) return { ...d, inventory: (d as Record<string, unknown>)[LIVE] };
-  if (dataset !== "sample") return d;
-  const found = cardsAfter(RCS, sampleVersion);
-  if (!found || !found.cards.includes(d)) return d;
-  const live = found.cards.map((c) => (c as Record<string, unknown>)[LIVE]).filter(Array.isArray).at(-1);
-  return live ? { ...d, inventory: live } : d;
-}
 
 /**
  * The same space saving the prototype's own packRCS does (invDelta in hub-app.js): a card whose

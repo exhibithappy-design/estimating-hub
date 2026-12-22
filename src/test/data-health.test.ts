@@ -11,7 +11,13 @@ type Card = { inventory: Item[]; letters: { name: string; check?: string }[] } &
 
 let e: HubEngine;
 beforeAll(async () => {
-  e = await startEngine(TODAY, {});
+  // Proposal names live in the Hub since Dec 22 2026: one reviewed for #A, one for an item that does not exist.
+  e = await startEngine(TODAY, {
+    "eh-pnames": JSON.stringify({
+      "#A": { name: "Client name for A", sku: "#A", src: "glossary" },
+      "#Z": { name: "No such item", sku: "#Z", src: "glossary" },
+    }),
+  });
 });
 
 const item = (sku: string, o: Partial<Item>): Item & { name: string } => ({
@@ -32,10 +38,6 @@ const card = {
     item("#D", { cat: "Constru", cost: 0, retail: 0 }), // the Hub prices Constru itself
     item("#E", {}),
     item("#F", { hrs: 0 }),
-  ],
-  glossary: [
-    { sku: "#A", name: "Client name for A", tab: "Rental" },
-    { sku: "#Z", name: "No such item", tab: "Rental" },
   ],
   freight_lanes: [
     { city: "No date", updated: null },
@@ -66,7 +68,7 @@ describe("Data health counts", () => {
     expect(ids(e.dhLists(card, TODAY)["letters"])).toEqual(["PVC"]);
   });
 
-  it("counts items with no proposal name and glossary names with no item", () => {
+  it("counts items whose proposal name is not reviewed, and reviewed names with no matching item", () => {
     const lists = e.dhLists(card, TODAY);
     expect(ids(lists["noname"])).toEqual(["#B", "#C", "#D", "#E", "#F"]);
     expect(ids(lists["orphan"])).toEqual(["#Z"]);

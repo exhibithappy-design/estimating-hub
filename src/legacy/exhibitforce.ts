@@ -51,6 +51,18 @@ export function installExhibitForce(): void {
       if (saved.error) console.error(saved.error.message);
       return !saved.error;
     },
+    /** An import: many names at once, each its own record, saved in batches. */
+    saveNames: async (list: [string, Doc][]): Promise<boolean> => {
+      for (let i = 0; i < list.length; i += 200) {
+        const rows = list.slice(i, i + 200).map(([id, doc]) => ({ id, doc }));
+        const saved = await db.from("proposal_names").upsert(rows, { onConflict: "id" });
+        if (saved.error) {
+          console.error(saved.error.message);
+          return false;
+        }
+      }
+      return true;
+    },
   };
   w.EH_cap = {
     at: (sample: boolean): string | null => {

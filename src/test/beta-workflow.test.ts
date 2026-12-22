@@ -30,36 +30,36 @@ beforeAll(() => {
 });
 beforeEach(() => storage.delete("eh-hub-cfg"));
 
-describe("inventory and glossary import conflicts", () => {
-  const conflicts = (out: string, gloss: string, inv = "[]") =>
-    run<{ sku: string; old: { sku: string; from: string } }[]>(`glConflicts(${out}, ${gloss}, ${inv})`);
-  it("lists a row whose item number changed but whose name matches an existing item", () => {
-    const c = conflicts(
-      "[{sku:'#NEW-1', name:'Reception  Counter'}, {sku:'#A-2', name:'Bar stool'}]",
-      "[{sku:'#OLD-1', name:'reception counter'}, {sku:'#A-2', name:'Bar stool'}]",
-    );
-    expect(c).toHaveLength(1);
-    expect(c[0]?.sku).toBe("#NEW-1");
-    expect(c[0]?.old).toMatchObject({ sku: "#OLD-1", from: "glossary" });
+describe("importing proposal names", () => {
+  // Alex, Dec 22 2026: names live in the Hub. An import saves a row as reviewed when the item has no
+  // Hub name; the same name changes nothing; a different name waits for a person to pick.
+  type Plan = { recs: [string, { name: string; src: string; sku: string }][]; orph: { sku: string }[]; same: number; kept: number };
+  const plan = (out: string, names: string, conf = "[]", inv = "{}") =>
+    run<Plan>(`glPlan(${out}, ${names}, ${conf}, ${inv}, 'Naomi Maggio', '2026-12-22T00:00:00.000Z')`);
+  it("saves a new name as reviewed, from the glossary, under the inventory's item number", () => {
+    const p = plan("[{sku:'#a-1', name:'Counter'}]", "{}", "[]", "{'#A-1':{sku:'#A-1', name:'EF counter'}}");
+    expect(p.recs).toEqual([
+      ["#A-1", { name: "Counter", ef_name: "EF counter", sku: "#A-1", by: "Naomi Maggio", at: "2026-12-22T00:00:00.000Z", src: "glossary" }],
+    ]);
   });
-  it("matches an inventory item by name too", () => {
-    const c = conflicts("[{sku:'#NEW-9', name:'LED Wall Panel'}]", "[]", "[{sku:'#LED-1', name:'LED wall panel'}]");
-    expect(c[0]?.old).toMatchObject({ sku: "#LED-1", from: "inventory" });
+  it("changes nothing for a name the Hub already has", () => {
+    const p = plan("[{sku:'#A-1', name:'Reception  Counter'}]", "{'#A-1':{name:'reception counter'}}");
+    expect(p.recs).toHaveLength(0);
+    expect(p.same).toBe(1);
   });
-  it("is not a conflict when the file still carries the old number, or the new number is already known", () => {
-    expect(conflicts("[{sku:'#NEW-1', name:'Counter'}, {sku:'#OLD-1', name:'Counter'}]", "[{sku:'#OLD-1', name:'Counter'}]")).toHaveLength(0);
-    expect(conflicts("[{sku:'#OLD-1', name:'Counter'}]", "[{sku:'#OLD-1', name:'Counter'}]")).toHaveLength(0);
+  it("lists a different name as a conflict and never saves it unless the file's name is picked", () => {
+    const conf = run<{ sku: string; pick: string }[]>("glNameConflicts([{sku:'#A-1', name:'File name'}], {'#A-1':{name:'Hub name'}})");
+    expect(conf.map((c) => [c.sku, c.pick])).toEqual([["#A-1", ""]]);
+    const keep = plan("[{sku:'#A-1', name:'File name'}]", "{'#A-1':{name:'Hub name'}}", "[{sku:'#A-1', pick:'hub'}]");
+    expect(keep.recs).toHaveLength(0);
+    expect(keep.kept).toBe(1);
+    const file = plan("[{sku:'#A-1', name:'File name'}]", "{'#A-1':{name:'Hub name'}}", "[{sku:'#A-1', pick:'file'}]");
+    expect(file.recs.map(([k, r]) => [k, r.name])).toEqual([["#A-1", "File name"]]);
   });
-  const resolve = (pick: string) =>
-    run<{ glossary: { sku: string }[]; renum: { from: string; to: string }[] }>(`(() => {
-      const out = [{sku:'#NEW-1', name:'Counter'}, {sku:'#B-1', name:'Stool'}], gloss = [{sku:'#OLD-1', name:'Counter'}];
-      const c = glConflicts(out, gloss, []); c[0].pick = '${pick}'; return glResolve(out, c, gloss); })()`);
-  it("update replaces the old number, add keeps both, skip keeps only the old one", () => {
-    expect(resolve("update").glossary.map((g) => g.sku)).toEqual(["#NEW-1", "#B-1"]);
-    expect(resolve("update").renum).toEqual([{ from: "#OLD-1", to: "#NEW-1" }]);
-    expect(resolve("add").glossary.map((g) => g.sku)).toEqual(["#NEW-1", "#B-1", "#OLD-1"]);
-    expect(resolve("add").renum).toEqual([]);
-    expect(resolve("skip").glossary.map((g) => g.sku)).toEqual(["#B-1", "#OLD-1"]);
+  it("lists an item number that is not in the inventory, and still saves its name", () => {
+    const p = plan("[{sku:'#NEW-9', name:'LED wall'}]", "{}");
+    expect(p.orph.map((o) => o.sku)).toEqual(["#NEW-9"]);
+    expect(p.recs.map(([k]) => k)).toEqual(["#NEW-9"]);
   });
 });
 

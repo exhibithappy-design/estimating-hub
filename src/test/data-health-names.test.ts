@@ -45,6 +45,15 @@ describe("who gets Data health", () => {
     expect(run("propName(RCS.draft, '#A').name")).toBe("Reception counter");
     expect(run("dhPlan(hoursGap, '0.5').error")).toBeTruthy();
   });
+  it("an admin's accepted name is saved the same way since Dec 22 2026, not into the draft rate card", () => {
+    run("ME.role = 'Admin'; ME.name = 'Alex Lancuba'; DMODE = 'clean'; RCS.log = [];");
+    const plan = run("var pa = dhPlan(nameGap, 'Admin wording'); JSON.stringify({names: pa.names, applied: pa.applied})");
+    expect(JSON.parse(plan as string)).toMatchObject({ names: true, applied: { table: "proposal_names", to: "Admin wording" } });
+    run("pa.write()");
+    expect(run("RCS.log.length")).toBe(0);
+    expect(run("propName(RCS.draft, '#A')")).toMatchObject({ name: "Admin wording", reviewed: true });
+    run("ME.role = 'Estimator'; ME.name = 'Naomi Maggio';");
+  });
   it("a name cannot be accepted from the sample set", () => {
     run("DMODE = 'sample'");
     expect(run("dhPlan(nameGap, 'Reception counter').error")).toMatch(/live data/);

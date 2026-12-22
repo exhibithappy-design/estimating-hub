@@ -176,6 +176,13 @@
       "when": 1797977209932,
       "tag": "0024_name_reviewer_decides_name_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797979057134,
+      "tag": "0025_proposal_names_from_glossary",
+      "breakpoints": true
     }
   ]
 }

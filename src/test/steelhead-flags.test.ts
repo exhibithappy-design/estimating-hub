@@ -17,7 +17,7 @@ beforeAll(() => {
     const r = {items:{lines:[line]}, nb:{rows:[]}, cp:{rows:[]},
       freight:{local:true,outRows:[]}, main:{margin:1,floor:0}};
     return shFlags(r,{reviewed}).has(0);
-  }; var flagItem = {sku:'TEST',qty:1,ur:20,i:{name:'Test',owned:10,cat:'Rental'}};`);
+  }; var liveSku = latest().data.inventory.find(i=>!i.gone).sku, flagItem = {sku:liveSku,qty:1,ur:20,i:{name:'Test',owned:10,cat:'Rental'}};`);
 });
 
 describe("Steelhead rows follow active Flags drawer checks", () => {
@@ -36,11 +36,15 @@ describe("Steelhead rows follow active Flags drawer checks", () => {
   it("highlights a zero retail price", () => {
     expect(run("flagCheck({...flagItem,ur:0})")).toBe(true);
   });
+  it("highlights a draft line whose item is not in the live ExhibitForce inventory, whichever card it prices on", () => {
+    expect(run("flagCheck({...flagItem,sku:'#NOT-IN-EF'})")).toBe(true);
+    expect(run("shFlags({items:{lines:[{...flagItem,sku:'#NOT-IN-EF'}]}, nb:{rows:[]}, cp:{rows:[]}, freight:{local:true,outRows:[]}, main:{margin:1,floor:0}}, {reviewed:{}, version:{status:'Issued'}}).has(0)")).toBe(false);
+  });
   it("does not highlight a clean row", () => {
     expect(run("flagCheck(flagItem)")).toBe(false);
   });
   it("does not highlight a reviewed flag", () => {
-    expect(run("flagCheck({...flagItem,hrsReview:true},{hTEST:true})")).toBe(false);
+    expect(run("flagCheck({...flagItem,hrsReview:true},{['h'+liveSku]:true})")).toBe(false);
   });
   it("does not highlight a resolved missing item", () => {
     expect(run("flagCheck({...flagItem,missing:true,why:'build',nb:'nb1'})")).toBe(false);

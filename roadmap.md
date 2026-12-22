@@ -337,3 +337,12 @@
 - [ ] Not checked: Naomi's and Liz's own sign-ins (checked by role in Alex's session; the database rules decide), the Monday job itself (first run Dec 28), the glossary-import conflict screen for a Hub-reviewed name in the browser
 - [x] Naomi gets Data health for proposal name suggestions only and can accept or reject them (Alex, Dec 22); checked by role in Alex's session with saving mocked, not as Naomi herself
 - [ ] One test name stays on live: "#testitemfordamages" reads "Test item (damages)" (names cannot be deleted)
+
+## Inventory page fix (Dec 22, later)
+- [x] One status line; seven fixed columns; item pop-up; rows 200 at a time; Proposal glossary section removed
+- [x] One live inventory in both data sets; Inventory read-only with Sample data on
+- [x] 465 glossary names moved into the Hub's proposal names; Import names and Export names; Data health checks renamed
+- [x] Checked as Alex in the preview (same database as the published site): all 131 practice totals identical, issued proposals' names identical, export then import changes nothing; 409 tests pass
+- [ ] For Alex to decide: 7 practice drafts now show reviewed names where they showed raw ExhibitForce names (their rate card 2026.11 had no glossary)
+- [ ] Not checked: on the published site itself, and as Liz or Naomi signed in themselves (checked by role in Alex's session)
+
