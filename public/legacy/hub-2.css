@@ -2979,10 +2979,11 @@ table.invtb td.num{font-variant-numeric:tabular-nums}
 .invcell{display:flex;align-items:center;gap:6px;min-width:0} .invcell .tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .invt{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .invcell .invt{flex:0 1 auto;min-width:min(100%,64px)}
 tr.invr{cursor:pointer} tr.invr:hover>td,tr.invr:focus-visible>td{background:var(--eh-surface-2)} tr.invr:focus-visible{outline:2px solid var(--eh-pink);outline-offset:-2px}
-table.invtb td.invedc{padding:0 6px;text-align:center} .invedit{width:30px;height:30px;opacity:0;cursor:pointer} tr.invr:hover .invedit,tr.invr:focus-within .invedit,.invedit:focus-visible{opacity:1} .invedit:hover{background:var(--eh-surface-3);color:var(--eh-ink)}
+table.invtb td.invedc{padding:0 6px;text-align:center} .invedit{width:30px;height:30px;opacity:1;cursor:pointer} .invedit[aria-disabled="true"]{color:var(--eh-muted);cursor:not-allowed} tr.invr:hover .invedit,tr.invr:focus-within .invedit,.invedit:focus-visible{opacity:1} .invedit:hover{background:var(--eh-surface-3);color:var(--eh-ink)}
 @media (hover:none){.invedit{opacity:1}}
 .invquiet{margin:0 0 10px}
-.modal.invm{width:min(560px,100%)} .invmb{padding:6px 22px 22px;overflow:auto}
+.modal.invm{width:min(700px,100%)} .invmb{padding:6px 22px 22px;overflow:auto}
 .invdl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px 16px;margin:0;align-items:start} .invdl dt{color:var(--eh-muted);padding-top:2px} .invdl dd{margin:0;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start;overflow-wrap:anywhere} .invdl dd .in{width:100%} .invdl dd .invhrs{width:110px}
 .invsrc{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
-.invmf{display:flex;justify-content:flex-end;margin-top:18px}
+.invmf{display:flex;align-items:center;gap:16px;justify-content:flex-end;margin-top:18px} .invmf>span.mut{flex:1}
+.invphoto{min-height:96px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:16px;margin-bottom:20px;border:1px dashed var(--eh-border);border-radius:12px;background:var(--eh-surface-2)} .invname{min-height:90px;resize:vertical;line-height:1.6}

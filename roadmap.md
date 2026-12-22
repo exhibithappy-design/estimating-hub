@@ -1,3 +1,10 @@
+# Dec 22: Inventory pop-up editing
+
+- [x] Wider 700 px pop-up, multiline proposal name, direct Edit action, and reserved photo area for future Stream connection.
+- [x] Pencils remain visible for admins and Naomi; sample mode explains the live-data requirement without allowing edits.
+- [x] Browser checked admin, Naomi display role, and another estimator with all data writes blocked; 411 tests pass and build OK.
+- [ ] Publishing and Naomi’s own session remain unchecked; future Stream photo connection is not part of this change.
+
 # Dec 22: Naomi’s remaining workbook controls
 
 - [x] Keep Tax on Main and shared step links usable through the form lock; keep the eye usable without changing prices.

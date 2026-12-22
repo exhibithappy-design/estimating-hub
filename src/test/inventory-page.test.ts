@@ -55,6 +55,20 @@ describe("who can change what on the Inventory page", () => {
 });
 
 describe("saving from the item pop-up", () => {
+  it("the details Edit action opens editing for an admin or Naomi", () => {
+    run("invOpen(sku0); invBeginEdit(sku0)");
+    expect(run("S.invm.edit")).toBe(true);
+    run("ME.role = 'Estimator'; ME.name = 'Naomi Maggio'; invOpen(sku0); invBeginEdit(sku0)");
+    expect(run("S.invm.edit")).toBe(true);
+    expect(run("invHrsOk()")).toBe(false);
+  });
+  it("the Edit shortcut cannot unlock sample data or another estimator's details", () => {
+    run("DMODE = 'sample'; invOpen(sku0); invBeginEdit(sku0)");
+    expect(run("S.invm.edit")).toBe(false);
+    run("DMODE = 'clean'; ME.role = 'Estimator'; ME.name = 'Liz Tran'; invBeginEdit(sku0)");
+    expect(run("S.invm.edit")).toBe(false);
+    expect(run("saved")).toHaveLength(0);
+  });
   it("a changed proposal name is saved as reviewed, source Hub", () => {
     run("invOpen(sku0, true); S.invm.name = 'Client words'; invSave()");
     const rec = run<[string, { name: string; src: string; by: string }][]>("saved");
