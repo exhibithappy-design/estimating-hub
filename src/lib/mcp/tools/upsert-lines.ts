@@ -50,6 +50,12 @@ const line = z
       .describe(
         "AV custom line: true when it is a vendor quote that already includes delivery and service.",
       ),
+    includes: z
+      .string()
+      .optional()
+      .describe(
+        'Flooring or AV quote or custom line: what it includes, for the proposal, separated by commas, for example (2) 43" monitors, (1) LED wall.',
+      ),
     substrate: z
       .string()
       .optional()

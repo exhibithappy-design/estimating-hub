@@ -317,3 +317,13 @@
 - [x] Checked as Alex and with the Estimator role on practice data, every write stopped; 338 tests pass
 - [ ] Not checked: Naomi's own session; practice shows whose stored count differs from the calculation still say Manual until Reset
 - [ ] Waiting on Alex: publish
+
+## Naomi's five notes (Dec 22)
+- [x] AV and Flooring: "Add vendor quote or custom item" with what the quote includes, listed on the proposal and returned to Claude
+- [x] I&D: links to Union holidays 2026 and Nth Degree selling conditions 2024, staff only
+- [x] Graphics, Random Item and every other step: the add-line row shows on a locked version and opens New version / Reopen as draft
+- [x] Timeline: show kit boxes; not-guaranteed notes on the proposal (transportation only with a box ticked and 60+ days out)
+- [x] Checked as Alex on a practice show with saving stopped; 365 tests pass
+- [ ] Not checked: Naomi's own session, the downloaded proposal PDF, the proposal room's price list (the notes print on the proposal document)
+- [ ] Waiting on Naomi/Amy: whether a newer Nth Degree selling conditions sheet replaces the 2024 one
+- [ ] Waiting on Alex: publish

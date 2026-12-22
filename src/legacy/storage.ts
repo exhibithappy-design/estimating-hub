@@ -174,6 +174,7 @@ interface LegacyWindow {
   deckPut: (id: string, buf: ArrayBuffer) => Promise<void>;
   deckGet: (id: string) => Promise<{ buf: ArrayBuffer } | null>;
   deckDel: (id: string) => Promise<void>;
+  openRef: (key: string) => void;
 }
 
 interface Ctx {
@@ -2156,6 +2157,28 @@ function installDecks(): void {
   };
 }
 
+// ---------- rule sheets: staff-only PDFs in the reference bucket, opened from the I&D step ----------
+
+const REF_SHEETS = new Set(["union-holidays-2026", "nth-degree-selling-conditions-2024"]);
+
+function installRefs(): void {
+  legacy().openRef = (key) => {
+    if (!REF_SHEETS.has(key)) return;
+    // The tab is opened during the click itself; a tab opened after the wait is blocked.
+    const tab = window.open("", "_blank");
+    void (async () => {
+      const link = await db.storage.from("reference").createSignedUrl(`${key}.pdf`, 300);
+      if (link.error || !link.data) {
+        tab?.close();
+        notice("That sheet could not be opened. Try again in a moment.");
+        return;
+      }
+      if (tab) tab.location.href = link.data.signedUrl;
+      else window.location.href = link.data.signedUrl;
+    })();
+  };
+}
+
 /** Every record in memory that is on the server and is someone else's to change. */
 function foreignRecords(
   visit: (table: Table, d: Dataset, id: string, doc: Doc, open: boolean) => void,
@@ -2525,6 +2548,7 @@ export function installStorage(): void {
   });
 
   installDecks();
+  installRefs();
   // The legacy button stays unchanged; the shared value is saved before its success message.
   const setInvAt = w.setInvAt;
   w.setInvAt = () => {

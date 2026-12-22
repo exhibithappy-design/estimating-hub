@@ -100,7 +100,10 @@ function __timeOff(f) { f = f || {}; const from = f.from || TODAY, to = f.to || 
 
 // ---------- project ----------
 function __timelineOf(w) { return withW(w, () => { const pj = projOf(W), T = tlPj(pj), rows = tlRows(W);
+  const NG = kitNotes(T.kit, W.job.showOpen), NGS = {rental: 'On-site supervision', ind: 'Installation & Dismantle', transportation: 'Transportation'};
   return {status: tlStatus(pj) === 'confirmed' ? 'Confirmed' : 'Preliminary',
+    show_kit: T.kit === 'prev' ? "Dates from a previous year's show kit" : T.kit === 'none' ? 'Show kit not available' : 'This year\'s show kit',
+    not_guaranteed_notes: Object.keys(NG).map(k => ({section: NGS[k], note: NG[k]})),
     approved: T.approved ? {by: __person(T.approved.by), on: __day(T.approved.at), still_matches: T.approved.sig === tlSig()} : null,
     milestones: rows.map(r => ({id: r.id, title: r.title, from: __day(r.from), to: __day(r.to), owner: ({client: 'Client', sh: 'Steelhead', together: 'Together'})[r.owner] || __str(r.owner), shown_to_client: !!r.client, done: !!r.done, done_on: __day(r.doneAt),
       date_source: ({calc: 'Worked out from the show dates', job: 'From the job', hand: 'Set by hand', rule: 'Follows another step'})[r.src] || null, rule: __str(r.rule), out_of_order: !!r.ooo}))}; }); }
@@ -142,7 +145,8 @@ function __workbook(w, steps) { return withW(w, () => { const R = compute(W), J 
   if (has('gc')) out.push({step: 'gc', name: 'GC', in_total: false, cost: null, price: __cent(R.gc.total),
     rows: [{row: 'GC', price: __cent(R.gc.total), lines: (R.gc.rows || []).filter(x => n0(x.total) > 0.004).map(x => ({name: x.cat, qty: __num(x.qty, 2), cost: __cent(x.rate), markup: __num(x.mu == null || x.mu === '' ? 1 : x.mu, 3), price: __cent(x.total), section: __str(x.group), source: null}))}]});
   if (has('creative') && R.creative && R.creative.fee > 0) out.push({step: 'creative', name: 'Creative Services', in_total: false, cost: null, price: __cent(R.creative.fee), rows: []});
-  const res = {...__wbHead(W), steps: out, steps_available: tabs.concat(['gc', 'creative', 'client-info']), filled_by_claude: __stampsOf(W).filter(s => has(s.step))};
+  const quotes = [['av', 'avCx'], ['flooring', 'floorCx']].filter(([id]) => has(id)).flatMap(([id, path]) => (W[path] || []).filter(x => n0(x.qty) || n0(x.cost)).map(x => ({step: id, name: __str(x.desc) || 'Custom item', vendor_quote: path === 'avCx' ? !!x.quote : null, includes: __str(x.inc)})));
+  const res = {...__wbHead(W), steps: out, quote_and_custom_lines: quotes, steps_available: tabs.concat(['gc', 'creative', 'client-info']), filled_by_claude: __stampsOf(W).filter(s => has(s.step))};
   if (has('client-info')) res.job = {client: __str(J.client), show: __str(J.show), city: __str(J.city), venue: __str(J.venue), hall: __str(J.hall), booth_no: __str(J.boothNo), width: J.w, depth: J.d, sq_ft: n0(J.w) * n0(J.d),
     install_start: __day(J.installStart), show_open: __day(J.showOpen), show_close: __day(J.showClose), budget: __cent(J.budget), deposit_percent: __num(J.deposit, 2), las_vegas_tax: !!R.lv,
     booth_sections: secList(W).map(s => s.name || 'Section')};
@@ -157,7 +161,7 @@ function __summary(w) { return withW(w, () => { const R = compute(W), M = R.main
     by_section: M.rows.filter(x => Math.abs(x.c) > 0.004 || Math.abs(x.disc) > 0.004).map(x => ({section: x.n, step: x.tab, cost: __cent(x.c), list_price: __cent(x.adj), price: __cent(x.disc),
       margin: x.disc ? __num((x.disc - x.c) / x.disc, 4) : null, markup: x.c ? __num(x.disc / x.c, 4) : null, taxed: !!x.tax, price_with_tax: __cent(x.taxed)})),
     by_booth_area: null, deal: null};
-  if (P) res.proposal_sections = P.sections.map(s => ({section: s.title, list_price: __cent(s.list_price), discount: __cent(s.discount), price: __cent(s.price), taxable: !!s.taxable}));
+  if (P) res.proposal_sections = P.sections.map(s => ({section: s.title, list_price: __cent(s.list_price), discount: __cent(s.discount), price: __cent(s.price), taxable: !!s.taxable, not_guaranteed_note: (s.notices || [])[0] || null}));
   try { if (secList(W).length) { const A = areaSplit(R, P || undefined);
     res.by_booth_area = {adds_up_to_subtotal: !!A.exact, lines_in_no_area: A.loose, areas: A.sections.map(s => ({area: s.title, kind: ({area: 'Booth area', cat: 'Category', shared: 'Shared'})[s.kind] || s.kind, price: __cent(s.total), parts: Object.entries(s.cells || {}).map(([t, v]) => ({part: AT_NAME[t] || t, price: __cent(v)}))}))}; } } catch (e) {}
   if (W.version.phase === 'Big Idea') res.note = 'Big Idea round. The client sees a ballpark, not this price.';
@@ -309,11 +313,11 @@ function __upsert(ctx, step, l) { const RC = rcData(W.rcv), q = l.qty == null ||
     if (r && r.desc === pad) return void __putField(ctx, 'padOvr', step, 'Pad rolls', q);
     if (r && (r.rate || FLOOR_CALC.has(r.desc) || FLOOR_FLAG[r.desc])) return skip('The Hub works this row out itself; it takes no quantity.');
     if (r) return void __putMap(ctx, 'floor', step, r.desc, q);
-    return void __putList(ctx, 'floorCx', step, nm, keyed('floorCx') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? '' : mu}), {tpl: {id: 'c' + __aid().slice(1, 7)}}); }
+    return void __putList(ctx, 'floorCx', step, nm, keyed('floorCx') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? '' : mu, ...(l.includes != null ? {inc: String(l.includes)} : {})}), {tpl: {id: 'c' + __aid().slice(1, 7)}}); }
   if (step === 'av') { const r = __rcRow(RC.av, 'desc', nm); if (q == null) return skip('A line needs a quantity.');
     if (r && /^(AV Tech|AV Prestage|Delivery Fee)/.test(r.desc)) return skip('The Hub works this row out from the AV tech days; it takes no quantity.');
     if (r) return void __putMap(ctx, 'av', step, r.desc, q);
-    return void __putList(ctx, 'avCx', step, nm, keyed('avCx') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? '' : mu, quote: l.quote !== false}), {tpl: {id: 'c' + __aid().slice(1, 7)}}); }
+    return void __putList(ctx, 'avCx', step, nm, keyed('avCx') || (o => same(o.desc, nm)), withKey({desc: nm, qty: q, cost: n0(cost), mu: mu == null ? '' : mu, quote: l.quote !== false, ...(l.includes != null ? {inc: String(l.includes)} : {})}), {tpl: {id: 'c' + __aid().slice(1, 7)}}); }
   if (step === 'furniture') { if (q == null) return skip('A line needs a quantity.'); const prov = __str(l.vendor) || 'AFR';
     return void __putList(ctx, 'furn', step, nm, keyed('furn') || (o => same(o.desc, nm) && same(o.provider, prov)), withKey({desc: nm, provider: prov, qty: q, cost: n0(cost), afr: /afr/i.test(prov)})); }
   if (step === 'random-item') { if (q == null) return skip('A line needs a quantity.');

@@ -195,3 +195,9 @@
 - Glossary import: `glConflicts` holds back rows with a new item number and the name of an existing item whose number the file no longer carries; `glResolve` applies the person's pick (update, add, skip). The Hub has no separate inventory import; "update" also renumbers the inventory item in the draft. Why: never a silent duplicate.
 - Rate card review is per category (`RC_CATS`, `rcReview()`), counted from the day it was marked reviewed, else from the last publish; `rcNotify()` adds one `rates` notification per category and due date (id `rcrev-<cat>-<date>`), live set and admins only. The old `rc_review_days` setting stays in stored rate cards but is hidden.
 - Tests: `src/test/beta-workflow.test.ts`.
+
+## Rule sheets, quote lines, show kit (Dec 22 2026)
+
+- Rule sheets linked from I&D are PDFs in the private `reference` bucket, read by staff only; `installRefs` replaces the prototype's `openRef` and opens a short signed link in a tab made during the click. Why: they hold a vendor's rates, and a tab opened after a wait is blocked.
+- A locked version draws its add-line rows with `addLk` (a link that opens `lockAsk`), never hides them. Why: a hidden row read as a missing feature.
+- A Flooring or AV quote line's `inc` text becomes that line's proposal rows (`cxIncRows`); the show kit choice lives on the project timeline (`tl.kit`) and `kitNotes` gives the not-guaranteed notes to `buildProposal` and the MCP bridge. Why: one rule for the app, the proposal and Claude.
