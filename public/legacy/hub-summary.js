@@ -70,10 +70,14 @@ function wbMenuPlace(){ let m = document.getElementById('wbmenu'); if (m) m.remo
   const btn = document.querySelector(S.wbm==='sd' ? '#sumdock .sdmore' : '#hdr .moreb'); if (!btn) { S.wbm = null; return; }
   m = document.createElement('div'); m.id = 'wbmenu'; m.className = 'wbmenu'; m.setAttribute('role','menu'); m.onclick = e=>e.stopPropagation();
   m.innerHTML = wbActions().map(a=>`<button role="menuitem" class="${a.danger?'dg':''}" onclick="S.wbm=null;${a.run}">${ico(a.ic)}<span><b>${a.t}</b><small>${a.d}</small></span></button>`).join('');
-  document.body.appendChild(m); const r = btn.getBoundingClientRect(), w = m.offsetWidth;
-  m.style.top = Math.round(r.bottom + 8) + 'px'; m.style.left = Math.round(Math.max(12, Math.min(r.right - w, innerWidth - w - 12))) + 'px';
+  document.body.appendChild(m); wbMenuPosition();
   const f = m.querySelector('button'); if (f) f.focus({preventScroll:true}); }
-window.addEventListener('scroll', ()=>{ if (S.wbm) { S.wbm = null; wbMenuPlace(); render(); } }, true);
+function wbMenuPosition(){ const m = document.getElementById('wbmenu'); if (!m || !S.wbm) return;
+  const btn = document.querySelector(S.wbm==='sd' ? '#sumdock .sdmore' : '#hdr .moreb'); if (!btn) { S.wbm=null; m.remove(); return; }
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.top = Math.round(Math.max(12, Math.min(r.bottom + 8, innerHeight - h - 12))) + 'px'; m.style.left = Math.round(Math.max(12, Math.min(r.right - w, innerWidth - w - 12))) + 'px'; }
+window.addEventListener('scroll', wbMenuPosition, {passive:true, capture:true});
+window.addEventListener('resize', wbMenuPosition);
 document.addEventListener('click', ()=>{ if (S.wbm) { S.wbm = null; render(); } });
 document.addEventListener('keydown', e=>{ if (e.key==='Escape' && S.wbm) { S.wbm = null; render(); } });
 document.addEventListener('click', ()=>{ if (S.tcMenu || S.tcRowMenu) { S.tcMenu = false; S.tcRowMenu = null; render(); } });

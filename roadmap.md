@@ -1,3 +1,12 @@
+# Dec 22: Naomi’s remaining workbook controls
+
+- [x] Keep Tax on Main and shared step links usable through the form lock; keep the eye usable without changing prices.
+- [x] Flooring reset explains the lock instead of silently failing; drafts retain the original reset behavior.
+- [x] More actions follows scrolling instead of dismissing immediately, and stays within the screen.
+- [x] 352 tests pass; browser checked draft, issued and signed practice versions with saving blocked: Main links, eye on Flooring/AV/GC, locked tax messages, actions menu through scrolling/focus, Versions selection and Escape. Build OK.
+- [x] Naomi’s original More actions failure could not be reproduced here; the unconditional scroll-dismiss behavior was removed and the changed menu behavior checked.
+- [ ] Published-site and Naomi-session checks wait on publishing and her session.
+
 # Dec 22: Deal discounts and Proposal navigation
 
 - [x] Label the Deal card Discounts and explain category discounts; allow its Proposal arrow through the workbook form lock without unlocking prices.

@@ -31,12 +31,12 @@
  },
  {
   "file": "hub-app.js",
-  "bytes": 1507912,
-  "sha256_16": "f3241062be5f81f5"
+  "bytes": 1509693,
+  "sha256_16": "9bfe2edd56abfad1"
  },
  {
   "file": "hub-summary.js",
-  "bytes": 16093,
-  "sha256_16": "050873ec76595afe"
+  "bytes": 16442,
+  "sha256_16": "c08250a9af9fe249"
  }
 ]
