@@ -72,3 +72,26 @@ describe('Workbook viewing controls', () => {
     expect(menu.style.left).toBe('300px');
   });
 });
+
+describe('Fast Lane compare link', () => {
+  for (const locked of [false, true]) {
+    it(`opens Compare against the Fast Lane ballpark while form lock is ${locked}`, () => {
+      const markup = app.match(/<a[^>]*>compare<\/a>/)?.[0];
+      if (!markup) throw new Error('Missing compare link');
+      document.body.innerHTML = `<fieldset ${locked ? 'disabled' : ''}>${markup}<input></fieldset>`;
+      const link = document.querySelector('a')!;
+      const state: { cmpWith: string | null } = { cmpWith: null };
+      let target = '';
+      new Function('event', 'S', 'go', link.getAttribute('onclick')!)({ preventDefault() {} }, state, (t: string) => { target = t; });
+      expect(link.matches(':disabled')).toBe(false);
+      expect(state.cmpWith).toBe('fl');
+      expect(target).toBe('compare');
+      expect(document.querySelector('input')!.matches(':disabled')).toBe(locked);
+    });
+  }
+  it('leaves the Compare step, which holds no prices to edit, unlocked on issued versions', () => {
+    const keep = line('  const keepOpen = ');
+    expect(new Function('T', `${keep}\nreturn keepOpen;`)(['compare'])).toBe(true);
+    expect(new Function('T', `${keep}\nreturn keepOpen;`)(['main'])).toBe(false);
+  });
+});

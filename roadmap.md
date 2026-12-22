@@ -5,6 +5,7 @@
 - [x] More actions follows scrolling instead of dismissing immediately, and stays within the screen.
 - [x] 352 tests pass; browser checked draft, issued and signed practice versions with saving blocked: Main links, eye on Flooring/AV/GC, locked tax messages, actions menu through scrolling/focus, Versions selection and Escape. Build OK.
 - [x] Naomi’s original More actions failure could not be reproduced here; the unconditional scroll-dismiss behavior was removed and the changed menu behavior checked.
+- [x] Main’s Fast Lane compare link works on issued and signed versions; the Compare step and its Against picker stay usable there.
 - [ ] Published-site and Naomi-session checks wait on publishing and her session.
 
 # Dec 22: Deal discounts and Proposal navigation
