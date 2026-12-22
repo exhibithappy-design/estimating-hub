@@ -335,5 +335,5 @@
 - [x] Capacity page: hourly at :23, rebuilt after a live change, admin Refresh now
 - [x] Checked as Alex in the preview and signed out; 395 tests pass
 - [ ] Not checked: Naomi's and Liz's own sign-ins (checked by role in Alex's session; the database rules decide), the Monday job itself (first run Dec 28), the glossary-import conflict screen for a Hub-reviewed name in the browser
-- [ ] Waiting on Alex: whether Naomi should get into Data health to accept name suggestions (admins only today)
+- [x] Naomi gets Data health for proposal name suggestions only and can accept or reject them (Alex, Dec 22); checked by role in Alex's session with saving mocked, not as Naomi herself
 - [ ] One test name stays on live: "#testitemfordamages" reads "Test item (damages)" (names cannot be deleted)

@@ -169,6 +169,13 @@
       "when": 1797975412589,
       "tag": "0023_proposal_names_reviewed_in_hub",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797977209932,
+      "tag": "0024_name_reviewer_decides_name_suggestions",
+      "breakpoints": true
     }
   ]
 }
