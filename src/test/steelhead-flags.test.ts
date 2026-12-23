@@ -57,6 +57,26 @@ describe("Steelhead rows follow active Flags drawer checks", () => {
   it("does not highlight a clean row", () => {
     expect(run("flagCheck(flagItem)")).toBe(false);
   });
+  it("shows the stock notice only for positive-quantity items in this workbook", () => {
+    run("W = {id:'stock-notice-test',reviewed:{}}; SH_STOCK_HIDDEN.clear();");
+    expect(run("shStockNote({items:{lines:[flagItem]}})")).toBe("");
+    expect(run("shStockNote({items:{lines:[{...goneLine,qty:0}]}})")).toBe("");
+    expect(run("shStockNote({items:{lines:[goneLine]}}).includes('#NOT-IN-EF')")).toBe(true);
+  });
+  it("hides only the active workbook's notice without changing lines or flags", () => {
+    // The actual browser checks render; stub it here to exercise only dismissal state.
+    run("var originalRender = render; render = () => {}; W = {id:'dismiss-test',reviewed:{}}; SH_STOCK_HIDDEN.clear(); var stockBefore = JSON.stringify(stockR);");
+    expect(run("shStockNote(stockR).includes('Hide inventory notice')")).toBe(true);
+    run("shStockHide(); render = originalRender;");
+    expect(run("shStockNote(stockR)")).toBe("");
+    expect(run("JSON.stringify(stockR) === stockBefore")).toBe(true);
+    expect(run("shFlags(stockR, W).has(0)")).toBe(true);
+    run("W = {id:'other-workbook',reviewed:{}};");
+    expect(run("shStockNote(stockR).includes('Archived') || shStockNote(stockR).includes('archived')")).toBe(true);
+    run("W = {id:'dismiss-test',reviewed:{}}; var stockMode = DMODE; DMODE = DMODE==='sample'?'live':'sample';");
+    expect(run("shStockNote(stockR).includes('Hide inventory notice')")).toBe(true);
+    run("DMODE = stockMode; SH_STOCK_HIDDEN.clear();");
+  });
   it("does not highlight a reviewed flag", () => {
     expect(run("flagCheck({...flagItem,hrsReview:true},{['h'+liveSku]:true})")).toBe(false);
   });

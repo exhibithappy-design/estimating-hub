@@ -471,8 +471,11 @@ const lnArch = (l, Wb = W) => !l.hdr && !l.missing && !!l.i && efGone(l, Wb);
 const lnNone = l => !l.hdr && !l.missing && !!l.i && l.i.owned!=null && !(+l.i.owned>0);
 function shStock(R, Wb = W){ const arch = [], none = []; R.items.lines.forEach(l=>{ if (!(n0(l.qty)>0)) return; if (lnArch(l, Wb)) arch.push(l.sku); else if (lnNone(l)) none.push(l.sku); }); return {arch, none}; }
 const shSkus = L => L.slice(0,6).map(esc).join(', ') + (L.length>6?` and ${L.length-6} more`:'');
-function shStockNote(R){ const k = shStock(R), n = (L, one, many) => `${L.length} item${L.length===1?' '+one:'s '+many}`; if (!k.arch.length && !k.none.length) return '';
-  return `<div class="notice warnn sharch" role="status">${ico('alert')}<span>${k.arch.length?`<b>${n(k.arch,'is','are')} archived in ExhibitForce</b> and should not be in a design: ${shSkus(k.arch)}. Swap ${k.arch.length===1?'it':'them'}, or find out whether ${k.arch.length===1?'it':'they'} can be restored. `:''}${k.none.length?`<b>${n(k.none,'shows','show')} none owned</b>: ${shSkus(k.none)}.`:''}</span></div>`; }
+const SH_STOCK_HIDDEN = new Set();
+const shStockKey = () => `${DMODE}:${W.id}`;
+function shStockHide(){ SH_STOCK_HIDDEN.add(shStockKey()); render(); }
+function shStockNote(R){ const k = shStock(R), n = (L, one, many) => `${L.length} item${L.length===1?' '+one:'s '+many}`; if ((!k.arch.length && !k.none.length) || SH_STOCK_HIDDEN.has(shStockKey())) return '';
+  return `<div class="notice warnn sharch" role="status">${ico('alert')}<span>${k.arch.length?`<b>${n(k.arch,'is','are')} archived in ExhibitForce</b> and should not be in a design: ${shSkus(k.arch)}. Swap ${k.arch.length===1?'it':'them'}, or find out whether ${k.arch.length===1?'it':'they'} can be restored. `:''}${k.none.length?`<b>${n(k.none,'shows','show')} none owned</b>: ${shSkus(k.none)}.`:''}</span><button type="button" class="xbtn" aria-label="Hide inventory notice" title="Hide this notice" onclick="shStockHide()">${ico('x')}</button></div>`; }
 // BeMatrix 2026 US price list with hole counts, sizes and cost per panel (Naomi, Dec 23 2026): for pricing new frames when ours are out.
 const BEMATRIX_URL = 'https://sheets.zoom.us/spreadsheet/3epnNmKTQqO-zOarsj4Mcg?from=chat';
 function invMap(RC){ const m = {}; for (const i of RC.inventory){ const k = normSku(i.sku); if (!(k in m)) m[k] = i; } return m; }
