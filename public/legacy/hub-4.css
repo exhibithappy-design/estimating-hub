@@ -25,9 +25,9 @@
 
 #sumcard{position:fixed;z-index:39;width:340px;max-width:calc(100vw - 24px);color:var(--eh-ink);background:color-mix(in srgb,var(--eh-surface) 92%,transparent);
   -webkit-backdrop-filter:saturate(1.4) blur(22px);backdrop-filter:saturate(1.4) blur(22px);border:1px solid var(--eh-border);border-radius:18px;
-  box-shadow:0 24px 60px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.05);overflow:hidden;display:none;animation:fadeIn .14s ease}
+  box-shadow:0 16px 40px -14px rgba(0,0,0,.16),0 2px 6px rgba(0,0,0,.04);overflow:hidden;display:none;animation:fadeIn .14s ease}
 #sumcard.on{display:block}
-#sumcard .sch{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 12px;cursor:grab;user-select:none;touch-action:none;border-bottom:1px solid var(--eh-border-soft)}
+#sumcard .sch{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 16px;border-bottom:1px solid var(--eh-border-soft)}
 #sumcard.drag .sch{cursor:grabbing}
 #sumcard .sch .grip{width:16px;height:16px;color:var(--eh-muted);flex:0 0 auto} #sumcard .sch .grip svg{width:16px;height:16px}
 #sumcard .sch>div{flex:1;min-width:0;display:grid;line-height:1.2} #sumcard .sch b{font-size:14px;font-weight:600}
@@ -352,6 +352,11 @@ pre.code{font-size:14px}
 .nmc .nii{font-size:14px}
 .addln{font-size:14px}
 .cxinc{font-size:14px}
+.idckb{font-size:14px}
+.idckp{font-size:14px}
+.idckl small{font-size:14px}
+.idckl p{font-size:14px}
+.idckf{font-size:14px}
 .tlkit b{font-size:14px}
 .tlkit small{font-size:14px}
 .rcgh{font-size:14px}
@@ -702,5 +707,9 @@ table.fixt{min-width:940px} table.gfxtb{min-width:1040px}
 @media (max-width:480px){
 /* The price bar on a phone: the Summary button keeps its icon, so the price and the margin show in full. */
 #sumdock .sdbtn.sdsum span{display:none!important}
+}
+@media (max-width:820px){
+/* Chip labor rules check on I&D: 40 px tap targets */
+.idckb{min-height:40px;padding:0 14px} .idckx{width:40px;height:40px} .idckl li{grid-template-columns:1fr}
 }
 /* ===== end phone and tablet ===== */

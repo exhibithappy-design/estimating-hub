@@ -10,7 +10,7 @@
 IC.scmin = '<path d="M6 12h12"/>'; IC.scmax = '<rect x="5" y="5" width="14" height="14" rx="3"/>';
 const SC = {open:false, min:false, x:null, y:null};
 try { Object.assign(SC, JSON.parse(localStorage.getItem('eh-sumcard')||'{}')); } catch(e){}
-const scSave = () => { try { localStorage.setItem('eh-sumcard', JSON.stringify({open:SC.open, min:SC.min, x:SC.x, y:SC.y})); } catch(e){} };
+const scSave = () => { try { localStorage.setItem('eh-sumcard', JSON.stringify({open:SC.open})); } catch(e){} };
 let SD_BASE = null; // {key, sub, margin, withTax}
 
 function sdNums(){ if (!W || S.layer!=='wb') return null;
@@ -99,8 +99,7 @@ function sdPaint(){
   if (!SC.open) { card.classList.remove('on'); card.innerHTML = ''; return; }
   const row = (k, v, cls='', sub='') => `<div class="scr ${cls}"><span>${k}${sub?`<small>${sub}</small>`:''}</span><b>${v}</b></div>`;
   const q = n.q && n.q.use ? n.q : null;
-  const head = `<div class="sch" onpointerdown="scDrag(event)"><span class="grip">${ico('grip')}</span><div>${SC.min ? `<b>${money(n.total)}<i>${pct(n.margin)}</i></b>` : `<b>Summary</b><small>${esc(W.job.client)} &#183; ${cpre(W)}v${W.vno} &#183; ${esc(vLabel(W))}</small>`}</div>
-    <button class="scib" onclick="scMin()" aria-label="${SC.min?'Expand the summary':'Minimize the summary'}" title="${SC.min?'Expand':'Minimize'}">${ico(SC.min?'scmax':'scmin')}</button>
+  const head = `<div class="sch"><div><b>Summary</b><small>${esc(W.job.client)} &#183; ${cpre(W)}v${W.vno} &#183; ${esc(vLabel(W))}</small></div>
     <button class="scib" onclick="scToggle(false)" aria-label="Close the summary" title="Close">${ico('x')}</button></div>`;
   const tabBox = moved
     ? `<div class="sctab"><b>${esc(T[1])}</b> since you opened it<div class="scdl"><span>Price <b class="num">${sdSigned(d.price, money)}</b></span><span>Margin <b class="num">${sdPts(d.margin)}</b></span></div></div>`
@@ -117,8 +116,8 @@ function sdPaint(){
     ${row('All in total', money(n.total + n.gc), 'all')}
     <div class="scmode">${ico('deal')}<span>${sdDealLine()}</span></div>
     ${tabBox}</div>`;
-  card.className = 'on' + (SC.min ? ' min' : '');
-  card.innerHTML = head + (SC.min ? '' : body);
+  card.className = 'on';
+  card.innerHTML = head + body;
   scPlace(card);
 }
 // The bar sits over the canvas, not the sidebar, and only once the header numbers are out of view
@@ -129,21 +128,17 @@ function sdPlace(){ const dock = document.getElementById('sumdock'), sb = docume
   dock.style.left = Math.round(r.left + pl) + 'px'; dock.style.width = Math.max(0, Math.round(r.width - pl - pr)) + 'px'; dock.style.top = top + 'px';
   const blocked = document.querySelector('.mscrim,.cpwrap');
   dock.classList.toggle('on', sb.getBoundingClientRect().bottom < top && !blocked); }
+// The summary is a dropdown: it hangs under its button, the header's while that is on screen, else the sticky bar's (Alex, Dec 22 2026)
 function scPlace(card){ card = card || document.getElementById('sumcard'); if (!card || !card.classList.contains('on')) return;
-  const w = card.offsetWidth || 340, h = card.offsetHeight || 200;
-  if (SC.x == null || SC.y == null) { SC.x = window.innerWidth - w - 24; SC.y = 64; }
-  const x = Math.max(8, Math.min(SC.x, window.innerWidth - w - 8)), y = Math.max(8, Math.min(SC.y, window.innerHeight - Math.min(h, 60) - 8));
-  card.style.left = x + 'px'; card.style.top = y + 'px'; }
-function scToggle(on){ SC.open = on==null ? !SC.open : !!on; if (SC.open) SC.min = false; scSave(); render(); }
-function scMin(){ SC.min = !SC.min; scSave(); sdPaint(); }
-function scDrag(e){ if (e.button!=null && e.button!==0) return; if (e.target.closest('button')) return;
-  const card = document.getElementById('sumcard'); if (!card) return; e.preventDefault();
-  const r = card.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; card.classList.add('drag');
-  const mv = ev => { SC.x = ev.clientX - ox; SC.y = ev.clientY - oy; scPlace(card); };
-  const up = () => { card.classList.remove('drag'); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); SC.x = parseFloat(card.style.left); SC.y = parseFloat(card.style.top); scSave(); };
-  window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); }
+  const dock = document.getElementById('sumdock'), db = dock && dock.querySelector('.sdsum');
+  const vis = b => { if (!b) return null; const r = b.getBoundingClientRect(); return r.width && r.bottom > 8 && r.top < window.innerHeight ? r : null; };
+  const a = (dock && dock.classList.contains('on') && vis(db)) || vis(document.querySelector('#hdr .sumcta')) || vis(db);
+  const w = card.offsetWidth || 340, top = Math.max(8, a ? Math.round(a.bottom + 8) : 64), right = a ? a.right : window.innerWidth - 24;
+  card.style.left = Math.max(8, Math.min(Math.round(right - w), window.innerWidth - w - 8)) + 'px'; card.style.top = top + 'px';
+  const body = card.querySelector('.scb'), head = card.querySelector('.sch'); if (body) body.style.maxHeight = Math.max(160, window.innerHeight - top - (head ? head.offsetHeight : 52) - 16) + 'px'; }
+function scToggle(on){ SC.open = on==null ? !SC.open : !!on; scSave(); render(); }
 { const _render = render; render = function(){ _render(); popPlace(); document.documentElement.classList.toggle('rcopen', (!!S.rcm || S.modal==='allow' || S.modal==='advwhy') && !S.pub); sdPaint(); wbMenuPlace(); document.querySelectorAll('textarea[oninput*="growTa"]').forEach(t=>{ if (t.offsetParent) growTa(t); }); }; }
-window.addEventListener('scroll', sdPlace, {passive:true});
+window.addEventListener('scroll', ()=>{ sdPlace(); scPlace(); }, {passive:true});
 window.addEventListener('resize', ()=>{ sdPlace(); scPlace(); });
 // A collapsed or expanded sidebar changes the canvas width without a scroll
 if (window.ResizeObserver) { const ro = new ResizeObserver(()=>sdPlace()); const mw = document.querySelector('.mainwrap'); if (mw) ro.observe(mw); }

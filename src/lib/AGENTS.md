@@ -33,3 +33,9 @@
 # Capacity page refresh
 
 - `capacity-page-refresh` runs hourly at :23. Between runs `capacityCheck` (no sign-in, returns no Hub data) rebuilds only when the database's stale stamp is newer than the last rebuild: the app asks 20 seconds after its last live save, the public page asks when it opens and about once a minute while showing. `refreshCapacityNow` is the admin's Refresh now. Why: no every-minute job, and a change still shows within a minute with no app tab open.
+
+# Chip's labor rules check
+
+- `/api/labor-rules` is staff only, counts as one of the person's 60 Chip questions an hour and logs to `chip_usage` (kind `labor-rules`) without the schedule or the answer. One model call per check, read to its end.
+- The sheets' text is `labor-rules.json` in the private `reference` bucket, written by `tools/labor_rules.py` from the Union holidays 2026 PDF and the Nth Degree 2027 workbook; run the tool and upload again whenever either file is replaced. Never commit the file or paste sheet text into code. Why: they hold a vendor's rates and the repository is public.
+- Holiday dates and weekdays are worked out in code (`labor-rules-prompt.ts`) and handed to the model; `cleanReview` (`labor-rules.ts`) drops any suggested change that names a day off the schedule or a number the I&D table cannot hold. Why: the model must never be trusted with date arithmetic or with what gets applied.

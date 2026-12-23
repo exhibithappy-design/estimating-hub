@@ -17,6 +17,7 @@ import { Route as McpOverviewRouteImport } from './routes/mcp-overview'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiChipRouteImport } from './routes/api/chip'
+import { Route as ApiLaborRulesRouteImport } from './routes/api/labor-rules'
 import { Route as CapacityIndexRouteImport } from './routes/capacity.index'
 import { Route as CapacityTokenRouteImport } from './routes/capacity.$token'
 import { Route as RoomTokenRouteImport } from './routes/room.$token'
@@ -70,6 +71,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
 const ApiChipRoute = ApiChipRouteImport.update({
   id: '/api/chip',
   path: '/api/chip',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLaborRulesRoute = ApiLaborRulesRouteImport.update({
+  id: '/api/labor-rules',
+  path: '/api/labor-rules',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CapacityIndexRoute = CapacityIndexRouteImport.update({
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
+  '/api/labor-rules': typeof ApiLaborRulesRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
   '/capacity/': typeof CapacityIndexRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
+  '/api/labor-rules': typeof ApiLaborRulesRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
   '/capacity': typeof CapacityIndexRoute
@@ -198,6 +206,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/chip': typeof ApiChipRoute
+  '/api/labor-rules': typeof ApiLaborRulesRoute
   '/capacity/$token': typeof CapacityTokenRoute
   '/room/$token': typeof RoomTokenRoute
   '/capacity/': typeof CapacityIndexRoute
@@ -223,6 +232,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
+    | '/api/labor-rules'
     | '/capacity/$token'
     | '/room/$token'
     | '/capacity/'
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
+    | '/api/labor-rules'
     | '/capacity/$token'
     | '/room/$token'
     | '/capacity'
@@ -269,6 +280,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/.well-known/oauth-protected-resource'
     | '/api/chip'
+    | '/api/labor-rules'
     | '/capacity/$token'
     | '/room/$token'
     | '/capacity/'
@@ -293,6 +305,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiChipRoute: typeof ApiChipRoute
+  ApiLaborRulesRoute: typeof ApiLaborRulesRoute
   CapacityTokenRoute: typeof CapacityTokenRoute
   RoomTokenRoute: typeof RoomTokenRoute
   CapacityIndexRoute: typeof CapacityIndexRoute
@@ -364,6 +377,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chip'
       fullPath: '/api/chip'
       preLoaderRoute: typeof ApiChipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/labor-rules': {
+      id: '/api/labor-rules'
+      path: '/api/labor-rules'
+      fullPath: '/api/labor-rules'
+      preLoaderRoute: typeof ApiLaborRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/capacity/': {
@@ -470,6 +490,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiChipRoute: ApiChipRoute,
+  ApiLaborRulesRoute: ApiLaborRulesRoute,
   CapacityTokenRoute: CapacityTokenRoute,
   RoomTokenRoute: RoomTokenRoute,
   CapacityIndexRoute: CapacityIndexRoute,

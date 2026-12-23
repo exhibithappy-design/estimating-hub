@@ -124,23 +124,23 @@ textarea.in.tldesc{font-size:13px;resize:none;min-height:38px;height:38px;overfl
    Tokens are --vx-*; each has a light and a dark value. In dual mode the sidebar takes the dark values. */
 html.ehx:not(.authon){--eh-canvas:#e9e9e9;--eh-muted:#646464;
   --vx-glow:#ffffff;--vx-deep:#cfcfcf;--vx-line:#1a1a1a1a;--vx-soft:#1a1a1a0d;--vx-glass:#ffffffb8;--vx-panel:#ffffffe6;--vx-rim:#ffffff;--vx-edge:#1a1a1a12;
-  --vx-sh1:#0000000a;--vx-sh2:#00000038;--vx-raised:linear-gradient(#ffffff,#ffffff);--vx-r1:#1a1a1a12;--vx-r2:#ffffff;--vx-r3:transparent;--vx-r4:transparent;--vx-r5:#0000002e;
+  --vx-sh1:#0000000a;--vx-sh2:#0000001c;--vx-raised:linear-gradient(#ffffff,#ffffff);--vx-r1:#1a1a1a12;--vx-r2:#ffffff;--vx-r3:transparent;--vx-r4:transparent;--vx-r5:#0000001f;
   --vx-well:#1a1a1a0d;--vx-w1:#0000000f;--vx-w2:transparent;--vx-pop:#ffffffe8;--vx-field:#ffffff;--vx-solid:#ffffff}
 html.ehx:not(.authon)[data-eh="dark"],html.ehx:not(.authon)[data-eh="dual"] .side{--eh-canvas:#121212;--eh-ink:#fafafa;--eh-muted:#a8a8a8;
   --vx-glow:#333333;--vx-deep:#000000;--vx-line:#ffffff1c;--vx-soft:#ffffff12;--vx-glass:#080808e6;--vx-panel:#1a1a1ae0;--vx-rim:#ffffff24;--vx-edge:#ffffff14;
-  --vx-sh1:#0000004d;--vx-sh2:#000000d9;--vx-raised:linear-gradient(#303030,#161616);--vx-r1:#00000073;--vx-r2:#ffffff30;--vx-r3:#ffffff1f;--vx-r4:#00000080;--vx-r5:#000000e6;
+  --vx-sh1:#00000033;--vx-sh2:#0000008c;--vx-raised:linear-gradient(#303030,#161616);--vx-r1:#00000073;--vx-r2:#ffffff30;--vx-r3:#ffffff1f;--vx-r4:#00000080;--vx-r5:#00000099;
   --vx-well:#00000085;--vx-w1:#00000099;--vx-w2:#000000b3;--vx-pop:#1c1c1ce8;--vx-field:#1f1f1f;--vx-solid:#1a1a1a}
 @media (prefers-color-scheme:dark){html.ehx:not(.authon)[data-eh="system"]{--eh-canvas:#121212;--eh-ink:#fafafa;--eh-muted:#a8a8a8;
   --vx-glow:#333333;--vx-deep:#000000;--vx-line:#ffffff1c;--vx-soft:#ffffff12;--vx-glass:#080808e6;--vx-panel:#1a1a1ae0;--vx-rim:#ffffff24;--vx-edge:#ffffff14;
-  --vx-sh1:#0000004d;--vx-sh2:#000000d9;--vx-raised:linear-gradient(#303030,#161616);--vx-r1:#00000073;--vx-r2:#ffffff30;--vx-r3:#ffffff1f;--vx-r4:#00000080;--vx-r5:#000000e6;
+  --vx-sh1:#00000033;--vx-sh2:#0000008c;--vx-raised:linear-gradient(#303030,#161616);--vx-r1:#00000073;--vx-r2:#ffffff30;--vx-r3:#ffffff1f;--vx-r4:#00000080;--vx-r5:#00000099;
   --vx-well:#00000085;--vx-w1:#00000099;--vx-w2:#000000b3;--vx-pop:#1c1c1ce8;--vx-field:#1f1f1f;--vx-solid:#1a1a1a}}
 html.ehx:not(.authon),html.ehx:not(.authon) .side{
-  --vx-panel-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 24px 48px -24px var(--vx-sh2);
-  --vx-lift-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 28px 44px -24px var(--vx-sh2);
+  --vx-panel-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 16px 36px -22px var(--vx-sh2);
+  --vx-lift-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 20px 40px -22px var(--vx-sh2);
   --vx-raised-shadow:0 0 0 1px var(--vx-r1),inset 0 1px 0 var(--vx-r2),inset 0 10px 14px -10px var(--vx-r3),inset 0 -1px 0 var(--vx-r4),0 2px 8px -1px var(--vx-r5);
   --vx-well-shadow:inset 0 1px 2px var(--vx-w1),inset 0 3px 8px var(--vx-w2);
-  --vx-pop-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 60px 120px -30px #000000cc;
-  --vx-menu-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 24px 48px -20px #00000059;
+  --vx-pop-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 36px 80px -32px #00000073;
+  --vx-menu-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 16px 36px -18px #00000038;
   --vx-ease:cubic-bezier(.2,.8,.2,1)}
 /* the proposal preview inside the Hub keeps the prototype's own colours */
 html.ehx:not(.authon) .cpwrap{--eh-canvas:#fafafa;--eh-muted:#737373}

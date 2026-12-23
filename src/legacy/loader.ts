@@ -8,6 +8,7 @@ import { installFeedbackShots } from "./feedback-shots";
 import { installChipHistory } from "./chip-history";
 import { installPush } from "./push";
 import { installBamboo } from "./bamboo";
+import { installLaborRules } from "./labor-rules";
 import { installExhibitForce } from "./exhibitforce";
 import { installGaps } from "./gaps";
 import { installActivity } from "./activity";
@@ -164,6 +165,8 @@ async function start(): Promise<void> {
   if (hasSession()) installPush();
   // "Last synced" and an admin's "Sync now" in the Out of office window.
   if (hasSession()) installBamboo();
+  // "Check with Chip" on the I&D step.
+  if (hasSession()) installLaborRules();
   // Inventory "Sync now", reviewed proposal names, and the capacity page's "Refresh now".
   if (hasSession()) installExhibitForce();
   if (hasSession()) installGaps();

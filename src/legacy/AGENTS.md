@@ -216,3 +216,8 @@
 
 - The Hub's glass-panel look is one marked block, `EH-POLISH START` to `EH-POLISH END`, at the end of `public/legacy/hub-3.css`; every selector starts with `html.ehx:not(.authon)` or `:where(.ehx:not(.authon))`, and `render()` in `hub-app.js` sets `ehx`. Why: public pages replace `render()`, so the sign-in screen, capacity page and proposal rooms never get it, and `hub-4.css` phone rules still win.
 - That block sets colour, radius, shadow, blur and hover transform only, never a size, spacing or position; tested in `src/test/visual-finish.test.ts`. Why: Alex's rule is that nothing moves.
+
+## Summary dropdown and Chip's labor rules check (Dec 22 2026)
+
+- The workbook Summary (`#sumcard`, `scPlace` in `hub-summary.js`) is a dropdown: right-aligned 8 px under the header's Summary button, or the sticky bar's once that shows, re-placed on scroll and resize; no drag, grip or minimize, and only `open` is kept in `eh-sumcard`. Why: Alex found a panel that lands anywhere messy.
+- "Check with Chip" on I&D (`idCheck`, `idCheckCard`, `idApply` in `hub-app.js`) asks `window.EH_rules` (`labor-rules.ts`), which calls `/api/labor-rules`. The answer lives in `S.idchk` only, never on the version; a day changes only through Apply, which is refused when that day changed since the check and opens `lockAsk` on a locked version. Its controls are links (`idAct`), because buttons inside the locked fieldset cannot be pressed. Tested in `src/test/labor-rules.test.ts`.

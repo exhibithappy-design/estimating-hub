@@ -33,3 +33,7 @@ table.fixt{min-width:940px} table.gfxtb{min-width:1040px}
 /* The price bar on a phone: the Summary button keeps its icon, so the price and the margin show in full. */
 #sumdock .sdbtn.sdsum span{display:none!important}
 }
+@media (max-width:820px){
+/* Chip labor rules check on I&D: 40 px tap targets */
+.idckb{min-height:40px;padding:0 14px} .idckx{width:40px;height:40px} .idckl li{grid-template-columns:1fr}
+}

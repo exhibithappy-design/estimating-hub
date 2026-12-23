@@ -1618,6 +1618,15 @@ tr.custom td{background:var(--eh-surface)} .cxn{font-weight:500}
 .addln.lk{opacity:.6;text-decoration:none}
 .cxinc{display:block;margin-top:4px;font-size:12px;line-height:1.35}
 .idrefs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--eh-border)}
+/* Chip's labor rules check on I&D (Dec 22 2026) */
+.idrefs>.mut{flex:1 1 150px;min-width:0}
+.idckb{display:inline-flex;align-items:center;gap:6px;flex:none;padding:6px 12px;border:1px solid var(--eh-border-strong);border-radius:99px;background:var(--eh-surface);color:var(--eh-ink);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.idckb svg{width:14px;height:14px;color:var(--eh-pink)} .idckb:hover{background:var(--eh-surface-2)} .idckb:focus-visible{outline:2px solid var(--eh-pink);outline-offset:2px} .idckb.busy{opacity:.55;pointer-events:none}
+.idck{margin:0 0 16px;padding:14px 16px} .idck .tlch .tag{margin-left:2px} .idckx{margin-left:auto;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:var(--eh-muted)} .idck .tlch .idckx svg{width:15px;height:15px;color:currentColor} .idckx:hover{background:var(--eh-surface-3);color:var(--eh-ink)}
+.idckp{margin:8px 0 0;font-size:13.5px;line-height:1.5;max-width:110ch} .idckst{color:var(--eh-warn-ink);font-weight:500} .idckn{margin:12px 0 0}
+.idckl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px} .idckl li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border-radius:12px;background:var(--eh-surface);border:1px solid var(--eh-border-soft)}
+.idckl li>.tag{justify-self:start;margin-top:1px} .idckl b{font-size:14px;font-weight:600} .idckl small{display:block;margin-top:2px;font-size:12px;color:var(--eh-muted)} .idckl p{margin:6px 0 0;font-size:13.5px;line-height:1.5;max-width:100ch;color:var(--eh-ink-soft)}
+.idckf{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--eh-border-soft);font-size:13px} .idckf>span:first-child{flex:1;min-width:240px} .idckgo{flex:none;text-decoration:none}
 .tlkit{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;margin-top:14px;padding:10px 14px;border:1px solid var(--eh-border);border-radius:12px}
 .tlkit>span:first-child{display:grid;gap:1px;line-height:1.3;min-width:0;flex:1 1 320px}
 .tlkit b{font-size:13px}.tlkit small{font-size:11.5px}

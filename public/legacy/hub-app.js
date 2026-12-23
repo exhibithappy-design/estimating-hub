@@ -1262,6 +1262,39 @@ const rcLink = (t, label) => `<a class="linkbtn" href="#" role="button" onclick=
 const REF_DOCS = {'union-holidays-2026':'Union holidays 2026', 'nth-degree-selling-conditions-2027':'Nth Degree selling conditions 2027'};
 function openRef(k){ toast('This sheet opens once you are signed in.'); }
 const refLink = k => `<a class="linkbtn" href="#" role="button" onclick="event.preventDefault();openRef('${k}')" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${REF_DOCS[k]}</a>`;
+// Chip's labor rules check on I&D (Alex, Dec 22 2026): Chip reads the two sheets above against the schedule and lists what it finds. Nothing on a day changes until the person presses Apply; the answer is kept on screen only, never saved with the version.
+const idSig = sched => JSON.stringify(sched.map(d=>[d.kind, d.date||'', +d.stP||0, +d.stH||0, +d.otP||0, +d.otH||0]));
+const idDayOf = d => ({kind:d.kind, date:d.date||'', stP:+d.stP||0, stH:+d.stH||0, otP:+d.otP||0, otH:+d.otH||0});
+const idAct = (cls, fn, html, attr='') => `<a class="${cls}" href="#" role="button" ${attr} onclick="event.preventDefault();${fn}" onkeydown="if(event.key===' '){event.preventDefault();this.click()}">${html}</a>`;
+function idCheck(){ const ask = window.EH_rules; if (!ask) { toast('Chip checks the labor rules once you are signed in.'); return; }
+  if (S.idchk && S.idchk.busy && S.idchk.wid===W.id) return;
+  const R = compute(), r = R.id.rates, days = R.sched.map(idDayOf), k = {wid:W.id, sig:idSig(R.sched), days, busy:true}; S.idchk = k; render();
+  ask.check({city:W.job.city||'', venue:W.job.venue||'', rateCity:r.city||'', st:+r.st||0, ot:+r.ot||0, taxPct:+R.id.taxP||0, days})
+    .then(res=>{ if (S.idchk!==k) return; k.busy = false; k.res = res; render(); },
+      e=>{ if (S.idchk!==k) return; k.busy = false; k.err = (e && e.message) || 'Chip could not check the labor rules. Try again in a minute.'; render(); }); }
+// A suggested change is offered only while that day still reads as it did when Chip looked at it
+function idFixOk(k, f, sched){ const d = f.day && sched[f.day-1], was = f.day && k.days[f.day-1]; return !!(f.fix && !f.done && d && was && idSig([d])===idSig([was])); }
+function idApply(i){ const k = S.idchk, f = k && k.res && k.res.findings[i]; if (!f) return; if (lock()) { lockAsk(); return; }
+  const R = compute(); if (!idFixOk(k, f, R.sched)) return; if (!W.idd.days) W.idd.days = clone(R.sched);
+  const d = W.idd.days[f.day-1]; ['stP','stH','otP','otH'].forEach(x=>{ d[x] = f.fix[x]; }); f.done = true; k.days[f.day-1] = idDayOf(d); k.sig = idSig(W.idd.days);
+  commit(); toast(`Day ${f.day} changed.`); }
+function idCheckCard(R){ const k = S.idchk; if (!k || k.wid!==W.id) return '';
+  const hrs = n => (+n).toFixed(2).replace(/\.?0+$/,''), side = (p, h) => p*h ? `${hrs(p)} x ${hrs(h)} hrs` : 'none', ph = d => d.stP*d.stH + d.otP*d.otH;
+  const head = `<div class="tlch">${ico('spark')} <b>Chip's read on the labor rules</b>${k.res?'<span class="tag check">Unverified</span>':''}${idAct('idckx', 'S.idchk=null;render()', ico('x'), 'aria-label="Close Chip\'s read" title="Close"')}</div>`;
+  if (k.busy) return `<div class="tlchip idck" role="status"><div class="tlch">${ico('spark')} <b>Chip's read on the labor rules</b></div><p class="idckp"><span class="spin"></span>Reading ${REF_DOCS['union-holidays-2026']} and ${REF_DOCS['nth-degree-selling-conditions-2027']} for ${esc(W.job.city||'this show')}. This takes up to a minute.</p></div>`;
+  if (k.err) return `<div class="tlchip idck" role="status">${head}<p class="idckp">${esc(k.err)} ${idAct('linkbtn', 'idCheck()', 'Try again')}</p></div>`;
+  const res = k.res, stale = k.sig !== idSig(R.sched), F = res.findings || [];
+  const item = (f, i) => { const d = f.day ? R.sched[f.day-1] : null, was = f.day ? k.days[f.day-1] : null;
+    const when = d ? `Day ${f.day}${d.date?` &#183; ${new Date(d.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long', month:'short', day:'numeric'})}`:''} &#183; ${esc(d.kind)}` : 'Whole job';
+    const fix = !f.fix || !was ? '' : f.done ? `<div class="idckf"><span class="tag synced">Applied to day ${f.day}</span></div>`
+      : idFixOk(k, f, R.sched) ? `<div class="idckf"><span>Straight time ${side(was.stP, was.stH)} &rarr; <b>${side(f.fix.stP, f.fix.stH)}</b> &#183; Overtime ${side(was.otP, was.otH)} &rarr; <b>${side(f.fix.otP, f.fix.otH)}</b> <span class="mut">(${ph(was).toFixed(1)} &rarr; ${ph(f.fix).toFixed(1)} person-hrs)</span></span>${idAct('btn sm idckgo', `idApply(${i})`, `Apply to day ${f.day}`)}</div>`
+      : `<div class="idckf"><span class="mut">Day ${f.day} changed since this check, so the suggested change is no longer offered.</span></div>`;
+    return `<li class="${f.level==='flag'?'flag':'note'}"><span class="tag ${f.level==='flag'?'pk':''}">${f.level==='flag'?'Flag':'Note'}</span><div><b>${esc(f.title)}</b><small>${when}</small><p>${esc(f.detail)}</p>${f.source?`<small>From ${esc(f.source)}</small>`:''}${fix}</div></li>`; };
+  return `<div class="tlchip idck" role="status">${head}
+    <p class="idckp">${esc(res.summary || (F.length ? 'Here is what the two sheets say about this schedule.' : 'Nothing in the two sheets changes this schedule.'))} <span class="mut">${res.city ? `Rules read for ${esc(res.city)}.` : 'This city is not in the sheets.'}</span></p>
+    ${stale ? `<p class="idckp idckst">The schedule changed since this check. ${idAct('linkbtn', 'idCheck()', 'Check again')}</p>` : ''}
+    ${F.length ? `<ul class="idckl">${F.map(item).join('')}</ul>` : ''}
+    <p class="idckn mut sm">Chip read ${REF_DOCS['union-holidays-2026']} and ${REF_DOCS['nth-degree-selling-conditions-2027']} for you. Open the sheet for anything it flags before you issue.</p></div>`; }
 function openRc(t){ if (t) S.rtab = t; S.rq = ''; if (S.layer==='wb' && W) { S.drawer = null; S.rcm = 'master'; render(); } else home('rates'); }
 
 // ---------- signed-in user, the same footer card as the Hub ----------
@@ -2129,7 +2162,8 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
     <div><div class="lbl lblpen">${esc(r.city)} rates${lock()?'':`<button class="icon-btn pen" onclick="S.cityp=true;render()" title="Edit ${esc(r.city)} rates" aria-label="Edit ${esc(r.city)} I&amp;D rates">${ico('pencil')}</button>`}</div><b class="${r.job?'pk-t':''}">${money(r.st)} ST &#183; ${money(r.ot)} OT</b>${r.job?'<div class="mut sm">Changed for this job</div>':''}</div>
   </div>
   <div class="toolbar"><span title="A judgment call, not a formula: dense, intricate builds like Cox, myQ, double decks, or heavy client product. Adds to install hours.">${wC('idd.complex', W.idd.complex, `Complex build (+${pct(gv(R.RC,'complex_uplift'))} install)`)}</span><span class="lbl">Booth sq ft for install hrs</span><span class="w100">${wO('idd.sqft', W.idd.sqft??'', String(R.sqft))}</span><span class="lbl">Genie days</span><span class="w80">${wN('idd.genie', W.idd.genie)}</span><span class="lbl" title="Applies to install, show run, and Genie lines. Dismantle is never taxed.">Labor tax %</span><span class="w80">${cellN('idd.tax', W.idd.tax??'', `setW('idd.tax', this.value, 'o')`, String(R.id.cityTax||0))}</span>${W.idd.tax!=null&&W.idd.tax!==''&&R.id.cityTax?`<button class="linkbtn sm" onclick="setW('idd.tax','','o')" title="Use the ${esc(r.city)} rate on the rate card">City rate</button>`:''}<span class="tgrp"><span class="lbl">Rates</span><span class="w180">${selIn('idd.city', W.idd.city||'', [['',`From show city (${R.city.id})`], ...R.RC.id_rates.map(r=>[r.city, r.city])], `setW('idd.city', this.value||null, 't')`)}</span></span></div>
-  <div class="idrefs"><span class="lbl">Labor rules</span>${Object.keys(REF_DOCS).map(refLink).join('')}<span class="mut sm">Holidays by city, and when overtime starts.</span></div></div>
+  <div class="idrefs"><span class="lbl">Labor rules</span>${Object.keys(REF_DOCS).map(refLink).join('')}<span class="mut sm">Holidays by city, and when overtime starts.</span>${idAct('idckb'+(S.idchk&&S.idchk.busy&&S.idchk.wid===W.id?' busy':''), 'idCheck()', `${ico('spark')}<span>Check with Chip</span>`, 'title="Chip reads both sheets against this schedule and lists what to look at"')}</div></div>
+  ${idCheckCard(R)}
   <div class="tw"><table><thead><tr><th>Day</th><th>Type</th><th>Date</th><th>ST people</th><th>ST hrs</th><th>OT people</th><th>OT hrs</th><th class="r">Person-hrs</th><th class="r">Cost</th><th title="Install and show run are taxed. Dismantle never is.">Taxed</th><th></th></tr></thead><tbody>
     ${R.sched.map((d,i)=>{ const st=(+d.stP||0)*(+d.stH||0), ot=(+d.otP||0)*(+d.otH||0); const dw = d.date ? new Date(d.date+'T12:00:00') : null, wk = !!dw && (dw.getDay()===0 || dw.getDay()===6), dlab = dw ? dw.toLocaleDateString('en-US',{weekday:'long'}) : 'No date'; return `<tr class="${wk?'idwk':''}"><td class="mut">${i+1}</td>
       <td class="w130">${selIn('day.'+i+'.kind', d.kind, ['Install','Show run','Dismantle'], `setDay(${i},'kind',this.value)`)}</td>
