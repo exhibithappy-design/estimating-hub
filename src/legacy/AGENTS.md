@@ -211,3 +211,8 @@
 - `eh-ef-sync` holds the last sync's `sync_state` doc for `invBar()` and Data health's "From ExhibitForce"; `eh-cap-at` holds when the capacity pages were last made. `src/legacy/exhibitforce.ts` installs `window.EH_ef` and `window.EH_cap`.
 - The monthly "Inventory refresh" reminder, `setInvAt` and the `eh-inv-at` setting are gone; the old settings row is left where it is.
 - Data health access is `dhRole()` in `hub-app.js`: `all` for admins, `names` for the name reviewer (Naomi Maggio), else none; `dhMay(g)` decides who may decide a report and `dhNameGap(g)` is a proposal name suggestion (`rc_table = glossary`, `field = name`). The `names` page is the queue alone; every accepted name, an admin's too, goes through `pnSet` to `proposal_names` (live only) and never touches `RCS`. The `data_gaps` read and update policies carry the same rule with `is_name_reviewer()`. Tested in `src/test/data-health-names.test.ts`. Why: Naomi is not an admin and may not save a rate card.
+
+## Visual finish (Dec 22)
+
+- The Hub's glass-panel look is one marked block, `EH-POLISH START` to `EH-POLISH END`, at the end of `public/legacy/hub-3.css`; every selector starts with `html.ehx:not(.authon)` or `:where(.ehx:not(.authon))`, and `render()` in `hub-app.js` sets `ehx`. Why: public pages replace `render()`, so the sign-in screen, capacity page and proposal rooms never get it, and `hub-4.css` phone rules still win.
+- That block sets colour, radius, shadow, blur and hover transform only, never a size, spacing or position; tested in `src/test/visual-finish.test.ts`. Why: Alex's rule is that nothing moves.

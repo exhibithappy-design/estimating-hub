@@ -7713,7 +7713,7 @@ let PREV_LAYERS = new Set(), PREV_PAGE = null;
 function render(){
   const SK = {}; document.querySelectorAll('[data-sk]').forEach(el=>{ SK[el.dataset.sk] = [el.scrollTop, el.scrollLeft]; });
   const ae = document.activeElement; const fk = ae && ae.dataset ? ae.dataset.k : null; const selS = ae && 'selectionStart' in ae ? [ae.selectionStart, ae.selectionEnd] : null;
-  document.documentElement.setAttribute('data-eh', UI.theme);
+  document.documentElement.setAttribute('data-eh', UI.theme); document.documentElement.classList.add('ehx');
   document.documentElement.classList.toggle('ehsettings', S.layer==='home' && S.page==='settings');
   if (S.layer==='wb' && (!W || !projOf(W))) { const page = S.page; S.layer='home'; S.dataMissing=true; try { renderHome(); document.getElementById('tbar').innerHTML=tbar(); enhance(); timeSync(); } finally { S.layer='wb'; S.page=page; delete S.dataMissing; } return; }
   if (S.layer==='home') renderHome(); else renderWb();

@@ -118,3 +118,104 @@ textarea.in.tldesc{font-size:13px;resize:none;min-height:38px;height:38px;overfl
 .tlrn{margin-top:10px;background:#fff;border:1px solid #f1d3df;border-radius:8px;padding:9px 12px;font-size:13px;color:#454545;line-height:1.5} .tlrn b{color:#ff0069}
 .tlc .tlown{font-weight:700}
 @media (max-width:640px){.tlc{grid-template-columns:1fr auto} .tlc .tlb{grid-column:1 / -1;grid-row:2} .tlhead{flex-direction:column}}
+/* ==== EH-POLISH START ====
+   Visual finish for the signed-in Hub only (Alex, Dec 22 2026): floating glass sidebar, layered panels, soft lighting.
+   Styling only: no sizes, spacing or structure change here. Every rule sits under html.ehx:not(.authon), which render() sets, and the sign-in screen (html.authon) is left out, so it, the public capacity page, proposal rooms and proposal PDFs never get it.
+   Tokens are --vx-*; each has a light and a dark value. In dual mode the sidebar takes the dark values. */
+html.ehx:not(.authon){--eh-canvas:#e9e9e9;--eh-muted:#646464;
+  --vx-glow:#ffffff;--vx-deep:#cfcfcf;--vx-line:#1a1a1a1a;--vx-soft:#1a1a1a0d;--vx-glass:#ffffffb8;--vx-panel:#ffffffe6;--vx-rim:#ffffff;--vx-edge:#1a1a1a12;
+  --vx-sh1:#0000000a;--vx-sh2:#00000038;--vx-raised:linear-gradient(#ffffff,#ffffff);--vx-r1:#1a1a1a12;--vx-r2:#ffffff;--vx-r3:transparent;--vx-r4:transparent;--vx-r5:#0000002e;
+  --vx-well:#1a1a1a0d;--vx-w1:#0000000f;--vx-w2:transparent;--vx-pop:#ffffffe8;--vx-field:#ffffff;--vx-solid:#ffffff}
+html.ehx:not(.authon)[data-eh="dark"],html.ehx:not(.authon)[data-eh="dual"] .side{--eh-canvas:#121212;--eh-ink:#fafafa;--eh-muted:#a8a8a8;
+  --vx-glow:#333333;--vx-deep:#000000;--vx-line:#ffffff1c;--vx-soft:#ffffff12;--vx-glass:#080808e6;--vx-panel:#1a1a1ae0;--vx-rim:#ffffff24;--vx-edge:#ffffff14;
+  --vx-sh1:#0000004d;--vx-sh2:#000000d9;--vx-raised:linear-gradient(#303030,#161616);--vx-r1:#00000073;--vx-r2:#ffffff30;--vx-r3:#ffffff1f;--vx-r4:#00000080;--vx-r5:#000000e6;
+  --vx-well:#00000085;--vx-w1:#00000099;--vx-w2:#000000b3;--vx-pop:#1c1c1ce8;--vx-field:#1f1f1f;--vx-solid:#1a1a1a}
+@media (prefers-color-scheme:dark){html.ehx:not(.authon)[data-eh="system"]{--eh-canvas:#121212;--eh-ink:#fafafa;--eh-muted:#a8a8a8;
+  --vx-glow:#333333;--vx-deep:#000000;--vx-line:#ffffff1c;--vx-soft:#ffffff12;--vx-glass:#080808e6;--vx-panel:#1a1a1ae0;--vx-rim:#ffffff24;--vx-edge:#ffffff14;
+  --vx-sh1:#0000004d;--vx-sh2:#000000d9;--vx-raised:linear-gradient(#303030,#161616);--vx-r1:#00000073;--vx-r2:#ffffff30;--vx-r3:#ffffff1f;--vx-r4:#00000080;--vx-r5:#000000e6;
+  --vx-well:#00000085;--vx-w1:#00000099;--vx-w2:#000000b3;--vx-pop:#1c1c1ce8;--vx-field:#1f1f1f;--vx-solid:#1a1a1a}}
+html.ehx:not(.authon),html.ehx:not(.authon) .side{
+  --vx-panel-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 24px 48px -24px var(--vx-sh2);
+  --vx-lift-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 28px 44px -24px var(--vx-sh2);
+  --vx-raised-shadow:0 0 0 1px var(--vx-r1),inset 0 1px 0 var(--vx-r2),inset 0 10px 14px -10px var(--vx-r3),inset 0 -1px 0 var(--vx-r4),0 2px 8px -1px var(--vx-r5);
+  --vx-well-shadow:inset 0 1px 2px var(--vx-w1),inset 0 3px 8px var(--vx-w2);
+  --vx-pop-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 60px 120px -30px #000000cc;
+  --vx-menu-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim),0 2px 4px var(--vx-sh1),0 24px 48px -20px #00000059;
+  --vx-ease:cubic-bezier(.2,.8,.2,1)}
+/* the proposal preview inside the Hub keeps the prototype's own colours */
+html.ehx:not(.authon) .cpwrap{--eh-canvas:#fafafa;--eh-muted:#737373}
+html.ehx:not(.authon)[data-eh="dark"] .cpwrap{--eh-canvas:#121212;--eh-ink:#f2f2f2;--eh-muted:#999999}
+@media (prefers-color-scheme:dark){html.ehx:not(.authon)[data-eh="system"] .cpwrap{--eh-canvas:#121212;--eh-ink:#f2f2f2;--eh-muted:#999999}}
+
+/* canvas: two soft lights fixed behind everything */
+html.ehx:not(.authon) body{background:transparent}
+html.ehx:not(.authon) body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(90vw 80vh at 12% -10%,var(--vx-glow),transparent 70%),radial-gradient(80vw 90vh at 100% 110%,var(--vx-deep),transparent 70%)}
+
+/* sidebar: floating glass */
+:where(.ehx:not(.authon)) .side{border-radius:24px;border-color:transparent;background:var(--vx-glass);box-shadow:var(--vx-panel-shadow);backdrop-filter:blur(28px) grayscale(1)}
+:where(.ehx:not(.authon)) .nav button{border-radius:14px}
+:where(.ehx:not(.authon)) .nav button:hover{background:var(--vx-soft)}
+:where(.ehx:not(.authon)) .nav button.active{background:var(--vx-raised);box-shadow:var(--vx-raised-shadow);color:var(--eh-sidebar-strong);font-weight:500}
+:where(.ehx:not(.authon)) .nav button.active::before{content:none}
+:where(.ehx:not(.authon)) .sjob{background:var(--vx-soft)}
+:where(.ehx:not(.authon)) .theme-pill{background:var(--vx-well);box-shadow:var(--vx-well-shadow)}
+:where(.ehx:not(.authon)) .theme-pill button.active{background:var(--vx-raised);box-shadow:var(--vx-raised-shadow)}
+:where(.ehx:not(.authon)) .side-toggle{border-radius:50%} :where(.ehx:not(.authon)) .side-toggle:hover{background:var(--vx-soft)}
+
+/* panels: page-level sections 28px, cards inside them 22px, small tiles 16px. Tables stay opaque. */
+:where(.ehx:not(.authon)) :is(.card,.jobbar,.qboard,.qgrp,.ask){background:var(--vx-panel);border-color:transparent;border-radius:28px;box-shadow:var(--vx-panel-shadow)}
+:where(.ehx:not(.authon)) .tw{border-color:transparent;border-radius:28px;box-shadow:var(--vx-panel-shadow)}
+:where(.ehx:not(.authon)) .card.edge{border-color:transparent}
+:where(.ehx:not(.authon)) :is(.card,.tw,.jobbar,.qboard,.qgrp,.modal,.drawer) :is(.card,.tw,.qg,.qcm,.propts,.ppsubs,.sgate,.dropzone,.psadv,.exi,.ver){border-radius:22px}
+:where(.ehx:not(.authon)) :is(.card,.jobbar,.qboard,.qgrp,.modal,.drawer) .card{box-shadow:0 0 0 1px var(--vx-edge),inset 0 1px 0 0 var(--vx-rim)}
+:where(.ehx:not(.authon)) .sumbar{box-shadow:var(--vx-panel-shadow);border-color:transparent}
+:where(.ehx:not(.authon)) .sumbar.static{border-radius:22px}
+:where(.ehx:not(.authon)) :is(.qtile,.dhtile){background:var(--vx-soft);border-color:transparent;border-radius:16px;box-shadow:none;
+  transition:transform 250ms var(--vx-ease),box-shadow 250ms var(--vx-ease),background 250ms var(--vx-ease)}
+:where(.ehx:not(.authon)) :is(.qtile,.dhtile):hover{transform:translateY(-3px);background:var(--vx-panel);box-shadow:var(--vx-lift-shadow)}
+:where(.ehx:not(.authon)) .dhtile.on{background:var(--vx-raised);box-shadow:var(--vx-raised-shadow);border-color:transparent}
+:where(.ehx:not(.authon)) .dhcats button{background:var(--vx-soft);border-color:transparent} :where(.ehx:not(.authon)) .dhcats button.on{background:var(--vx-raised);color:var(--eh-ink);box-shadow:var(--vx-raised-shadow)}
+:where(.ehx:not(.authon)) .qtile.on{background:var(--vx-raised);box-shadow:var(--vx-raised-shadow);border-color:transparent}
+:where(.ehx:not(.authon)) .sdk{border-radius:16px}
+:where(.ehx:not(.authon)) :is(button.card,a.card,.card[onclick]){transition:transform 250ms var(--vx-ease),box-shadow 250ms var(--vx-ease)}
+:where(.ehx:not(.authon)) :is(button.card,a.card,.card[onclick]):hover{transform:translateY(-3px);box-shadow:var(--vx-lift-shadow)}
+
+/* segmented controls, tabs, chips: recessed track, raised selection, monochrome */
+:where(.ehx:not(.authon)) .seg{background:var(--vx-well);border-color:transparent;box-shadow:var(--vx-well-shadow)}
+:where(.ehx:not(.authon)) .seg button.on{background:var(--vx-raised);color:var(--eh-ink);box-shadow:var(--vx-raised-shadow)}
+:where(.ehx:not(.authon)) .setnav button{border-radius:14px} :where(.ehx:not(.authon)) .setnav button:hover{background:var(--vx-soft)}
+:where(.ehx:not(.authon)) .setnav button.on{background:var(--vx-raised);box-shadow:var(--vx-raised-shadow)}
+:where(.ehx:not(.authon)) :is(.invc,.invs){border-radius:14px} :where(.ehx:not(.authon)) :is(.invc,.invs):hover{background:var(--vx-soft)}
+:where(.ehx:not(.authon)) .invc.on{background:var(--vx-raised);color:var(--eh-ink);box-shadow:var(--vx-raised-shadow)}
+:where(.ehx:not(.authon)) .invf{background:var(--vx-soft);border-color:transparent} :where(.ehx:not(.authon)) .invf:hover{border-color:var(--vx-line)}
+:where(.ehx:not(.authon)) .invf.on{background:var(--vx-raised);color:var(--eh-ink);border-color:transparent;box-shadow:var(--vx-raised-shadow)}
+
+:where(.ehx:not(.authon)) :is(.rcgh,.rcgt){border-radius:14px} :where(.ehx:not(.authon)) :is(.rcgh,.rcgt):hover{background:var(--vx-soft)}
+:where(.ehx:not(.authon)) .rcg.cur .rcgh{color:var(--eh-ink)}
+:where(.ehx:not(.authon)) .rcgt.on{background:var(--vx-raised);color:var(--eh-ink);box-shadow:var(--vx-raised-shadow)}
+
+/* inputs and dropdowns */
+:where(.ehx:not(.authon)) :is(input.in,select.in,textarea.in),:where(.ehx:not(.authon)) :is(.sel,.datein,.qsearch){border-radius:12px;background:var(--vx-soft);border-color:var(--vx-edge)}
+:where(.ehx:not(.authon)) :is(input.in,select.in,textarea.in):focus,:where(.ehx:not(.authon)) :is(.sel,.datein):focus-visible,:where(.ehx:not(.authon)) .qsearch:focus-within{background:var(--vx-field);border-color:var(--eh-pink)}
+:where(.ehx:not(.authon)) .icon-btn{border-radius:50%} :where(.ehx:not(.authon)) .xbtn{background:var(--vx-soft);border-color:transparent}
+
+/* pop-ups: glass, the X stays the only close control */
+:where(.ehx:not(.authon)) :is(.mscrim,.scrim){background:#0e0e0e8c;backdrop-filter:blur(10px)}
+:where(.ehx:not(.authon)) :is(.modal,.drawer){border-radius:28px;border-color:transparent;background:var(--vx-pop);box-shadow:var(--vx-pop-shadow);backdrop-filter:blur(40px) grayscale(1)}
+:where(.ehx:not(.authon)) .modal:is(.rcm,.rcm2,.xl){background:var(--vx-solid);backdrop-filter:none}
+:where(.ehx:not(.authon)) :is(.pop,.sel-menu,.npanel,.umenu,.agpanel){border-color:transparent;background:var(--vx-pop);box-shadow:var(--vx-menu-shadow);backdrop-filter:blur(40px) grayscale(1)}
+:where(.ehx:not(.authon)) :is(.pop,.sel-menu,.npanel,.umenu){border-radius:16px}
+:where(.ehx:not(.authon)) .sel-menu button:is(:hover,:focus-visible,[aria-selected="true"]),:where(.ehx:not(.authon)) .umenu button:hover{background:var(--vx-soft)}
+:where(.ehx:not(.authon)) .ehtip{border-radius:12px;background:var(--vx-pop);color:var(--eh-ink);box-shadow:var(--vx-menu-shadow);backdrop-filter:blur(40px) grayscale(1)}
+
+/* scrollbars: thin, shown on hover only */
+html.ehx:not(.authon),html.ehx:not(.authon) *{scrollbar-width:thin;scrollbar-color:transparent transparent}
+html.ehx:not(.authon):hover,html.ehx:not(.authon) *:hover{scrollbar-color:var(--vx-line) transparent}
+html.ehx:not(.authon) .cpwrap,html.ehx:not(.authon) .cpwrap *{scrollbar-width:auto;scrollbar-color:auto}
+
+@media (prefers-reduced-motion:reduce){:where(.ehx:not(.authon)) :is(.qtile,.dhtile,.card):hover{transform:none}}
+@media (prefers-reduced-transparency:reduce){
+  html.ehx:not(.authon),html.ehx:not(.authon) .side{--vx-glass:var(--eh-sidebar);--vx-panel:var(--eh-surface);--vx-pop:var(--eh-surface)}
+  html.ehx:not(.authon) :is(.side,.modal,.drawer,.pop,.sel-menu,.npanel,.umenu,.agpanel,.ehtip,.mscrim,.scrim){backdrop-filter:none}}
+/* ==== EH-POLISH END ==== */

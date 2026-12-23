@@ -360,3 +360,9 @@
 - [ ] For Alex to decide: 7 practice drafts now show reviewed names where they showed raw ExhibitForce names (their rate card 2026.11 had no glossary)
 - [ ] Not checked: on the published site itself, and as Liz or Naomi signed in themselves (checked by role in Alex's session)
 
+## Visual finish and AI labor rules check (Dec 22, evening)
+- [x] Phase 1: floating glass sidebar, layered panels, soft lighting on the signed-in Hub in dual, light and dark; nothing moved at 1440, 1280 and 390; all 131 practice totals identical; sign-in, capacity and reset pages untouched
+- [ ] Left out because they moved things: 15 px body text, 13 px captions, medium headings with a stroke, tabular figures everywhere, 4 px segment padding, 8 px progress bars, larger icon buttons
+- [ ] Found, not changed: Inventory scrolls sideways on a phone (it did before this change)
+- [ ] Phase 2: AI check of the Union holidays and Nth Degree sheets on I&D, waits on Alex's go-ahead
+- [ ] Waiting on Alex: publish
