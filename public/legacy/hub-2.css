@@ -1620,6 +1620,8 @@ tr.custom td{background:var(--eh-surface)} .cxn{font-weight:500}
 .idrefs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--eh-border)}
 /* Chip's labor rules check on I&D (Dec 22 2026) */
 .idrefs>.mut{flex:1 1 150px;min-width:0}
+/* Reference links above the Steelhead Items table (Dec 23 2026) */
+.idrefs.shrefs{margin:-6px 0 14px;padding-top:0;border-top:0}
 .idckb{display:inline-flex;align-items:center;gap:6px;flex:none;padding:6px 12px;border:1px solid var(--eh-border-strong);border-radius:99px;background:var(--eh-surface);color:var(--eh-ink);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
 .idckb svg{width:14px;height:14px;color:var(--eh-pink)} .idckb:hover{background:var(--eh-surface-2)} .idckb:focus-visible{outline:2px solid var(--eh-pink);outline-offset:2px} .idckb.busy{opacity:.55;pointer-events:none}
 .idck{margin:0 0 16px;padding:14px 16px} .idck .tlch .tag{margin-left:2px} .idckx{margin-left:auto;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:var(--eh-muted)} .idck .tlch .idckx svg{width:15px;height:15px;color:currentColor} .idckx:hover{background:var(--eh-surface-3);color:var(--eh-ink)}

@@ -433,6 +433,8 @@ function __importPre(w, meta, P) { return __run(w, {...meta, itemSrc: 'pre'}, ct
     gc: {export_planning: __cent(exp('GC Services')), hub_estimate_not_in_total: __cent(R.gc.total)}, export_planning_total_with_tax_and_gc: __cent(P.planningTotal), hub_price_with_tax: __cent(R.main.withTax)};
   const mine = new Set(P.items.map(i => normSku(i.sku)));
   ctx.extra.not_in_inventory = R.items.lines.filter(l => !l.hdr && l.missing && mine.has(normSku(l.sku))).map(l => ({sku: l.sku, qty: +l.qty}));
+  // Archived in ExhibitForce (no longer in its file): it should not have been designed in. Told apart from an item the Hub never had.
+  ctx.extra.archived = R.items.lines.filter(l => mine.has(normSku(l.sku)) && n0(l.qty) > 0 && lnArch(l, W)).map(l => ({sku: l.sku, name: __str(l.i.name), qty: +l.qty, owned: l.i.owned == null ? null : +l.i.owned, note: 'Archived: no longer in the ExhibitForce inventory. It should not be in a design; swap it or find out whether it can be restored.'}));
   const short = {}; R.items.lines.filter(l => !l.hdr && !l.missing && mine.has(normSku(l.sku)) && (l.short || l.ob)).forEach(l => { short[normSku(l.sku)] = {sku: l.sku, need: +l.qty, owned: l.i.owned, held_on_other_shows: l.ob ? l.ob.q : 0, short_in_export: 0}; });
   P.items.filter(i => i.shortage > 0).forEach(i => { const o = short[normSku(i.sku)] = short[normSku(i.sku)] || {sku: i.sku, need: i.qty, owned: (invMap(RC)[normSku(i.sku)] || {}).owned == null ? null : +invMap(RC)[normSku(i.sku)].owned, held_on_other_shows: 0, short_in_export: 0}; o.short_in_export += i.shortage; });
   ctx.extra.shortages = Object.values(short);

@@ -169,6 +169,7 @@ describe("import_pre_estimator", () => {
     expect((plan.report["not_in_inventory"] as Doc[]).map((x) => x["sku"])).toContain(
       "#IK-A-GW-352577",
     );
+    expect(Array.isArray(plan.report["archived"])).toBe(true);
     expect(plan.target).toEqual({ table: "workbooks", id: lizDraft });
   });
   it("a second run changes nothing and adds no duplicate", async () => {
