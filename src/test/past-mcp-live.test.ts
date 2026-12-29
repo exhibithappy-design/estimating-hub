@@ -17,6 +17,8 @@ it.skipIf(!process.env['PAST_MCP_CHECK'])('all four MCP paths run as Liz, previe
  // Alex, Dec 29: issued subtotals and totals to the cent, no Deal check, no signed date taken from Date Created.
  const sums=[];for(const [id,sub,total] of [['past-10534-r0',250004.37,258745.08],['past-10534-r1',271802.97,281110.17]] as const){const s=hub.engine.summary({workbook:id}) as any,f=JSON.stringify(hub.engine.flags({workbook:id}));
   expect(s.totals.price).toBe(sub);expect(s.totals.price_with_tax).toBe(total);expect(s.deal.manager_ok_needed).toBe(false);expect(s.deal.status).toBe('Past job, priced January 2026. No Deal check.');expect(s.signed).toBeNull();expect(s.signed_date).toBe('Signed date not recorded');expect(s.priced).toBe('2026-01-15');
+  // The Deal block's list price is named so it cannot be read as the quoted total (Alex, Dec 29).
+  expect(s.deal.workbook_price).toBeUndefined();expect(s.deal.list_price_before_discounts-s.deal.discount).toBeCloseTo(sub,2);if(id==='past-10534-r1'){expect(s.deal.list_price_before_discounts).toBe(304922.71);expect(s.deal.discount).toBe(33119.74);}
   for(const bad of ['Below the lowest price','manager approval','Below margin floor'])expect(JSON.stringify(s)+f).not.toContain(bad);
   sums.push({id,version:s.version_no,status:s.status,priced:s.priced,signed_date:s.signed_date,price:s.totals.price,tax:s.totals.tax,price_with_tax:s.totals.price_with_tax,discount:s.totals.discount,deal:s.deal,sections:s.proposal_sections.map((x:any)=>[x.section,x.price])});}
  writeFileSync('/tmp/past-summary.json',JSON.stringify(sums,null,1));

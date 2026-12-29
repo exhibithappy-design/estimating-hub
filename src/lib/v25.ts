@@ -9,13 +9,24 @@ export interface V25Line { sheet: string; cell: string; name: string; workbook: 
 export interface V25Parsed {
   filename: string; revision: number; version: number; details: Doc; source: Record<string, Doc>;
   card: Doc; workbook: Doc; targets: Record<string, number>; issues: V25Issue[]; lines: V25Line[];
+  /** False when the Proposal PDF tab has no Total investment line at all. */
+  totalFound: boolean;
 }
-export interface V25Engine { makeW(p: Doc, o?: Doc): Doc; clone<T>(v:T):T; compute(w:unknown,rc?:unknown):Doc; RC0:Doc }
+export interface V25Engine { makeW(p: Doc, o?: Doc): Doc; clone<T>(v:T):T; compute(w:unknown,rc?:unknown):Doc; RC0:Doc; GFX_CUSTOM?:string }
 const n = (v: unknown): number => typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? +v : 0;
 const text = (v: unknown): string => v == null ? '' : String(v).trim();
 const key = (v: unknown): string => text(v).toLowerCase().replace(/[^a-z0-9]/g,'');
 // Cents the way Excel shows them: 15 significant digits, then half up.
 const cents = (v: number): number => Math.round(Number((v*100).toPrecision(15)))/100;
+export const V25_BLOCKED = "Couldn't read this workbook";
+/** A row that did not read properly can never be imported: no issued total, or the Hub more than 5% away from it. */
+export function v25Blocked(workbookTotal: number, hubTotal: number, totalFound = true): string {
+  if (!totalFound) return 'No Total investment line was found on the Proposal PDF tab.';
+  if (!(workbookTotal > 0)) return 'Not a finished V2.5 workbook: its Proposal PDF tab shows no total investment.';
+  const off = Math.abs(hubTotal - workbookTotal) / workbookTotal;
+  if (off > 0.05) return `The Hub total differs from the workbook total by ${(off * 100).toFixed(1)}%, more than 5%.`;
+  return '';
+}
 export function v25Revision(filename: string): number {
   return +(filename.replace(/\.xlsx$/i,'').match(/(?:^|[\s_-])R(\d+)(?=$|[\s_-])/i)?.[1] ?? 0);
 }
@@ -49,6 +60,19 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   const str=(s:string,a:string)=>text(val(s,a));
   const date=(s:string,a:string)=>v25Date(val(s,a));
   const max=(s:string)=>XLSX.utils.decode_range(x.Sheets[s]?.['!ref']??'A1').e.r+1;
+  const col=(c:number)=>XLSX.utils.encode_col(c);
+  // The V2.5 template moved columns and rows between jobs (a fuel surcharge column on Transportation, a longer
+  // Proposal PDF tab). Columns are found by their heading and rows by their label; the old address is only the fallback.
+  const moved:{sheet:string;what:string}[]=[];
+  const head=(s:string,row:number,rx:RegExp,old:string,what=''):string=>{
+    for(let c=0;c<60;c++)if(rx.test(str(s,col(c)+row)))return col(c);
+    if(what&&x.Sheets[s])moved.push({sheet:s,what});
+    return old;
+  };
+  const rowOf=(s:string,c:string,rx:RegExp,old:number,from=1,to=max(s)):number=>{
+    for(let r=from;r<=to;r++)if(rx.test(str(s,c+r)))return r;
+    return old;
+  };
   const info='Milestones & Client Info';
   const field=(label:string):unknown=>{
     for(let r=1;r<=max(info);r++) if(key(val(info,'A'+r))===key(label))return val(info,'B'+r);
@@ -126,26 +150,29 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   }
   setting('sqft_hrs',num('SH - Items','J2')); w['idd']['complex']=!!val('SH - Items','P3');
   // Repeated 21-row build blocks, material rows and the separate typed miscellaneous rows.
-  const builds=(sheet:string,target:'cp'|'nb',start:number)=>{
-    for(let top=start;top+19<=max(sheet);top+=21){
+  const builds=(sheet:string,target:'cp'|'nb')=>{
+    // Each block is anchored on its own QTY heading: the newer template has one more leading column and row.
+    for(let h=5;h+15<=max(sheet);h++){
+      const c0=[0,1,2].find(c=>/^qty$/i.test(str(sheet,col(c)+h)));if(c0==null)continue;
+      const at=(d:number,r:number)=>col(c0+d)+r, top=h-4;
       const mats:Doc[]=[],misc:Doc[]=[];
-      for(let r=top+5;r<=top+10;r++)if(num(sheet,'A'+r)) {
-        const name=str(sheet,'C'+r),cost=val(sheet,'D'+r),mu=num(sheet,'F'+r);
-        if(!name||typeof cost!=='number'){issue(sheet,'C'+r,name||'Material','Missing material name or nonnumeric source cost.');continue;}
+      for(let r=h+1;r<=h+6;r++)if(num(sheet,at(0,r))) {
+        const name=str(sheet,at(2,r)),cost=val(sheet,at(3,r)),mu=num(sheet,at(5,r));
+        if(!name||typeof cost!=='number'){issue(sheet,at(2,r),name||'Material','Missing material name or nonnumeric source cost.');continue;}
         // Preserve job-entered rate at its own material key if it differs from Raw Mat.
         let m=card['materials'].find((m:Doc)=>m['item']===name);
-        const matName=m&&m['cost']!==cost?`${name} [${sheet}!D${r}]`:name;
+        const matName=m&&m['cost']!==cost?`${name} [${sheet}!${at(3,r)}]`:name;
         if(!m||matName!==name)card['materials'].push({item:matName,cost});
-        mats.push({mat:matName,qty:num(sheet,'A'+r),mu});
+        mats.push({mat:matName,qty:num(sheet,at(0,r)),mu});
       }
-      for(let r=top+11;r<=top+15;r++)if(num(sheet,'A'+r))misc.push({desc:str(sheet,'B'+r),qty:num(sheet,'A'+r),cost:num(sheet,'D'+r),mu:num(sheet,'F'+r)});
-      if(!mats.length&&!misc.length&&!num(sheet,'A'+(top+19)))continue;
-      const built=num(sheet,'A'+(top+18));
-      const row={id:`${target}-${top}`,name:str(sheet,'A'+top),L:num(sheet,'A'+(top+1)),W:num(sheet,'A'+(top+2)),H:num(sheet,'A'+(top+3)),mats,misc,built,prod:built?num(sheet,'A'+(top+19))/built:0,det:num(sheet,'A'+(top+17)),src:'v25'};
-      w[target].push(row);track(sheet,'H'+(top+19),row.name,val(sheet,'H'+(top+19)),target+'.rows',w[target].length-1);
+      for(let r=h+7;r<=h+11;r++)if(num(sheet,at(0,r)))misc.push({desc:str(sheet,at(1,r)),qty:num(sheet,at(0,r)),cost:num(sheet,at(3,r)),mu:num(sheet,at(5,r))});
+      if(!mats.length&&!misc.length&&!num(sheet,at(0,h+15)))continue;
+      const built=num(sheet,at(0,h+14));
+      const row={id:`${target}-${top}`,name:str(sheet,at(0,top)),L:num(sheet,at(0,top+1)),W:num(sheet,at(0,top+2)),H:num(sheet,at(0,top+3)),mats,misc,built,prod:built?num(sheet,at(0,h+15))/built:0,det:num(sheet,at(0,h+13)),src:'v25'};
+      w[target].push(row);track(sheet,at(7,h+15),row.name,val(sheet,at(7,h+15)),target+'.rows',w[target].length-1);
     }
   };
-  builds(x.Sheets['Rental Newbuild Items']?'Rental Newbuild Items':'Rental Newbuild','nb',1);builds('Client Purchase','cp',9);
+  builds(x.Sheets['Rental Newbuild Items']?'Rental Newbuild Items':'Rental Newbuild','nb');builds('Client Purchase','cp');
   // CP's labor is separate from Rental Labor.
   const cpRoles=['Warehouse','Production (relam & newbuild)','Detailing - New Build/MISC'];
   for(let r=13;r<=15;r++) {
@@ -182,6 +209,8 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     const desc=mlAlias[name]??name; card['misc'].push({desc,cost:rate,mu:num('Rental Misc','E'+r)});w['misc'][desc]=num('Rental Misc','A'+r);
     if(num('Rental Misc','A'+r))track('Rental Misc','F'+r,name,val('Rental Misc','F'+r),'misc.rows',card['misc'].length-1);
   }
+  // Lighting strip: the Hub prices Constru feet x sides lit. Older files typed feet x 4, newer ones type the lit feet.
+  {const ft=n(w['misc']['Constru (linear ft)']),lit=n(w['misc']['Constru Lighting premium strip']);if(ft>0)w['construSides']=lit/ft;}
   for(let r=2;r<=24;r++) {
     const desc=str('Flooring','C'+r);if(!desc||typeof val('Flooring','D'+r)!=='number')continue;
     if(/Tax/i.test(desc)) {card['flooring'].push({desc,cost: /California/.test(desc)?0.0775:0.1,mu:num('Flooring','F'+r),rate:true});w['floorX'][/California/.test(desc)?'ca':'chi']=!!val('Flooring','A'+r);continue;}
@@ -193,33 +222,56 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   }
   for(let r=2;r<=Math.min(max('AV'),50);r++) {
     const desc=str('AV','D'+r);if(!desc||typeof val('AV','E'+r)!=='number')continue;
-    const qty=num('AV','C'+r);if(/CUSTOM/i.test(desc)){if(qty)w['avCx'].push({id:'av-'+r,desc,qty,cost:num('AV','E'+r),mu:num('AV','G'+r),vendor:str('AV','A'+r),quote:true});}
+    // A line with a vendor beside it is that vendor's quote, whatever it is called ("CUSTOM quote from TST", "TST Quote").
+    // Delivery and service are ticks, not quantities: they count only when the workbook put a price beside them.
+    const avC=val('AV','C'+r),qty=typeof avC==='boolean'?(avC&&typeof val('AV','H'+r)==='number'?1:0):n(avC);if(/CUSTOM/i.test(desc)||str('AV','A'+r)){if(qty)w['avCx'].push({id:'av-'+r,desc,qty,cost:num('AV','E'+r),mu:num('AV','G'+r),vendor:str('AV','A'+r),quote:true});}
     else {card['av'].push({desc,cost:num('AV','E'+r),mu:num('AV','G'+r)});w['av'][desc]=qty;}
     if(qty)track('AV','H'+r,desc,val('AV','H'+r),'av.rows',-1);
   }
-  setting('furn_mu',num('Furniture','M3'));
-  for(let r=2;r<=max('Furniture');r++)if(num('Furniture','A'+r)&&str('Furniture','B'+r)) {
-    w['furn'].push({desc:str('Furniture','B'+r),qty:num('Furniture','A'+r),cost:num('Furniture','E'+r),provider:str('Furniture','D'+r),afr:false});
-    track('Furniture','H'+r,str('Furniture','B'+r),val('Furniture','H'+r),'furn.rows',w['furn'].length-1);
+  const fu='Furniture',fuMu=head(fu,1,/^m\/u$/i,'G'),fuAfr=head(fu,1,/AFR/i,'');
+  // The newer template has a "2% Fee AFR ONLY" tick per line, which pushes the side block one column right.
+  if(fuAfr)setting('afr_fee',+(str(fu,fuAfr+'1').match(/(\d+(?:\.\d+)?)\s*%/)?.[1]??0)/100);
+  for(let r=2;r<=max(fu);r++)if(num(fu,'A'+r)&&str(fu,'B'+r)) {
+    if(!w['furn'].length)setting('furn_mu',num(fu,fuMu+r));
+    w['furn'].push({desc:str(fu,'B'+r),qty:num(fu,'A'+r),cost:num(fu,'E'+r),provider:str(fu,'D'+r),afr:fuAfr?!!val(fu,fuAfr+r):false});
+    track(fu,'H'+r,str(fu,'B'+r),val(fu,'H'+r),'furn.rows',w['furn'].length-1);
   }
+  if(!w['furn'].length)setting('furn_mu',num(fu,'M3')||num(fu,fuMu+'2'));
   w['furnStates']=[];card['tax_states']=[];
-  for(let r=9;r<=58;r++)if(str('Furniture','K'+r)){card['tax_states'].push({state:str('Furniture','K'+r),rate:num('Furniture','L'+r)});if(val('Furniture','J'+r))w['furnStates'].push(str('Furniture','K'+r));}
-  for(let r=3;r<=20;r++) {
-    const desc=str('Transportation','B'+r); if(!desc)continue;
-    if(r<=5) {card['freight_local'].push({service:desc,cost:num('Transportation','D'+r),mu:num('Transportation','I'+r)});w['freight']['lv'][desc]=val('Transportation','A'+r)?num('Transportation','G'+r):0;setting('mu_local',num('Transportation','I'+r));}
-    else if(val('Transportation','A'+r)) w['freight']['extra'].push({desc,qty:num('Transportation','G'+r),cost:num('Transportation','D'+r),mu:num('Transportation','I'+r)});
-    if(val('Transportation','A'+r))track('Transportation','J'+r,desc,val('Transportation','J'+r),'freight.rows',r-3);
+  let fuRow=8,fuCol=10;
+  for(let r=1;r<=12;r++)for(let c=8;c<=14;c++)if(/^state$/i.test(str(fu,col(c)+r))){fuRow=r;fuCol=c;}
+  for(let r=fuRow+1;r<=fuRow+50;r++)if(str(fu,col(fuCol)+r)){card['tax_states'].push({state:str(fu,col(fuCol)+r),rate:num(fu,col(fuCol+1)+r)});if(val(fu,col(fuCol-1)+r))w['furnStates'].push(str(fu,col(fuCol)+r));}
+  // Transportation: the newer template adds a fuel surcharge column and a fourth local row, so every column after
+  // Cost sits one further right. Reading M/U from the old column there returns "Total Cost RT" (hundreds of times too big).
+  const tr='Transportation';
+  const trC={cost:head(tr,1,/^cost\b/i,'D','Cost (one way)'),fuel:head(tr,1,/fuel surcharge/i,''),ship:head(tr,1,/^shipments$/i,'G','Shipments'),mu:head(tr,1,/^m\/u$/i,'I','M/U'),price:head(tr,1,/^total price$/i,'J','Total Price')};
+  const trOther=rowOf(tr,'B',/^other freight/i,6),trEnd=rowOf(tr,'B',/^adv whse/i,21);
+  for(let r=3;r<trEnd;r++) {
+    const desc=str(tr,'B'+r); if(!desc||r===trOther)continue;
+    // With a surcharge column, that column is the one-way cost the workbook priced from.
+    const cost=num(tr,(trC.fuel||trC.cost)+r),mu=num(tr,trC.mu+r),on=!!val(tr,'A'+r);
+    if(r<trOther) {card['freight_local'].push({service:desc,cost,mu});w['freight']['lv'][desc]=on?num(tr,trC.ship+r):0;setting('mu_local',mu);
+      if(on)track(tr,trC.price+r,desc,val(tr,trC.price+r),'freight.rows',card['freight_local'].length-1);}
+    else if(on) {w['freight']['extra'].push({desc,qty:num(tr,trC.ship+r),cost,mu});
+      track(tr,trC.price+r,desc,val(tr,trC.price+r),'freight.rows',r-3-(trOther-6));}
   }
-  const id='I&D';setting('id_mu',num(id,'C21'));setting('genie',num(id,'Z10'));w['idd']['genie']=num(id,'Z8');w['idd']['tax']=num(id,'C19')*100;w['idOv']={st:num(id,'B10'),ot:num(id,'C10')};
-  card['id_rates']=[];for(let r=26;r<=57;r++)if(str(id,'A'+r))card['id_rates'].push({city:str(id,'A'+r),st:num(id,'C'+r),ot:num(id,'D'+r)});
+  const id='I&D';
+  // Day columns come from the ST headings, and Dismantle starts under its own banner (column O in older files, S in newer).
+  const idRate=rowOf(id,'A',/^hourly rate/i,10,1,40),idTax=rowOf(id,'A',/^tax rate/i,19,1,40),idMu=rowOf(id,'A',/^m\/u/i,21,1,40),idCity=rowOf(id,'A',/^city$/i,25,1,60),idPrice=rowOf(id,'A',/^total price for day/i,14,1,40);
+  let gR=6,gC=25;for(let r=1;r<=12;r++)for(let c=20;c<=45;c++)if(/days for genie/i.test(str(id,col(c)+r))){gR=r;gC=c;}
+  setting('id_mu',num(id,'C'+idMu));setting('genie',num(id,col(gC)+(gR+4)));w['idd']['genie']=num(id,col(gC)+(gR+2));w['idd']['tax']=num(id,'C'+idTax)*100;w['idOv']={st:num(id,'B'+idRate),ot:num(id,'C'+idRate)};
+  card['id_rates']=[];for(let r=idCity+1;r<=idCity+32;r++)if(str(id,'A'+r))card['id_rates'].push({city:str(id,'A'+r),st:num(id,'C'+r),ot:num(id,'D'+r)});
+  const idCols:number[]=[];for(let c=1;c<60;c++)if(/^ST\s*\d+$/i.test(str(id,col(c)+3)))idCols.push(c);
+  if(!idCols.length){idCols.push(1,3,5,7,9,11,14,16,18,20,22);if(x.Sheets[id])moved.push({sheet:id,what:'ST day headings'});}
+  let idDis=14;for(let c=1;c<60;c++)if(/^dismantle$/i.test(str(id,col(c)+1))){idDis=c;break;}
   w['idd']['city']=card['id_rates'].find((r:Doc)=>r['city']==='Las Vegas')?.['city']??card['id_rates'][0]?.['city'];
   const idDate=(label:string):string=>{const m=label.match(/(\d{1,2})\/(\d{1,2})/);return m?`${date(info,'B7').slice(0,4)}-${m[1]!.padStart(2,'0')}-${m[2]!.padStart(2,'0')}`:'';};
-  for(const c of [1,3,5,7,9,11,14,16,18,20,22]){
+  for(const c of idCols){
     const a=(r:number,offset=0)=>XLSX.utils.encode_cell({r:r-1,c:c+offset});
     const stP=num(id,a(4)),stH=num(id,a(5)),otP=num(id,a(4,1)),otH=num(id,a(5,1));if(!stP&&!otP)continue;
-    const label=str(id,a(2)); const day={kind:c<14?'Install':'Dismantle',date:idDate(label),stP,stH,otP,otH,note:label};
+    const label=str(id,a(2)); const day={kind:c<idDis?'Install':'Dismantle',date:idDate(label),stP,stH,otP,otH,note:label};
     if(!day.date)issue(id,a(2),label,'Schedule day has crew but no parseable calendar date.');
-    w['idd']['days'].push(day);track(id,a(14),label,val(id,a(14)),'idDays',w['idd']['days'].length-1);
+    w['idd']['days'].push(day);track(id,a(idPrice),label,val(id,a(idPrice)),'idDays',w['idd']['days'].length-1);
   }
   w['job']['installStart']=w['idd']['days'].find((d:Doc)=>d['kind']==='Install')?.['date']||w['job']['showOpen'];
   w['job']['ms']={gfx:date(info,'B3'),pre:date(info,'B4'),pay:date(info,'B5'),ship:date(info,'B6')};
@@ -231,10 +283,16 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   }
   for(let r=34;r<=101;r++)if(num(gs,'C'+r)) {
     const material=str(gs,'F'+r),sub=subMap.get(material);
-    if(!sub){issue(gs,'F'+r,str(gs,'A'+r),`Substrate “${material}” not found in this workbook’s reference table.`);continue;}
+    if(!sub){issue(gs,'F'+r,str(gs,'A'+r),material?`Substrate “${material}” not found in this workbook’s reference table.`:'No substrate entered: an existing graphic the workbook did not price.');continue;}
     w['gfx'].push({desc:str(gs,'A'+r),sub,qty:num(gs,'C'+r),w:num(gs,'D'+r),h:num(gs,'E'+r),sides:1});
   }
   // Grouped graphics totals are the workbook's explicit ROUNDUP comparisons, not invented per-line totals.
+  // Quoted misc graphic items sit beside the print table: description, quoted cost and markup. They are custom lines.
+  const gm=rowOf(gs,'N',/^misc graphic/i,0,1,40);
+  if(gm)for(let r=gm+1;r<=gm+6;r++)if(num(gs,'O'+r)&&str(gs,'N'+r)) {
+    w['gfx'].push({desc:str(gs,'N'+r),sub:engine.GFX_CUSTOM??'__custom',qty:1,ucost:num(gs,'O'+r),mu:num(gs,'T'+r)||2,w:0,h:0,sides:1,src:'v25'});
+    track(gs,'V'+r,str(gs,'N'+r),val(gs,'V'+r),'gfx.rows',w['gfx'].length-1);
+  }
   for(let r=2;r<=22;r++)if(num(gs,'C'+r))track(gs,'K'+r,str(gs,'E'+r),val(gs,'K'+r),'gfx.bySub',r-2);
   w['hanging']=[{desc:'Hanging sign',l:num(gs,'O4'),w:num(gs,'O5'),hgt:num(gs,'O6'),sides:val(gs,'O7')?4:2,double:!!val(gs,'O8')}];setting('hang_double',num(gs,'R4'));setting('hang_single',num(gs,'R4'));setting('hang_mu',num(gs,'T4'));
   const ls='Graphics - 3D Logos Worksheet';
@@ -246,19 +304,41 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   }
   card['gfx_fees'].forEach((r:Doc)=>r['cost']=0);
   for(let r=21;r<=24;r++){const label=str(gs,'D'+r);const fee=card['gfx_fees'].find((f:Doc)=>key(f['item'])===key(label));if(fee){fee['cost']=num(gs,'G'+r);fee['mu']=num(gs,'I'+r);w['fees'][fee['item']]=num(gs,'B'+r);}}
-  for(let r=1;r<=max('GC');r++)if(num('GC','A'+r)&&str('GC','B'+r))w['gc'].push({cat:str('GC','B'+r),qty:num('GC','A'+r),rate:num('GC','C'+r),mu:1});
+  for(const rs of ['Random item','Random Item'])if(x.Sheets[rs]) {
+    for(let r=2;r<=max(rs);r++)if(num(rs,'A'+r)&&typeof val(rs,'C'+r)==='number'){w['rand'].push({desc:str(rs,'B'+r),qty:num(rs,'A'+r),cost:num(rs,'C'+r),mu:num(rs,'E'+r)});track(rs,'F'+r,str(rs,'B'+r),val(rs,'F'+r),'rand.rows',w['rand'].length-1);}
+    const rt=rowOf(rs,'I',/^tax rate/i,0,1,30);if(rt&&w['rand'].length)w['randTax']=!!val(rs,'H'+rt);
+    if(/^random item/i.test(str('Main','A14')))w['disc']['rand']=num('Main','O14')*100;
+    break;
+  }
   const categories:Record<string,string>={2:'cp',3:'rental',4:'rental',5:'rental',6:'rental',7:'floor',8:'av',9:'furn',10:'freight',11:'id',12:'graphics',13:'graphics'};
   for(let r=2;r<=13;r++) {const gr=categories[r]!;if(r!==4&&r!==5&&r!==6&&r!==13)w['disc'][gr]=num('Main','O'+r)*100;}
-  w['lvTax']=!!val('Main','W9');setting('tax_lv',num('Proposal PDF','E145'));
-  const taxes:Record<string,boolean>={ 'Client Purchase':!!val('Main','W9'),'Flooring':!!val('Main','W9'),'AV':!!val('Main','W9'),'Furniture':!!val('Main','W9'),'Graphics':!!val('Main','W9'),'Hanging Sign':!!val('Main','W9')};w['taxOv']=taxes;
-  track('Rental Misc','F74','Rental ODC',val('Rental Misc','F74'),'misc.odc',0);
+  // Proposal PDF: every subtotal and the total are found by their label, never by row number.
+  const pdf='Proposal PDF';const pdfLabels:[number,string][]=[];
+  for(let r=1;r<=max(pdf);r++){const t=str(pdf,'B'+r)||str(pdf,'A'+r);if(t)pdfLabels.push([r,t]);}
+  const pdfRow=(rx:RegExp,nth=0):number=>pdfLabels.filter(([,t])=>rx.test(t))[nth]?.[0]??0;
+  const pdfTax=pdfRow(/^tax rate/i),pdfTotal=pdfRow(/^total investment/i);
+  w['lvTax']=!!val('Main','W9');setting('tax_lv',pdfTax?num(pdf,'E'+pdfTax):0);
+  const cpTax=val('Client Purchase','J4');const taxes:Record<string,boolean>={ 'Client Purchase':typeof cpTax==='boolean'?cpTax:!!val('Main','W9'),'Flooring':!!val('Main','W9'),'AV':!!val('Main','W9'),'Furniture':!!val('Main','W9'),'Graphics':!!val('Main','W9'),'Hanging Sign':!!val('Main','W9')};w['taxOv']=taxes;
+  const odcRow=rowOf('Rental Misc','B',/^rental odc$/i,74);
+  track('Rental Misc','F'+odcRow,'Rental ODC',val('Rental Misc','F'+odcRow),'misc.odc',0);
   track('Rental Labor','G14','Onsite subtotal',val('Rental Labor','G14'),'labor.onsiteSubtotal',0);
   const targets:Record<string,number>={};
-  for(const [cat,row] of Object.entries({Rental:54,'Client Purchase':65,Graphics:78,AV:89,Flooring:99,Furniture:109,Transportation:119,'I&D':130,GC:141}))targets[cat]=num('Proposal PDF','F'+row);
-  targets['Subtotal']=num('Proposal PDF','F144');targets['Discounts']=num('Main','V10');targets['Tax']=Math.abs(num('Main','V11'));targets['Investment']=num('Proposal PDF','E146');
-  if(x.Sheets['Rental Misc']?.['C74']?.f?.includes('*0.02')) { card['historicalODC']={costPercent:0.02,markup:2}; setting('odc_pct',0.02); }
-  w['sourceRateFlags']={idST:!x.Sheets[id]?.['B10']?.f,idOT:!x.Sheets[id]?.['C10']?.f};
-  return {filename,revision,version:revision+1,details,source,card,workbook:w,targets,issues,lines};
+  const sections:Record<string,number>={Rental:pdfRow(/rental package.*subtotal/i,0),'Client Purchase':pdfRow(/rental package.*subtotal/i,1),Graphics:pdfRow(/^graphics production subtotal/i),AV:pdfRow(/^audio\/visual.*subtotal/i),Flooring:pdfRow(/^flooring subtotal/i),Furniture:pdfRow(/^furniture subtotal/i),Transportation:pdfRow(/^transportation subtotal/i),'I&D':pdfRow(/^installation & dismantle subtotal/i),GC:pdfRow(/^(gc services )?subtotal$/i)};
+  for(const [cat,row] of Object.entries(sections)){targets[cat]=row?num(pdf,'F'+row):0;if(!row&&cat!=='GC')moved.push({sheet:pdf,what:cat+' subtotal line'});}
+  const pdfSub=pdfRow(/^subtotal \(all sections\)/i);if(!pdfSub)moved.push({sheet:pdf,what:'Subtotal (All Sections) line'});
+  const mainDisc=rowOf('Main','T',/^total dis\w*ount applied/i,10,1,40),mainTax=rowOf('Main','T',/^total est\. taxes/i,11,1,40);
+  targets['Subtotal']=pdfSub?num(pdf,'F'+pdfSub):0;targets['Discounts']=num('Main','V'+mainDisc);targets['Tax']=Math.abs(num('Main','V'+mainTax));targets['Investment']=pdfTotal?num(pdf,'E'+pdfTotal):0;
+  // GC lines count only when the proposal itself carried a GC subtotal; otherwise the tab is an internal estimate.
+  if(targets['GC']!>0) {
+    const gq=head('GC',1,/^(#|qty)/i,'C'),gr=head('GC',1,/^rate$/i,'D'),gm=head('GC',1,/^mu$/i,'');
+    for(let r=2;r<=max('GC');r++){const cat=str('GC','A'+r);if(cat&&!/total/i.test(cat)&&num('GC',gq+r)&&num('GC',gr+r))w['gc'].push({cat,qty:num('GC',gq+r),rate:num('GC',gr+r),mu:gm?num('GC',gm+r)||1:1});}
+  }
+  // The workbook's own ODC rule stays on its frozen card: the percent in its formula at the markup beside it.
+  const odcPct=+(String(x.Sheets['Rental Misc']?.['C'+odcRow]?.f??'').match(/\*\s*(0?\.\d+)\s*$/)?.[1]??0);
+  if(odcPct) { card['historicalODC']={costPercent:odcPct,markup:num('Rental Misc','E'+odcRow)}; setting('odc_pct',odcPct); }
+  w['sourceRateFlags']={idST:!x.Sheets[id]?.['B'+idRate]?.f,idOT:!x.Sheets[id]?.['C'+idRate]?.f};
+  for(const m of moved)issue(m.sheet,'',m.what,'Not found where this template usually has it; read from the older position. Check this sheet.');
+  return {filename,revision,version:revision+1,details,source,card,workbook:w,targets,issues,lines,totalFound:!!pdfTotal};
 }
 export function reconcileV25(p:V25Parsed,engine:V25Engine) {
   const result=engine.compute(engine.clone(p.workbook),engine.clone(p.card));
@@ -274,11 +354,12 @@ export function reconcileV25(p:V25Parsed,engine:V25Engine) {
     if(line.path==='misc.odc')actual=result['misc']['odcP'];
     else if(line.path==='labor.onsiteSubtotal')actual=result['labor']['onsite'].reduce((s:number,r:Doc)=>s+r['price'],0);
     else if(line.path==='idDays'){const d=p.workbook['idd']['days'][line.index]; actual=(d.stP*d.stH*p.workbook['idOv']['st']+d.otP*d.otH*p.workbook['idOv']['ot'])*result['id']['price']/result['id']['cost'];}
-    else {const [group,arr]=line.path.split('.');const rows=result[group!]?.[arr!];const r=['floor.rows','labor.roles','labor.onsite','misc.rows','gfx.bySub','av.rows'].includes(line.path)?rows?.find((r:Doc)=>[r['n'],r['name'],r['item']].some(v=>key(v)===key(line.name)||key(v)===key(({Parking:'Parking / Misc','Detailing - Show services':'Detailing - PKG','Detailing - Newbuild & MISC':'Detailing - New Build/MISC','PM (for now , log this as AM / form fill)':'PM'} as Record<string,string>)[line.name]??line.name))):rows?.[line.index];actual=r?.['price'];}
+    else {const [group,arr]=line.path.split('.');const rows=result[group!]?.[arr!];const r=['floor.rows','labor.roles','labor.onsite','misc.rows','gfx.bySub','av.rows','freight.rows'].includes(line.path)?rows?.find((r:Doc)=>[r['n'],r['name'],r['item']].some(v=>key(v)===key(line.name)||key(v)===key(({Parking:'Parking / Misc','Detailing - Show services':'Detailing - PKG','Detailing - Newbuild & MISC':'Detailing - New Build/MISC','PM (for now , log this as AM / form fill)':'PM'} as Record<string,string>)[line.name]??line.name))):rows?.[line.index];actual=r?.['price']??r?.['p'];}
     if(line.workbook!==null&&typeof actual==='number'&&Math.abs(actual-line.workbook)>1)differences.push({...line,hub:cents(actual),difference:cents(actual-line.workbook)});
   }
-  return {filename:p.filename,version:p.version,details:p.details,categories,unmapped:p.issues,lineDifferences:differences,
-    status:p.issues.length||categories.some(x=>x.difference!==0)?'Needs review':'Ready'};
+  const blocked=v25Blocked(cents(p.targets['Investment']??0),cents(sums['Investment']??0),p.totalFound);
+  return {filename:p.filename,version:p.version,details:p.details,categories,unmapped:p.issues,lineDifferences:differences,blocked,
+    status:blocked?V25_BLOCKED:p.issues.length||categories.some(x=>x.difference!==0)?'Needs review':'Ready'};
 }
 
 /** Every file has its own failure boundary; this function never writes a project. */

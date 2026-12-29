@@ -382,7 +382,7 @@
       {
         "name": "get_summary",
         "title": "Get a version's price summary",
-        "description": "The money view of one version: cost, price, margin, markup and price with tax, in total, by section and by booth area. Also the Deal step: the lowest price for the show's month, the quoted price, and whether a manager's OK is needed before it goes out. Use it for \"what's the margin on Kestrel\" or \"can this go out at that price\".",
+        "description": "The money view of one version: cost, price, margin, markup and price with tax, in total, by section and by booth area. totals.price_with_tax is the total investment, the figure the client is quoted. Also the Deal step: the lowest price for the show's month, the list price before discounts (never the quoted total), the discount, the quoted price, and whether a manager's OK is needed before it goes out. Use it for \"what's the margin on Kestrel\" or \"can this go out at that price\".",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

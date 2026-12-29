@@ -78,7 +78,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       read(
         "get_summary",
         "Get a version's price summary",
-        "Cost, price, margin and tax for a version, in total and by section, plus the Deal step and whether a manager's OK is needed.",
+        "Cost, price, margin and tax for a version, in total and by section (price with tax is the total investment), plus the Deal step: list price before discounts, the discount, and whether a manager's OK is needed.",
       ),
       read(
         "get_flags",

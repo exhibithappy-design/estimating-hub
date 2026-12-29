@@ -1,0 +1,116 @@
+// The V2.5 template moved columns and rows between jobs. These tests hold the reader to headings and labels,
+// and hold the review to its two blocking rules.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import * as XLSX from 'xlsx';
+import { parseV25, reconcileV25, v25Blocked, V25_BLOCKED } from '../lib/v25';
+import { makePastRecord, parsePastFile } from '../lib/past-jobs';
+import { startEngine } from '../lib/mcp/engine';
+
+type Cells = Record<string, string | number | boolean>;
+const sheet = (cells: Cells) => { const aoa: unknown[][] = []; for (const [a, v] of Object.entries(cells)) { const { r, c } = XLSX.utils.decode_cell(a); (aoa[r] ??= [])[c] = v; } for (let i = 0; i < aoa.length; i++) aoa[i] ??= []; return XLSX.utils.aoa_to_sheet(aoa); };
+// One ticked Local Full: $900 one way, 2 shipments, markup 1.5 = $2,700.
+const transportOld: Cells = { D1: 'Cost (one way)', E1: 'Calc', F1: 'Trucks', G1: 'Shipments', H1: 'Total Cost RT', I1: 'M/U', J1: 'Total Price', B2: 'Local Freight',
+  A3: false, B3: 'Local Half (advanced WHSE)', D3: 620, G3: 1, H3: 0, I3: 1.5, J3: 0, A4: false, B4: 'Local Half', D4: 620, G4: 2, H4: 0, I4: 1.5, J4: 0,
+  A5: true, B5: 'Local Full', D5: 900, E5: 900, F5: 1, G5: 2, H5: 1800, I5: 1.5, J5: 2700, B6: 'Other Freight', B21: 'Adv Whse Allowances' };
+// The newer template: a fuel surcharge column after Cost, and a fourth local row.
+const transportNew: Cells = { D1: 'Cost (one way)', E1: '5% Fuel Surcharge', F1: 'Calc', G1: 'Trucks', H1: 'Shipments', I1: 'Total Cost RT', J1: 'M/U', K1: 'Total Price', B2: 'Local Freight',
+  A3: false, B3: 'Steelhead Flatbed / BoxTruck', D3: 155, E3: 155, G3: 1, H3: 2, I3: 0, J3: 1.5, K3: 0, A4: false, B4: 'Local Half (advanced WHSE)', D4: 620, E4: 620, G4: 1, H4: 1, I4: 0, J4: 1.5, K4: 0,
+  A5: false, B5: 'Local Half', D5: 620, E5: 620, G5: 1, H5: 2, I5: 0, J5: 1.5, K5: 0, A6: true, B6: 'Local Full', D6: 900, E6: 900, F6: 900, G6: 1, H6: 2, I6: 1800, J6: 1.5, K6: 2700, B7: 'Other Freight', B22: 'Adv Whse Allowances' };
+const proposal = (totalRow: number | null, total: number): Cells => ({ B54: 'Exhibit Rental Package — All-Inclusive Subtotal', F54: 0, B65: 'Exhibit Rental Package — All-Inclusive Subtotal', F65: 0, B78: 'Graphics Production Subtotal', F78: 0,
+  B90: 'Audio/Visual Package Subtotal', F90: 0, B100: 'Flooring Subtotal', F100: 0, B110: 'Furniture Subtotal', F110: 0, B120: 'Transportation Subtotal', F120: 2700, B131: 'Installation & Dismantle Subtotal', F131: 0,
+  B143: 'Subtotal (All Sections)', F143: 2700, B144: 'Tax Rate', E144: 0, ...(totalRow ? { ['B' + totalRow]: 'TOTAL INVESTMENT:', ['E' + totalRow]: total } : {}) });
+const book = (transport: Cells, pdf: Cells) => { const wb = XLSX.utils.book_new();
+  const add = (name: string, cells: Cells) => XLSX.utils.book_append_sheet(wb, sheet(cells), name);
+  add('Milestones & Client Info', { A1: 'Milestone', A7: 'Show Start Date', A10: 'Date Created:', B10: '2026-12-17', A11: 'PO#:', B11: '99001', A17: 'Client:', B17: 'Layout Test', A18: 'Show Name:', B18: 'Test Show', A20: 'Booth Size:', B20: "20' x 20'", A21: 'Show Location', B21: 'Las Vegas, NV' });
+  add('Main', { A1: 'x', T10: 'Total Disount Applied', V10: 0, T11: 'Total est. taxes ->', V11: 0, W9: false });
+  add('Proposal PDF', pdf); add('SH - Items', { B1: 'QTY' }); add('Rental Labor', { A1: 'Total Labor Cost' }); add('Transportation', transport);
+  add('I&D', { A2: 'Day #', A3: 'Type', A10: 'Hourly Rate', A21: 'M/U', C21: 1.3, A25: 'City', C25: 'ST', D25: 'OT', A26: 'Las Vegas', C26: 139, D26: 212 });
+  return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })); };
+
+describe('reader follows headings and labels, not fixed cells', () => {
+  it('prices Transportation the same whether or not the fuel surcharge column is there', async () => {
+    const engine = await startEngine('2026-12-29', {});
+    for (const [transport, totalRow] of [[transportOld, 146], [transportNew, 150]] as const) {
+      const parsed = parseV25(book(transport, proposal(totalRow, 2700)), 'layout.xlsx', engine), report = reconcileV25(parsed, engine);
+      const line = report.categories.find(c => c.category === 'Transportation');
+      // The fault this guards: reading M/U one column early returns Total Cost RT (1,800) and prices this line at $1,620,000.
+      expect(line).toMatchObject({ workbook: 2700, hub: 2700, difference: 0 });
+      expect(parsed.card['global'].find((r: { k: string }) => r.k === 'mu_local').v).toBe(1.5);
+      expect(parsed.targets['Investment']).toBe(2700);
+      expect(report.blocked).toBe('');
+    }
+  });
+  it('a workbook with no issued total, or one the Hub is more than 5% away from, is blocked and can never be imported', async () => {
+    const engine = await startEngine('2026-12-29', {});
+    const zero = parsePastFile(book(transportNew, proposal(150, 0)), 'zero.xlsx', engine);
+    expect(zero.report.status).toBe(V25_BLOCKED); expect(zero.report.blocked).toContain('Not a finished V2.5 workbook');
+    expect(() => makePastRecord(zero, 'p', 'w', 'Signed', '', '2026-12')).toThrow(V25_BLOCKED);
+    const none = parsePastFile(book(transportNew, proposal(null, 0)), 'none.xlsx', engine);
+    expect(none.report.blocked).toContain('No Total investment line');
+    const far = parsePastFile(book(transportNew, proposal(150, 2500)), 'far.xlsx', engine);
+    expect(far.report.status).toBe(V25_BLOCKED); expect(far.report.blocked).toContain('more than 5%');
+    expect(() => makePastRecord(far, 'p', 'w', 'Signed', '', '2026-12')).toThrow(V25_BLOCKED);
+    const near = parsePastFile(book(transportNew, proposal(150, 2600)), 'near.xlsx', engine);
+    expect(near.report.blocked).toBe(''); expect(near.report.status).toBe('Needs review');
+  });
+  it('blocking rules: $0 or missing total, or more than 5% apart; anything smaller stays reviewable', () => {
+    expect(v25Blocked(0, 3442685.37)).toContain('Not a finished V2.5 workbook');
+    expect(v25Blocked(0, 0, false)).toContain('No Total investment line');
+    expect(v25Blocked(100000, 105000.01)).toContain('more than 5%');
+    expect(v25Blocked(100000, 94999.99)).toContain('more than 5%');
+    expect(v25Blocked(100000, 105000)).toBe('');
+    expect(v25Blocked(281110.17, 281110.17)).toBe('');
+  });
+});
+
+describe('Import past jobs window', () => {
+  const hub = () => { const store = new Map<string, string>(), node = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, appendChild() {}, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {} });
+    const ctx = createContext({ console, setTimeout, clearTimeout, setInterval() { return 0; }, clearInterval() {}, navigator: { userAgent: '' }, location: { hash: '', href: '', search: '' }, matchMedia: () => ({ matches: false, addEventListener() {} }),
+      localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+      document: { readyState: 'loading', addEventListener() {}, getElementById: node, querySelector: node, querySelectorAll: () => [], createElement: node, body: node(), documentElement: node() }, addEventListener() {}, removeEventListener() {} });
+    (ctx as Record<string, unknown>)['window'] = ctx; runInContext(readFileSync('public/legacy/hub-app.js', 'utf8'), ctx); return (src: string) => runInContext(src, ctx); };
+  it('forgets its review table once it is closed, and only readable new rows can be ticked or imported', () => {
+    const run = hub();
+    run("S.drawer='new';S.newStep='past';S.past={rows:[{filename:'11370.xlsx',selected:false}]};pastTidy()");
+    expect(run('S.past.rows.length')).toBe(1);
+    run('S.drawer=null;pastTidy()');
+    expect(run('S.past')).toBe(null); expect(run('S.newStep')).toBe(null);
+    // The Reprice preview is not the review table and stays.
+    run("S.past={kind:'preview',wid:'w'};pastTidy()"); expect(run('S.past.kind')).toBe('preview');
+    expect(run("pastCan({status:'Needs review'})")).toBe(true);
+    expect(run("pastCan({status:'Already in the Hub'})")).toBe(false);
+    expect(run("pastCan({status:\"Couldn't read this workbook\",blocked:'Not a finished V2.5 workbook'})")).toBe(false);
+    expect(run("pastCan({error:'Not a V2.5 workbook'})")).toBe(false);
+  });
+  it('every row the browser reads starts unticked', () => {
+    const src = readFileSync('src/legacy/past-jobs.ts', 'utf8');
+    expect(src).not.toMatch(/selected:\s*true/); expect(src.match(/selected:\s*false/g)?.length).toBe(2);
+  });
+});
+
+// Real workbooks stay private (the repository is public): point V25_FIXTURE_DIR at a folder that holds them.
+const dir = process.env['V25_FIXTURE_DIR'];
+const real = (start: string) => dir && existsSync(dir) ? readdirSync(dir).find(f => f.startsWith(start) && f.endsWith('.xlsx')) : undefined;
+describe.skipIf(!real('11370'))('11370 (newer template): the misread that gave $3,442,685.37 against $0.00', () => {
+  it('reads every section, the subtotal, tax and total to the cent', async () => {
+    const engine = await startEngine('2026-12-29', {}), name = real('11370')!;
+    const parsed = parseV25(new Uint8Array(readFileSync(`${dir}/${name}`)), name, engine), report = reconcileV25(parsed, engine);
+    expect(parsed.details).toMatchObject({ jobNumber: '11370', client: 'Salto Systems', show: 'ISC West', pricedMonth: '2026-12' });
+    const by = Object.fromEntries(report.categories.map(c => [c.category, c]));
+    expect(by['Transportation']).toMatchObject({ workbook: 5490, hub: 5490 });
+    expect(by['Investment']).toMatchObject({ workbook: 348882.38, hub: 348882.38 });
+    for (const c of report.categories) expect(c.difference, c.category).toBe(0);
+    expect(report.lineDifferences).toEqual([]); expect(report.blocked).toBe('');
+    expect(parsed.card['historicalODC']).toEqual({ costPercent: 0.04, markup: 1 });
+  });
+});
+describe.skipIf(!real('11334'))('11334 Flowhub R3', () => {
+  it('reads $109,140.44 to the cent', async () => {
+    const engine = await startEngine('2026-12-29', {}), name = real('11334')!;
+    const file = parsePastFile(new Uint8Array(readFileSync(`${dir}/${name}`)), name, engine);
+    const total = file.report.hubMath.find(c => c.category === 'Investment');
+    expect(total).toMatchObject({ workbook: 109140.44, hub: 109140.44 }); expect(file.report.blocked).toBe('');
+  });
+});

@@ -384,3 +384,12 @@
 - [ ] Found, not changed: Inventory scrolls sideways on a phone (it did before this change)
 - [ ] Phase 2: AI check of the Union holidays and Nth Degree sheets on I&D, waits on Alex's go-ahead
 - [ ] Waiting on Alex: publish
+
+## Import past jobs: clean start, blocked rows, newer V2.5 layout (Dec 29, late)
+- [x] 11370 was a reader fault: Transportation markup read from Total Cost RT on the newer layout ($3,157,600 of the $3,442,685.37) and the total read from the wrong row; now reads $348,882.38 to the cent in every section
+- [x] Reader finds columns by heading and rows by label; both 10534 files read byte-for-byte as before
+- [x] Import window starts clean, rows unticked, unreadable rows blocked with the reason
+- [x] get_summary: list_price_before_discounts and discount; checked on both live 10534 versions
+- [ ] Waiting on Alex: attach 11334 Flowhub @ MJBizcon Pricing Tool R3.xlsx to confirm $109,140.44 (its test is ready and runs when the file is there)
+- [ ] Not checked: 11370 imported for real (nothing was imported), the window as Liz or Naomi, the published site's signed-in pages
+

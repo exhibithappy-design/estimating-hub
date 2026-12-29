@@ -168,14 +168,14 @@ function __summary(w) { return withW(w, () => { const R = compute(W), M = R.main
   if (W.version.phase === 'Big Idea') res.note = 'Big Idea round. The client sees a ballpark, not this price.';
   // A past job is history: the discounts as issued, and no Deal check of any kind.
   if (W.past) { res.totals.margin_floor = null; if (M.issued && W.issuedValues.discounts != null) res.totals.discount = __cent(W.issuedValues.discounts);
-    res.deal = {status: pastDealStatus(W), deal_check: false, manager_ok_needed: false, priced_month: __str(W.past.pricedMonth), workbook_price: __cent(list), quoted_price: __cent(M.sub), quoted_margin: __num(M.margin, 4),
+    res.deal = {status: pastDealStatus(W), deal_check: false, manager_ok_needed: false, priced_month: __str(W.past.pricedMonth), list_price_before_discounts: __cent(list), discount: __cent(M.issued && W.issuedValues.discounts != null ? W.issuedValues.discounts : list - M.sub), quoted_price: __cent(M.sub), quoted_margin: __num(M.margin, 4),
       discounts_percent: Object.fromEntries(Object.entries(W.disc || {}).filter(([, v]) => n0(v)).map(([k, v]) => [k, __num(v, 2)]))};
     return res; }
   let D = null; try { D = dealWindow(R, dealQuote(R)); } catch (e) {}
   if (D) { const cost = M.cost, mg = v => v ? 1 - cost / v : 0, sub = M.sub;
     // The same checks, in the same order, as the Deal step's status line.
     const st = sub < D.floor - 0.5 ? 'Below the lowest price' : mg(sub) < M.floor ? 'Needs manager approval' : Math.abs(sub - D.rec) < 25 ? 'On target' : sub < D.rec ? 'Inside the range' : 'Above target';
-    res.deal = {month: D.q && D.q.mKey || null, lowest_price_for_month: __cent(D.floor), target_price: __cent(D.rec), workbook_price: __cent(list), quoted_price: __cent(sub), quoted_margin: __num(mg(sub), 4),
+    res.deal = {month: D.q && D.q.mKey || null, lowest_price_for_month: __cent(D.floor), target_price: __cent(D.rec), list_price_before_discounts: __cent(list), discount: __cent(list - sub), quoted_price: __cent(sub), quoted_margin: __num(mg(sub), 4),
       status: st, manager_ok_needed: st === 'Below the lowest price' || st === 'Needs manager approval', existing_client: !!D.existing,
       discounts_percent: Object.fromEntries(Object.entries(W.disc || {}).filter(([, v]) => n0(v)).map(([k, v]) => [k, __num(v, 2)])),
       set_by: __person((W.deal || {}).by), set_on: __day((W.deal || {}).at), note: __str((W.deal || {}).note)}; }
@@ -697,7 +697,7 @@ function __dataHealth(a) { a = a || {}; const L = dhLists(), H = dhHits(L), lim 
 return {
   today: TODAY, me: () => ({name: ME.name, email: ME.email, role: ME.role}), setEmails: m => { Object.assign(__emails, m || {}); },
   counts: () => ({projects: PROJ.length, workbooks: Object.keys(WBK).length}),
-  compute, makeW, clone, RC0, gv, rcReminders,
+  compute, makeW, clone, RC0, GFX_CUSTOM, gv, rcReminders,
   findProject: r => { const p = __findProject(r); return p ? {id: p.id} : null; }, findWorkbook: a => { const w = __findWorkbook(a); return w ? {id: w.id, pid: w.pid, deck: w.deck || ''} : null; },
   queue: __queue, capacity: __capacity, capSnap: __capSnap, timeOff: __timeOff, project: __project,
   workbook: (a, steps) => { const w = __findWorkbook(a); return w ? __workbook(w, steps) : null; },

@@ -1,5 +1,5 @@
 // One historical import/reprice model shared by browser and MCP. Pricing stays in the Hub engine.
-import { parseV25, reconcileV25, type V25Engine, type V25Parsed } from './v25';
+import { parseV25, reconcileV25, V25_BLOCKED, type V25Engine, type V25Parsed } from './v25';
 export type PastDoc = Record<string, any>;
 export type Outcome = 'Signed'|'Lost'|'Archived';
 export const FORMULA_ERROR = 'Workbook formula error: entered ST and OT day charges ($2,400 and $2,880) were left out of the onsite subtotal. Issued $4,392.96 below the Hub\'s math. Corrected in R1.';
@@ -24,8 +24,11 @@ export function issuedV25(p:V25Parsed,engine:V25Engine) {
   delete card['referenceSheets']; w['frozenCard']=card; w['rcv']=card['name'];
   w['v25Source']={filename:p.filename,revision:p.revision,details:p.details,lines:p.lines};
   const report=reconcileV25({...p,workbook:w,card},engine);
-  return {workbook:w,card,report:{...report,hubMath:math.categories,formulaFlag}};
+  // Whether the file read properly is judged on the Hub's own math, before any issued value is attached.
+  return {workbook:w,card,report:{...report,hubMath:math.categories,formulaFlag,blocked:math.blocked,status:math.blocked?V25_BLOCKED:report.status}};
 }
+/** The total row of a review: as issued, or the Hub's own math when the file did not read properly, so the reason and the numbers agree. */
+export function pastTotals(report:ReturnType<typeof issuedV25>['report']){const pick=(list:{category:string;workbook:number;hub:number;difference:number}[])=>list.find(c=>c.category==='Investment');const t=report.blocked?pick(report.hubMath):pick(report.categories);return {workbookTotal:t?.workbook,hubTotal:t?.hub,difference:t?.difference};}
 export function parsePastFile(bytes:Uint8Array,filename:string,engine:V25Engine) {
   const parsed=parseV25(bytes,filename,engine);const issued=issuedV25(parsed,engine);
   return {parsed,...issued};
@@ -35,6 +38,7 @@ export function historicalProject(p:V25Parsed,id:string,estimator='',month=''):P
   return {id,client:d['client'],show:d['show'],city:d['city']==='Las Vegas'?'Las Vegas, NV':d['city'],venue:d['venue'],w:d['width'],d:d['depth'],jobno:d['jobNumber'],est:estimator||'Estimator not recorded',brandRep:d['brandRep'],rep:d['brandRep'],showOpen:p.workbook['job']['showOpen']||date,installStart:p.workbook['job']['installStart']||date,due:date,status:'archived',statusNote:'Past job imported from V2.5',outcome:'',wbs:[],signed:null,past:{pricedMonth:month||d['pricedMonth']},p2e:{status:'done',date},bigIdea:{kind:'workbook'},ra:2};
 }
 export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,wid:string,outcome:Outcome,estimator='',month='',signedDate='') {
+  if(file.report.blocked)throw new Error(`${V25_BLOCKED}. ${file.report.blocked}`);
   if(!['Signed','Lost','Archived'].includes(outcome))throw new Error('Pick Signed, Lost or Archived for every selected row.');
   if(!/^\d{4}-\d{2}$/.test(month||file.parsed.details['pricedMonth']))throw new Error('Pick the priced month and year.');
   if(signedDate&&!/^\d{4}-\d{2}-\d{2}$/.test(signedDate))throw new Error('Enter the signed date as a full date, or leave it empty.');

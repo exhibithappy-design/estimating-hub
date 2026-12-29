@@ -18,7 +18,7 @@ export const Route=createFileRoute('/api/past-jobs')({server:{handlers:{POST:asy
    const replace=files.some(f=>f.replace);if(replace&&!(await service.pastAdmin(db,userId)))throw new Error('Only an admin can re-import a past job version.');
    const ctx=await service.pastEngine(db);const plan=await service.reviewPast(db,files,ctx.engine,replace);
    if(input.action==='review')out={rows:plan.rows};else{
-    if(plan.rows.some(r=>r['status']!=='Already in the Hub'&&r['status']!=='Not a V2.5 workbook'&&r['outcome']===''))throw new Error('Choose an outcome for every selected row.');
+    if(plan.rows.some(r=>r['status']!=='Already in the Hub'&&r['status']!=='Not a V2.5 workbook'&&!r['blocked']&&r['outcome']===''))throw new Error('Choose an outcome for every selected row.');
     let imported=0,replaced=0;
     if(plan.records.length){await service.uploadPastSources(db,userId,files,plan.records);const save=await db.rpc('apply_past_plan',{_plan:{operation:'import',tool:'Past job import',records:plan.records}});if(save.error)throw save.error;imported=save.data.imported;}
     if(plan.replacements.length){await service.keepPastSources(db,userId,files,plan.replacements);const save=await db.rpc('apply_past_plan',{_plan:{operation:'reimport',tool:'Past job re-import',records:plan.replacements}});if(save.error)throw save.error;replaced=save.data.imported;}
