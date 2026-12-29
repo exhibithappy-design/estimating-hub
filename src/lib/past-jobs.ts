@@ -27,7 +27,7 @@ export function issuedV25(p:V25Parsed,engine:V25Engine,today?:string) {
   const report=reconcileV25({...p,workbook:w,card},engine);
   const futureShow=v25IsFutureShow(String(p.details['showOpen']||''),today);
   // Whether the file read properly is judged on the Hub's own math, before any issued value is attached.
-  return {workbook:w,card,report:{...report,hubMath:math.categories,formulaFlag,blocked:math.blocked,futureShow,futureNotice:futureShow?V25_FUTURE_SHOW:'',status:math.blocked?V25_BLOCKED:report.status}};
+  return {workbook:w,card,report:{...report,hubMath:math.categories,formulaFlag,blocked:math.blocked,futureShow,futureNotice:futureShow?V25_FUTURE_SHOW:'',status:math.status}};
 }
 /** The total row of a review: as issued, or the Hub's own math when the file did not read properly, so the reason and the numbers agree. */
 export function pastTotals(report:ReturnType<typeof issuedV25>['report']){const pick=(list:{category:string;workbook:number;hub:number;difference:number}[])=>list.find(c=>c.category==='Investment');const t=report.blocked?pick(report.hubMath):pick(report.categories);return {workbookTotal:t?.workbook,hubTotal:t?.hub,difference:t?.difference};}
@@ -53,6 +53,7 @@ export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,w
   Object.assign(w['past'],{outcome,pricedMonth,pricedDate:pricedDate.startsWith(pricedMonth)?pricedDate:'',signedDate:signed});
   w['version']['status']='Issued';delete w['signedAt'];if(signed)w['signedAt']=signed;if(outcome==='Signed')p['signed']={wid,date:signed||null};
   w['importDifferences']=[...(file.report.formulaFlag?[{key:'formula',reason:file.report.formulaFlag,reviewed:false}]:[]),...file.report.unmapped.map((x,i)=>({...x,key:'unmapped-'+i,reviewed:false})),...file.report.lineDifferences.map((x,i)=>({...x,key:'line-'+i,reason:`${x['name']}: issued ${x['workbook']}, Hub ${x['hub']}`,reviewed:false}))];
+  w['importNotes']=structuredClone(file.report.notes);
   return {project:p,workbook:w};
 }
 export function repriceWorkbook(source:PastDoc,card:PastDoc,version:string,engine:V25Engine) {

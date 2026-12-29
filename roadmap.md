@@ -1,3 +1,11 @@
+# Flowhub source notes and schedule dates — Dec 29
+
+- [x] Reconcile the contradictory explanation against source cells; all Flowhub proposal sections match, $109,140.44 investment.
+- [x] Read text schedule dates, retain time/notes and handle January rollover.
+- [x] Separate non-pricing notes from review warnings; Flowhub Ready with three expandable source notes. Browser light/dark at 1280: $109,140.44, unticked, no outcome, 1154px table fits.
+- [x] 467 tests pass (one optional authenticated MCP test skipped); all 131 sample versions unchanged, both live 10534 totals verified $258,745.08 / $281,110.17. No imports, writes or emails.
+- [ ] Publish and confirm this release.
+
 # Import past jobs redesign — Dec 29
 
 - [x] Approved window layout, flexible text columns and styled controls

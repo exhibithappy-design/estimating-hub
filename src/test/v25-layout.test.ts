@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { parseV25, reconcileV25, v25Blocked, v25IsFutureShow, v25ShowDate, V25_BLOCKED, V25_FUTURE_SHOW } from '../lib/v25';
+import { parseV25, reconcileV25, v25Blocked, v25IsFutureShow, v25ShowDate, v25ScheduleDate, V25_BLOCKED, V25_FUTURE_SHOW } from '../lib/v25';
 import { makePastRecord, parsePastFile } from '../lib/past-jobs';
 import { startEngine } from '../lib/mcp/engine';
 
@@ -25,11 +25,41 @@ const book = (transport: Cells, pdf: Cells, infoExtra: Cells = {}) => { const wb
   const add = (name: string, cells: Cells) => XLSX.utils.book_append_sheet(wb, sheet(cells), name);
   add('Milestones & Client Info', { A1: 'Milestone', A7: 'Show Start Date', A10: 'Date Created:', B10: '2026-12-17', A11: 'PO#:', B11: '99001', A17: 'Client:', B17: 'Layout Test', A18: 'Show Name:', B18: 'Test Show', A20: 'Booth Size:', B20: "20' x 20'", A21: 'Show Location', B21: 'Las Vegas, NV', ...infoExtra });
   add('Main', { A1: 'x', T10: 'Total Disount Applied', V10: 0, T11: 'Total est. taxes ->', V11: 0, W9: false });
-  add('Proposal PDF', pdf); add('SH - Items', { B1: 'QTY' }); add('Rental Labor', { A1: 'Total Labor Cost' }); add('Transportation', transport);
-  add('I&D', { A2: 'Day #', A3: 'Type', A10: 'Hourly Rate', A21: 'M/U', C21: 1.3, A25: 'City', C25: 'ST', D25: 'OT', A26: 'Las Vegas', C26: 139, D26: 212 });
+  add('Proposal PDF', pdf); add('SH - Items', { B1: 'QTY' }); add('Rental Labor', { A1: 'Total Labor Cost', G14: 0 }); add('Rental Misc', { B74: 'Rental ODC', F74: 0 }); add('Transportation', transport);
+  add('I&D', { A2: 'Day #', A3: 'Type', B3: 'ST 1', A10: 'Hourly Rate', A21: 'M/U', C21: 1.3, A25: 'City', C25: 'ST', D25: 'OT', A26: 'Las Vegas', C26: 139, D26: 212 });
   return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })); };
 
 describe('reader follows headings and labels, not fixed cells', () => {
+  it('reads named schedule dates in the show year, rolls across January, and rejects unknown/impossible dates', () => {
+    expect(v25ScheduleDate('Mon. Nov. 30 @ 8 am','2026-12-02')).toBe('2026-11-30');
+    expect(v25ScheduleDate('Fri. Dec. 4 @ 3 pm (Show Break)','2026-12-02')).toBe('2026-12-04');
+    expect(v25ScheduleDate('Jan. 2 @ 8 am','2026-12-30')).toBe('2027-01-02');
+    expect(v25ScheduleDate('Dec. 30 @ 8 am','2027-01-02')).toBe('2026-12-30');
+    expect(v25ScheduleDate('1/2 @ 8 am','2026-12-30')).toBe('2027-01-02');
+    expect(v25ScheduleDate('Feb. 30 @ 8 am','2026-02-20')).toBe('');
+    expect(v25ScheduleDate('After show break','2026-12-02')).toBe('');
+    expect(v25ScheduleDate('Nov. 30 @ 8 am','')).toBe('');
+  });
+  it('informational notes do not require price review, but genuine source or price gaps do', async () => {
+    const engine=await startEngine('2026-12-29',{});
+    const parsed=parseV25(book(transportNew,proposal(150,2700)), 'notes.xlsx',engine);
+    expect(reconcileV25(parsed,engine).status,JSON.stringify(reconcileV25(parsed,engine))).toBe('Ready');
+    expect(reconcileV25(parsed,engine).notes.some(n=>n.line==='Estimator')).toBe(true);
+    parsed.issues.push({sheet:'Rental Item Price',cell:'F2',line:'Unpriced item',reason:'No usable rental price'});
+    expect(reconcileV25(parsed,engine).status).toBe('Needs review');
+    parsed.issues.pop();parsed.workbook['freight']['lv']['Local Full']=3;
+    expect(reconcileV25(parsed,engine).status).not.toBe('Ready');
+  });
+  it('keeps an unreadable schedule time and note without treating it as a pricing warning', async () => {
+    const engine=await startEngine('2026-12-29',{});
+    const x=XLSX.read(book(transportNew,proposal(150,2700),{B7:'2026-12-02'}),{type:'array'});
+    XLSX.utils.sheet_add_aoa(x.Sheets['I&D']!,[['After show break @ 3 pm (Confirm date)']],{origin:'B2'});
+    XLSX.utils.sheet_add_aoa(x.Sheets['I&D']!,[[1]],{origin:'B4'});
+    const parsed=parseV25(new Uint8Array(XLSX.write(x,{type:'array',bookType:'xlsx'})),'unknown-schedule.xlsx',engine);
+    expect(parsed.workbook['idd']['days'][0]).toMatchObject({date:'',note:'After show break @ 3 pm (Confirm date)'});
+    expect(reconcileV25(parsed,engine).notes.find(n=>n.cell==='B2')).toMatchObject({sheet:'I&D',affectsPrice:false});
+    expect(reconcileV25(parsed,engine).unmapped.some(n=>n.cell==='B2')).toBe(false);
+  });
   it('prices Transportation the same whether or not the fuel surcharge column is there', async () => {
     const engine = await startEngine('2026-12-29', {});
     for (const [transport, totalRow] of [[transportOld, 146], [transportNew, 150]] as const) {
@@ -163,5 +193,22 @@ describe.skipIf(!real('11334'))('11334 Flowhub R3', () => {
     const file = parsePastFile(new Uint8Array(readFileSync(`${dir}/${name}`)), name, engine);
     const total = file.report.hubMath.find(c => c.category === 'Investment');
     expect(total).toMatchObject({ workbook: 109140.44, hub: 109140.44 }); expect(file.report.blocked).toBe('');
+    expect(file.report.status).toBe('Ready');
+    for(const c of file.report.hubMath)expect(c.difference,c.category).toBe(0);
+    expect(file.report.hubMath.find(c=>c.category==='I&D')).toMatchObject({workbook:16728.4,hub:16728.4});
+    expect(file.report.hubMath.find(c=>c.category==='Graphics')).toMatchObject({workbook:18224.36,hub:18224.36});
+    expect(file.report.unmapped).toEqual([]);expect(file.report.lineDifferences).toEqual([]);
+    expect(file.report.notes.map(n=>[n.sheet,n.cell,n.line])).toEqual([
+      ['Milestones & Client Info','','Estimator'],
+      ['Graphics - Print & Hanging Sign','F34','Pillowcase Fabric Graphic - Banner Header (Double-Sided)'],
+      ['Graphics - Print & Hanging Sign','F50','Pillowcase Fabric Graphic - Hanging Sign (Double-Sided)'],
+    ]);
+    expect(file.workbook['idd']['days'].map((d:{date:string;note:string})=>[d.date,d.note])).toEqual([
+      ['2026-11-30','Mon. Nov. 30 @ 8 am'],['2026-12-01','Tue. Dec. 1 @ 8 am'],
+      ['2026-12-04','Fri. Dec. 4 @ 3 pm (Show Break)'],['2026-12-05','Sat. Dec. 5 @ 8 am'],
+    ]);
+    const record=makePastRecord(file,'test-p','test-w','Signed');
+    expect(record.workbook['importDifferences']).toEqual([]);
+    expect(record.workbook['importNotes']).toEqual(file.report.notes);
   });
 });

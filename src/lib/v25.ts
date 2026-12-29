@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import { todayIn } from '../legacy/today';
 
 type Doc = Record<string, any>;
-export interface V25Issue { sheet: string; cell: string; line: string; reason: string }
+export interface V25Issue { sheet: string; cell: string; line: string; reason: string; affectsPrice?: boolean }
 export interface V25Line { sheet: string; cell: string; name: string; workbook: number | null; path: string; index: number }
 export interface V25Parsed {
   filename: string; revision: number; version: number; details: Doc; source: Record<string, Doc>;
@@ -56,6 +56,22 @@ export function v25ShowDate(startDate: unknown, showDateText?: unknown): string 
 }
 export function v25IsFutureShow(showOpen: string, today: string = todayIn(new Date())): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(showOpen) && /^\d{4}-\d{2}-\d{2}$/.test(today) && showOpen > today;
+}
+/** Schedule labels retain their time/note separately; infer only the date, near the show's opening day. */
+export function v25ScheduleDate(label: string, showOpen: string): string {
+  const direct = v25Date(label);
+  if (direct) return direct;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(showOpen)) return '';
+  const named = label.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
+  const numeric = label.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+  const month = named ? MONTHS[named[1]!.slice(0, 3).toLowerCase()] ?? 0 : +(numeric?.[1] ?? 0);
+  const day = +(named?.[2] ?? numeric?.[2] ?? 0);
+  const showMonth = +showOpen.slice(5, 7);
+  let year = +showOpen.slice(0, 4);
+  // December install before a January show, or January dismantle after a December show.
+  if (month - showMonth > 6) year--;
+  else if (showMonth - month > 6) year++;
+  return validIso(year, month, day);
 }
 /** A row that did not read properly can never be imported: no issued total, or the Hub more than 5% away from it. */
 export function v25Blocked(workbookTotal: number, hubTotal: number, totalFound = true): string {
@@ -120,7 +136,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   const size=text(field('Booth Size')).match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
   if(!jobNumber||!size)throw new Error('V2.5 job number or booth dimensions missing');
   const issues:V25Issue[]=[]; const lines:V25Line[]=[];
-  const issue=(sheet:string,cell:string,line:string,reason:string)=>issues.push({sheet,cell,line,reason});
+  const issue=(sheet:string,cell:string,line:string,reason:string,affectsPrice=true)=>issues.push({sheet,cell,line,reason,affectsPrice});
   const track=(sheet:string,cell:string,name:string,amount:unknown,path:string,index:number)=>{
     const workbook=typeof amount==='number'?amount:null;
     lines.push({sheet,cell,name,workbook,path,index});
@@ -141,8 +157,8 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     contact:text(field('Client Contact')),contactEmail:text(field('Client Email')),showDates:text(field('Show Date')),showOpen,
     clientPO:text(field('Client PO')),estimator:text(field('Estimator')),notes,
     milestones:Array.from({length:6},(_,i)=>({name:str(info,'A'+(i+2)),date:date(info,'B'+(i+2)),notes:str(info,'C'+(i+2))}))};
-  if(!details['pricedDate'])issue(info,'B10','Date Created','No priced date: person must select month and year.');
-  if(!details['estimator'])issue(info,'','Estimator','No named estimator found in Milestones & Client Info; assignment requires review.');
+  if(!details['pricedDate'])issue(info,'B10','Date Created','No priced date: person must select month and year.',false);
+  if(!details['estimator'])issue(info,'','Estimator','No named estimator found in Milestones & Client Info; assignment requires review.',false);
   const revision=v25Revision(filename);
   const w=engine.makeW({id:'v25-preview',client:details['client'],show:details['show'],city:details['city'],venue,w:details['width'],d:details['depth'],rep:details['brandRep'],jobno:jobNumber,showOpen,installStart:''},{id:'v25-preview',status:'Issued',created:details['pricedDate']});
   Object.assign(w,{items:[],nb:[],cp:[],furn:[],gfx:[],logos:[],hanging:[],rand:[],gc:[],misc:{},miscCustom:[],floor:{},av:{},avCx:[],floorCx:[],fees:{},edits:{},lowmu:{},muVal:{},taxOv:{},disc:{},preLoaded:false,gcT2:true,connMan:true, floorTaxSet:true,
@@ -304,12 +320,11 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   if(!idCols.length){idCols.push(1,3,5,7,9,11,14,16,18,20,22);if(x.Sheets[id])moved.push({sheet:id,what:'ST day headings'});}
   let idDis=14;for(let c=1;c<60;c++)if(/^dismantle$/i.test(str(id,col(c)+1))){idDis=c;break;}
   w['idd']['city']=card['id_rates'].find((r:Doc)=>r['city']==='Las Vegas')?.['city']??card['id_rates'][0]?.['city'];
-  const idDate=(label:string):string=>{const m=label.match(/(\d{1,2})\/(\d{1,2})/);return m?`${showOpen.slice(0,4)}-${m[1]!.padStart(2,'0')}-${m[2]!.padStart(2,'0')}`:'';};
   for(const c of idCols){
     const a=(r:number,offset=0)=>XLSX.utils.encode_cell({r:r-1,c:c+offset});
     const stP=num(id,a(4)),stH=num(id,a(5)),otP=num(id,a(4,1)),otH=num(id,a(5,1));if(!stP&&!otP)continue;
-    const label=str(id,a(2)); const day={kind:c<idDis?'Install':'Dismantle',date:idDate(label),stP,stH,otP,otH,note:label};
-    if(!day.date)issue(id,a(2),label,'Schedule day has crew but no parseable calendar date.');
+    const label=str(id,a(2)); const day={kind:c<idDis?'Install':'Dismantle',date:v25ScheduleDate(label,showOpen),stP,stH,otP,otH,note:label};
+    if(!day.date)issue(id,a(2),label,'Schedule day has crew but no parseable calendar date; original time and note retained.',false);
     w['idd']['days'].push(day);track(id,a(idPrice),label,val(id,a(idPrice)),'idDays',w['idd']['days'].length-1);
   }
   w['job']['installStart']=w['idd']['days'].find((d:Doc)=>d['kind']==='Install')?.['date']||w['job']['showOpen'];
@@ -322,7 +337,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   }
   for(let r=34;r<=101;r++)if(num(gs,'C'+r)) {
     const material=str(gs,'F'+r),sub=subMap.get(material);
-    if(!sub){issue(gs,'F'+r,str(gs,'A'+r),material?`Substrate “${material}” not found in this workbook’s reference table.`:'No substrate entered: an existing graphic the workbook did not price.');continue;}
+    if(!sub){issue(gs,'F'+r,str(gs,'A'+r),material?`Substrate “${material}” not found in this workbook’s reference table.`:'No substrate entered: an existing graphic the workbook did not price.',!!material);continue;}
     w['gfx'].push({desc:str(gs,'A'+r),sub,qty:num(gs,'C'+r),w:num(gs,'D'+r),h:num(gs,'E'+r),sides:1});
   }
   // Grouped graphics totals are the workbook's explicit ROUNDUP comparisons, not invented per-line totals.
@@ -397,8 +412,9 @@ export function reconcileV25(p:V25Parsed,engine:V25Engine) {
     if(line.workbook!==null&&typeof actual==='number'&&Math.abs(actual-line.workbook)>1)differences.push({...line,hub:cents(actual),difference:cents(actual-line.workbook)});
   }
   const blocked=v25Blocked(cents(p.targets['Investment']??0),cents(sums['Investment']??0),p.totalFound);
-  return {filename:p.filename,version:p.version,details:p.details,categories,unmapped:p.issues,lineDifferences:differences,blocked,
-    status:blocked?V25_BLOCKED:p.issues.length||categories.some(x=>x.difference!==0)?'Needs review':'Ready'};
+  const unmapped=p.issues.filter(x=>x.affectsPrice!==false),notes=p.issues.filter(x=>x.affectsPrice===false);
+  return {filename:p.filename,version:p.version,details:p.details,categories,unmapped,notes,lineDifferences:differences,blocked,
+    status:blocked?V25_BLOCKED:unmapped.length||differences.length||categories.some(x=>x.difference!==0)?'Needs review':'Ready'};
 }
 
 /** Every file has its own failure boundary; this function never writes a project. */
