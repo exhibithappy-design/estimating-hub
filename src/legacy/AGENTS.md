@@ -225,3 +225,4 @@
 ## Past jobs
 - `installPastJobs` exposes the shared V2.5 parser to the legacy import review; outcomes are required, last editor never assigns an estimator. `pastPaint` adds immutable history banners and a reprice modal; frozen cards live on their own versions only. Why: current inventory and operational pages must not inherit historical rates.
 - `ownerSaved` skips history and derived projects; the atomic start writes the assignment notification without email. Why: Alex requested no emails for this workflow.
+- `compute()` reads a past job's `issuedValues.sections`, `subtotal`, `tax` and `investment` (cents as Excel shows them, `excelCents`) and sets `R.main.floor` to 0; `pastDealView` replaces the Deal step, and an admin re-import goes through `apply_past_plan` with `operation: 'reimport'`, the only path the past-history triggers let through. Why: history shows what was issued, to the cent, gets no Deal check, and a correction must never add a version.

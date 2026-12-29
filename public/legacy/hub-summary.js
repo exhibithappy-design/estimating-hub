@@ -105,7 +105,7 @@ function sdPaint(){
     ? `<div class="sctab"><b>${esc(T[1])}</b> since you opened it<div class="scdl"><span>Price <b class="num">${sdSigned(d.price, money)}</b></span><span>Margin <b class="num">${sdPts(d.margin)}</b></span></div></div>`
     : `<div class="sctab zero"><b>${esc(T[1])}</b> has not moved the price since you opened it.</div>`;
   const body = `<div class="scb">
-    ${row('Costs', money(n.cost))}${row('Markup', n.mu.toFixed(2)+'x')}${row('Margin', pct(n.margin), ok?'ok':'low', ok?`Floor ${pct(n.floor)}`:`Under the ${pct(n.floor)} floor`)}${row('Subtotal', money(n.subtotal), '', 'Before discounts and tax')}
+    ${row('Costs', money(n.cost))}${row('Markup', n.mu.toFixed(2)+'x')}${row('Margin', pct(n.margin), ok?'ok':'low', W.past?'No Deal check':ok?`Floor ${pct(n.floor)}`:`Under the ${pct(n.floor)} floor`)}${row('Subtotal', money(n.subtotal), '', 'Before discounts and tax')}
     <div class="schero"><span>Price</span><b>${money(n.total)}</b><em>After tax and discounts</em></div>
     ${n.disc <= -0.5 ? row('Price raised to hold margin', '+'+money(-n.disc), '', 'Priced in. Never shown as a discount.') : ''}${row('Total discount applied', n.disc >= 0.5 ? '-'+money(n.disc) : money(0), n.disc>=0.5?'neg':'', n.disc < 0.5 ? '' : n.shown < 0.5 ? 'Priced in. The proposal does not show it.' : Math.abs(n.shown - n.disc) < 1 ? 'All of it shows on the proposal.' : `${money(n.shown)} shows on the proposal.`)}
     ${row('Total est. taxes', money(n.tax), '', n.rate ? `${(n.rate*100).toFixed(2).replace(/\.?0+$/,'')}% on taxable items` : '')}

@@ -4,16 +4,22 @@ export type PastDoc = Record<string, any>;
 export type Outcome = 'Signed'|'Lost'|'Archived';
 export const FORMULA_ERROR = 'Workbook formula error: entered ST and OT day charges ($2,400 and $2,880) were left out of the onsite subtotal. Issued $4,392.96 below the Hub\'s math. Corrected in R1.';
 export const roundMoney=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
+// Cents the way Excel shows them: 15 significant digits, then half up (37,396.515 is $37,396.52).
+export const excelCents=(n:number)=>Math.round(Number((n*100).toPrecision(15)))/100;
+export const SIGNED_NOT_RECORDED='Signed date not recorded';
+export const SECTIONS=['Rental','Client Purchase','Graphics','AV','Flooring','Furniture','Transportation','I&D'] as const;
 export const pastRole=(role:string)=>role==='Admin'||role==='Estimator';
 export function issuedV25(p:V25Parsed,engine:V25Engine) {
   const w=engine.clone(p.workbook), card=engine.clone(p.card);
   const math=reconcileV25(p,engine);
   const onsite=p.lines.find(l=>l.path==='labor.onsiteSubtotal'), odc=p.lines.find(l=>l.path==='misc.odc');
   // Exact issued values are attached to their source lines, never to a balancing category.
-  w['issuedValues']={...(onsite?.workbook!=null?{onsite:roundMoney(onsite.workbook)}:{}),...(odc?.workbook!=null?{odc:roundMoney(odc.workbook)}:{})};
+  // Each proposal section, the subtotal, tax and total investment stand as the Proposal PDF tab issued them.
+  const t=p.targets,sections:Record<string,number>={};for(const k of SECTIONS)if(Number.isFinite(t[k]))sections[k]=excelCents(t[k]!);
+  w['issuedValues']={...(onsite?.workbook!=null?{onsite:roundMoney(onsite.workbook)}:{}),...(odc?.workbook!=null?{odc:roundMoney(odc.workbook)}:{}),sections,subtotal:excelCents(t['Subtotal']??0),discounts:excelCents(t['Discounts']??0),tax:excelCents(t['Tax']??0),investment:excelCents(t['Investment']??0)};
   const onsiteDiff=math.lineDifferences.find(l=>l['path']==='labor.onsiteSubtotal');
   const formulaFlag=onsiteDiff ? (p.details['jobNumber']==='10534'&&p.revision===0?FORMULA_ERROR:`Workbook formula error: onsite subtotal as issued differs from the entered day charges by $${onsiteDiff['difference']}. Repricing uses the Hub's math.`):'';
-  w['past']={revision:p.revision,filename:p.filename,pricedMonth:p.details['pricedMonth'],formulaFlag,outcome:''};
+  w['past']={revision:p.revision,filename:p.filename,pricedMonth:p.details['pricedMonth'],pricedDate:p.details['pricedDate']||'',signedDate:'',formulaFlag,outcome:''};
   // Raw cells remain in the private source XLSX; keep commercial rows and source line evidence on the version.
   delete card['referenceSheets']; w['frozenCard']=card; w['rcv']=card['name'];
   w['v25Source']={filename:p.filename,revision:p.revision,details:p.details,lines:p.lines};
@@ -28,13 +34,17 @@ export function historicalProject(p:V25Parsed,id:string,estimator='',month=''):P
   const d=p.details; const date=month?month+'-01':d['pricedDate'];
   return {id,client:d['client'],show:d['show'],city:d['city']==='Las Vegas'?'Las Vegas, NV':d['city'],venue:d['venue'],w:d['width'],d:d['depth'],jobno:d['jobNumber'],est:estimator||'Estimator not recorded',brandRep:d['brandRep'],rep:d['brandRep'],showOpen:p.workbook['job']['showOpen']||date,installStart:p.workbook['job']['installStart']||date,due:date,status:'archived',statusNote:'Past job imported from V2.5',outcome:'',wbs:[],signed:null,past:{pricedMonth:month||d['pricedMonth']},p2e:{status:'done',date},bigIdea:{kind:'workbook'},ra:2};
 }
-export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,wid:string,outcome:Outcome,estimator='',month='') {
+export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,wid:string,outcome:Outcome,estimator='',month='',signedDate='') {
   if(!['Signed','Lost','Archived'].includes(outcome))throw new Error('Pick Signed, Lost or Archived for every selected row.');
   if(!/^\d{4}-\d{2}$/.test(month||file.parsed.details['pricedMonth']))throw new Error('Pick the priced month and year.');
+  if(signedDate&&!/^\d{4}-\d{2}-\d{2}$/.test(signedDate))throw new Error('Enter the signed date as a full date, or leave it empty.');
   const p=historicalProject(file.parsed,id,estimator,month),w=structuredClone(file.workbook);
   p['wbs']=[wid];p['outcome']=outcome.toLowerCase(); w['id']=wid;w['pid']=id;
-  Object.assign(w['past'],{outcome,pricedMonth:month||file.parsed.details['pricedMonth']});
-  w['version']['status']='Issued';if(outcome==='Signed'){w['signedAt']=w['created']||p['due'];p['signed']={wid,date:w['signedAt']};}
+  const pricedMonth=month||file.parsed.details['pricedMonth'],pricedDate=String(file.parsed.details['pricedDate']||'');
+  // Date Created is the priced date only. A signed date is the one a person entered or the workbook records, never a guess.
+  const signed=outcome==='Signed'?(signedDate||String(file.parsed.details['signedDate']||'')):'';
+  Object.assign(w['past'],{outcome,pricedMonth,pricedDate:pricedDate.startsWith(pricedMonth)?pricedDate:'',signedDate:signed});
+  w['version']['status']='Issued';delete w['signedAt'];if(signed)w['signedAt']=signed;if(outcome==='Signed')p['signed']={wid,date:signed||null};
   w['importDifferences']=[...(file.report.formulaFlag?[{key:'formula',reason:file.report.formulaFlag,reviewed:false}]:[]),...file.report.unmapped.map((x,i)=>({...x,key:'unmapped-'+i,reviewed:false})),...file.report.lineDifferences.map((x,i)=>({...x,key:'line-'+i,reason:`${x['name']}: issued ${x['workbook']}, Hub ${x['hub']}`,reviewed:false}))];
   return {project:p,workbook:w};
 }

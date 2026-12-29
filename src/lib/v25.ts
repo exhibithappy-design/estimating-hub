@@ -14,7 +14,8 @@ export interface V25Engine { makeW(p: Doc, o?: Doc): Doc; clone<T>(v:T):T; compu
 const n = (v: unknown): number => typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? +v : 0;
 const text = (v: unknown): string => v == null ? '' : String(v).trim();
 const key = (v: unknown): string => text(v).toLowerCase().replace(/[^a-z0-9]/g,'');
-const cents = (v: number): number => Math.round((v + Number.EPSILON)*100)/100;
+// Cents the way Excel shows them: 15 significant digits, then half up.
+const cents = (v: number): number => Math.round(Number((v*100).toPrecision(15)))/100;
 export function v25Revision(filename: string): number {
   return +(filename.replace(/\.xlsx$/i,'').match(/(?:^|[\s_-])R(\d+)(?=$|[\s_-])/i)?.[1] ?? 0);
 }
@@ -71,6 +72,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   }
   const details:Doc={jobNumber,client:text(field('Client')),show:text(field('Show Name')),city:text(field('Show Location')),venue,
     width:+size[1]!,depth:+size[2]!,pricedDate:v25Date(field('Date Created')),pricedMonth:v25Date(field('Date Created')).slice(0,7),
+    signedDate:v25Date(field('Signed Date')??field('Date Signed')??field('Signature Date')),
     fileModifiedDate:x.Props?.ModifiedDate?.toISOString()??'',fileLastEditor:text(x.Props?.LastAuthor),
     brandRep:text(field('Steelhead Rep')),repPhone:text(field('Rep Phone #')),repEmail:text(field('Rep Email')),
     contact:text(field('Client Contact')),contactEmail:text(field('Client Email')),showDates:text(field('Show Date')),
@@ -263,9 +265,9 @@ export function reconcileV25(p:V25Parsed,engine:V25Engine) {
   const sums:Record<string,number>={Rental:0,'Client Purchase':0,Graphics:0,AV:0,Flooring:0,Furniture:0,Transportation:0,'I&D':0,GC:result['gc']['total']};
   const names:Record<string,string>={cp:'Client Purchase',rental:'Rental',graphics:'Graphics',av:'AV',floor:'Flooring',furn:'Furniture',freight:'Transportation',id:'I&D'};
   for(const r of result['main']['rows']){const name=names[r['gr']];if(name)sums[name]=(sums[name]??0)+r['disc'];}
-  sums['Subtotal']=result['main']['sub']+result['gc']['total'];sums['Tax']=result['main']['tax'];sums['Investment']=sums['Subtotal']!+sums['Tax']!;
+  sums['Subtotal']=result['main']['sub']+result['gc']['total'];sums['Tax']=result['main']['tax'];sums['Investment']=result['main']['withTax']+result['gc']['total'];
   sums['Discounts']=result['main']['rows'].reduce((s:number,r:Doc)=>s+r['adj']-r['disc'],0);
-  const categories=Object.entries(p.targets).map(([category,workbook])=>({category,workbook:cents(workbook),hub:cents(sums[category]??0),difference:cents((sums[category]??0)-workbook)}));
+  const categories=Object.entries(p.targets).map(([category,workbook])=>({category,workbook:cents(workbook),hub:cents(sums[category]??0),difference:cents(cents(sums[category]??0)-cents(workbook))}));
   const differences:Doc[]=[];
   for(const line of p.lines){
     let actual:unknown;

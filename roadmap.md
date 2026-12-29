@@ -1,3 +1,10 @@
+# Dec 29: three past-job fixes
+
+- [x] Deal step on past jobs: read-only, discounts as issued, “Past job, priced [Month YYYY]. No Deal check.”; no lowest-price or manager flag in the app, get_summary, get_flags or Chip.
+- [x] Signed date never taken from Date Created: “Priced [date]”, optional Signed date column in the review table, otherwise “Signed date not recorded”.
+- [x] Proposal sections, subtotal, tax and total as the Proposal PDF tab issued them; both 10534 versions re-imported in place by Alex’s sign-in (still two versions, same stored originals, audit log lines).
+- [ ] Publish and confirm the published site serves this version.
+
 # Dec 29: approved past-job workflow
 
 - [x] Issued values and historical ODC preserved; browser/MCP shared-parser real-file tests pass.

@@ -18,7 +18,7 @@ const __mayKey = pj => __admin() || (!!pj.est && pj.est === ME.name);
 const __digits = s => String(s || '').replace(/\D/g, '');
 const __tabName = id => { const t = TABS.find(x => x[0] === id); return t ? t[1] : id; };
 const __status = p => (STATUS[p.status] || [p.status])[0];
-const __vStatus = w => w.signedAt ? 'Signed' : w.version.status;
+const __vStatus = w => w.past ? __str(w.past.outcome) : w.signedAt ? 'Signed' : w.version.status;
 
 function __findProject(ref) { const r = String(ref || '').trim(); if (!r) return null;
   const d = __digits(r);
@@ -34,6 +34,7 @@ function __findWorkbook(a) { a = a || {};
 const __wbHead = w => { const pj = projOf(w); return {workbook_id: w.id, project_id: w.pid, job_no: __str(pj && pj.jobno), client: __str(pj && pj.client), show: __str(pj && pj.show),
   version_no: w.vno, label: vLabel(w), phase: PN(w.version.phase), status: __vStatus(w), concept: (pj && conceptsOf(pj)) ? (w.concept || 'A') : null,
   past_job: !!w.past, rate_card_version: __str(w.rcv), created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), read_only: withW(w, () => lock()),
+  ...(w.past ? {priced: __day(w.past.pricedDate) || __str(w.past.pricedMonth), ...(w.past.outcome === 'Signed' ? {signed_date: w.signedAt ? __day(w.signedAt) : 'Signed date not recorded'} : {})} : {}),
   estimator: __person(pj && pj.est)}; };
 
 // ---------- queue and capacity: no prices, ever ----------
@@ -165,6 +166,11 @@ function __summary(w) { return withW(w, () => { const R = compute(W), M = R.main
   try { if (secList(W).length) { const A = areaSplit(R, P || undefined);
     res.by_booth_area = {adds_up_to_subtotal: !!A.exact, lines_in_no_area: A.loose, areas: A.sections.map(s => ({area: s.title, kind: ({area: 'Booth area', cat: 'Category', shared: 'Shared'})[s.kind] || s.kind, price: __cent(s.total), parts: Object.entries(s.cells || {}).map(([t, v]) => ({part: AT_NAME[t] || t, price: __cent(v)}))}))}; } } catch (e) {}
   if (W.version.phase === 'Big Idea') res.note = 'Big Idea round. The client sees a ballpark, not this price.';
+  // A past job is history: the discounts as issued, and no Deal check of any kind.
+  if (W.past) { res.totals.margin_floor = null; if (M.issued && W.issuedValues.discounts != null) res.totals.discount = __cent(W.issuedValues.discounts);
+    res.deal = {status: pastDealStatus(W), deal_check: false, manager_ok_needed: false, priced_month: __str(W.past.pricedMonth), workbook_price: __cent(list), quoted_price: __cent(M.sub), quoted_margin: __num(M.margin, 4),
+      discounts_percent: Object.fromEntries(Object.entries(W.disc || {}).filter(([, v]) => n0(v)).map(([k, v]) => [k, __num(v, 2)]))};
+    return res; }
   let D = null; try { D = dealWindow(R, dealQuote(R)); } catch (e) {}
   if (D) { const cost = M.cost, mg = v => v ? 1 - cost / v : 0, sub = M.sub;
     // The same checks, in the same order, as the Deal step's status line.

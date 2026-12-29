@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-const requestSchema=z.object({action:z.enum(['review','import','preview','start','list','reviewIssue','download']),workbook:z.string().optional(),details:z.record(z.string(),z.unknown()).optional(),options:z.array(z.object({filename:z.string(),outcome:z.enum(['Signed','Lost','Archived']).optional(),estimator:z.string().optional(),pricedMonth:z.string().optional(),selected:z.boolean().optional()})).max(25).optional(),issue:z.string().optional()});
+const requestSchema=z.object({action:z.enum(['review','import','preview','start','list','reviewIssue','download']),workbook:z.string().optional(),details:z.record(z.string(),z.unknown()).optional(),options:z.array(z.object({filename:z.string(),outcome:z.enum(['Signed','Lost','Archived']).optional(),estimator:z.string().optional(),pricedMonth:z.string().optional(),signedDate:z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).optional(),replace:z.boolean().optional(),selected:z.boolean().optional()})).max(25).optional(),issue:z.string().optional()});
 export const Route=createFileRoute('/api/past-jobs')({server:{handlers:{POST:async({request})=>{
  const token=/^Bearer (.+)$/i.exec(request.headers.get('authorization')||'')?.[1];if(!token)return Response.json({error:'Sign in first.'},{status:401});
  const db=createClient(process.env['SUPABASE_URL']!,process.env['SUPABASE_PUBLISHABLE_KEY']!,{global:{headers:{Authorization:'Bearer '+token,'x-hub-tool':'Past job import'}},auth:{persistSession:false,autoRefreshToken:false}});
@@ -15,10 +15,14 @@ export const Route=createFileRoute('/api/past-jobs')({server:{handlers:{POST:asy
   if(input.action==='review'||input.action==='import'){
    const files:import('@/lib/past-jobs.server').PastFile[]=[];
    for(const value of form?.getAll('files')||[]){if(!(value instanceof File)||value.size>15*1024*1024)throw new Error('Each workbook must be at most 15 MB.');const bytes=new Uint8Array(await value.arrayBuffer());let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));files.push({filename:value.name,base64:btoa(s),...input.options?.find(x=>x.filename===value.name)});}
-   const ctx=await service.pastEngine(db);const plan=await service.reviewPast(db,files,ctx.engine);
+   const replace=files.some(f=>f.replace);if(replace&&!(await service.pastAdmin(db,userId)))throw new Error('Only an admin can re-import a past job version.');
+   const ctx=await service.pastEngine(db);const plan=await service.reviewPast(db,files,ctx.engine,replace);
    if(input.action==='review')out={rows:plan.rows};else{
     if(plan.rows.some(r=>r['status']!=='Already in the Hub'&&r['status']!=='Not a V2.5 workbook'&&r['outcome']===''))throw new Error('Choose an outcome for every selected row.');
-    if(!plan.records.length)out={imported:0,rows:plan.rows};else{await service.uploadPastSources(db,userId,files,plan.records);const save=await db.rpc('apply_past_plan',{_plan:{operation:'import',tool:'Past job import',records:plan.records}});if(save.error)throw save.error;out={...save.data,rows:plan.rows};}
+    let imported=0,replaced=0;
+    if(plan.records.length){await service.uploadPastSources(db,userId,files,plan.records);const save=await db.rpc('apply_past_plan',{_plan:{operation:'import',tool:'Past job import',records:plan.records}});if(save.error)throw save.error;imported=save.data.imported;}
+    if(plan.replacements.length){await service.keepPastSources(db,userId,files,plan.replacements);const save=await db.rpc('apply_past_plan',{_plan:{operation:'reimport',tool:'Past job re-import',records:plan.replacements}});if(save.error)throw save.error;replaced=save.data.imported;}
+    out={imported,replaced,rows:plan.rows};
    }
   }else if(input.action==='preview')out=await service.previewPast(db,input.workbook||'');
   else if(input.action==='start'){const plan=await service.startPastPlan(db,input.workbook||'',input.details||{});const save=await db.rpc('apply_past_plan',{_plan:{operation:'start',tool:'Start from past job',records:plan.records}});if(save.error)throw save.error;out=save.data;}
