@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { parseV25, reconcileV25, v25Blocked, V25_BLOCKED } from '../lib/v25';
+import { parseV25, reconcileV25, v25Blocked, v25IsFutureShow, v25ShowDate, V25_BLOCKED, V25_FUTURE_SHOW } from '../lib/v25';
 import { makePastRecord, parsePastFile } from '../lib/past-jobs';
 import { startEngine } from '../lib/mcp/engine';
 
@@ -21,9 +21,9 @@ const transportNew: Cells = { D1: 'Cost (one way)', E1: '5% Fuel Surcharge', F1:
 const proposal = (totalRow: number | null, total: number): Cells => ({ B54: 'Exhibit Rental Package — All-Inclusive Subtotal', F54: 0, B65: 'Exhibit Rental Package — All-Inclusive Subtotal', F65: 0, B78: 'Graphics Production Subtotal', F78: 0,
   B90: 'Audio/Visual Package Subtotal', F90: 0, B100: 'Flooring Subtotal', F100: 0, B110: 'Furniture Subtotal', F110: 0, B120: 'Transportation Subtotal', F120: 2700, B131: 'Installation & Dismantle Subtotal', F131: 0,
   B143: 'Subtotal (All Sections)', F143: 2700, B144: 'Tax Rate', E144: 0, ...(totalRow ? { ['B' + totalRow]: 'TOTAL INVESTMENT:', ['E' + totalRow]: total } : {}) });
-const book = (transport: Cells, pdf: Cells) => { const wb = XLSX.utils.book_new();
+const book = (transport: Cells, pdf: Cells, infoExtra: Cells = {}) => { const wb = XLSX.utils.book_new();
   const add = (name: string, cells: Cells) => XLSX.utils.book_append_sheet(wb, sheet(cells), name);
-  add('Milestones & Client Info', { A1: 'Milestone', A7: 'Show Start Date', A10: 'Date Created:', B10: '2026-12-17', A11: 'PO#:', B11: '99001', A17: 'Client:', B17: 'Layout Test', A18: 'Show Name:', B18: 'Test Show', A20: 'Booth Size:', B20: "20' x 20'", A21: 'Show Location', B21: 'Las Vegas, NV' });
+  add('Milestones & Client Info', { A1: 'Milestone', A7: 'Show Start Date', A10: 'Date Created:', B10: '2026-12-17', A11: 'PO#:', B11: '99001', A17: 'Client:', B17: 'Layout Test', A18: 'Show Name:', B18: 'Test Show', A20: 'Booth Size:', B20: "20' x 20'", A21: 'Show Location', B21: 'Las Vegas, NV', ...infoExtra });
   add('Main', { A1: 'x', T10: 'Total Disount Applied', V10: 0, T11: 'Total est. taxes ->', V11: 0, W9: false });
   add('Proposal PDF', pdf); add('SH - Items', { B1: 'QTY' }); add('Rental Labor', { A1: 'Total Labor Cost' }); add('Transportation', transport);
   add('I&D', { A2: 'Day #', A3: 'Type', A10: 'Hourly Rate', A21: 'M/U', C21: 1.3, A25: 'City', C25: 'ST', D25: 'OT', A26: 'Las Vegas', C26: 139, D26: 212 });
@@ -63,6 +63,33 @@ describe('reader follows headings and labels, not fixed cells', () => {
     expect(v25Blocked(100000, 105000)).toBe('');
     expect(v25Blocked(281110.17, 281110.17)).toBe('');
   });
+  it('future show dates come from Show Start Date or Show Date text; unknown dates stay normal and future shows never import as Signed', async () => {
+    expect(v25ShowDate('2027-04-07', 'March 25 - 27, 2026')).toBe('2027-04-07');
+    expect(v25ShowDate('', 'March 25 - 27, 2026')).toBe('2026-03-25');
+    expect(v25ShowDate(undefined, 'April 7-9, 2027')).toBe('2027-04-07');
+    expect(v25ShowDate(null, 'Dec. 2-4, 2026')).toBe('2026-12-02');
+    expect(v25ShowDate('', 'May 30 - June 2, 2027')).toBe('2027-05-30');
+    expect(v25ShowDate('', 'TBD')).toBe('');
+    expect(v25ShowDate('', '')).toBe('');
+    expect(v25IsFutureShow('2027-04-07', '2026-12-29')).toBe(true);
+    expect(v25IsFutureShow('2026-12-29', '2026-12-29')).toBe(false);
+    expect(v25IsFutureShow('2026-03-25', '2026-12-29')).toBe(false);
+    expect(v25IsFutureShow('', '2026-12-29')).toBe(false);
+    const engine = await startEngine('2026-12-29', {});
+    // Show Start Date blank -> falls back to Show Date text
+    const futureText = parsePastFile(book(transportNew, proposal(150, 2700), { A19: 'Show Date:', B19: 'April 7-9, 2027' }), 'future-text.xlsx', engine, '2026-12-29');
+    expect(futureText.parsed.details['showOpen']).toBe('2027-04-07');
+    expect(futureText.report.futureShow).toBe(true);
+    expect(futureText.report.futureNotice).toBe(V25_FUTURE_SHOW);
+    expect(() => makePastRecord(futureText, 'p', 'w', 'Signed', '', '2026-12', '', '2026-12-29')).toThrow(V25_FUTURE_SHOW);
+    expect(makePastRecord(futureText, 'p', 'w', 'Lost', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Lost');
+    expect(makePastRecord(futureText, 'p', 'w', 'Archived', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Archived');
+    // Neither date present -> unknown, no notice, Signed allowed
+    const unknown = parsePastFile(book(transportNew, proposal(150, 2700), { A19: 'Show Date:', B19: 'TBD' }), 'unknown.xlsx', engine, '2026-12-29');
+    expect(unknown.parsed.details['showOpen']).toBe('');
+    expect(unknown.report.futureShow).toBe(false);
+    expect(makePastRecord(unknown, 'p', 'w', 'Signed', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Signed');
+  });
 });
 
 describe('Import past jobs window', () => {
@@ -97,13 +124,18 @@ describe.skipIf(!real('11370'))('11370 (newer template): the misread that gave $
   it('reads every section, the subtotal, tax and total to the cent', async () => {
     const engine = await startEngine('2026-12-29', {}), name = real('11370')!;
     const parsed = parseV25(new Uint8Array(readFileSync(`${dir}/${name}`)), name, engine), report = reconcileV25(parsed, engine);
-    expect(parsed.details).toMatchObject({ jobNumber: '11370', client: 'Salto Systems', show: 'ISC West', pricedMonth: '2026-12' });
+    expect(parsed.details).toMatchObject({ jobNumber: '11370', client: 'Salto Systems', show: 'ISC West', pricedMonth: '2026-12', showOpen: '2027-04-07' });
     const by = Object.fromEntries(report.categories.map(c => [c.category, c]));
     expect(by['Transportation']).toMatchObject({ workbook: 5490, hub: 5490 });
     expect(by['Investment']).toMatchObject({ workbook: 348882.38, hub: 348882.38 });
     for (const c of report.categories) expect(c.difference, c.category).toBe(0);
     expect(report.lineDifferences).toEqual([]); expect(report.blocked).toBe('');
     expect(parsed.card['historicalODC']).toEqual({ costPercent: 0.04, markup: 1 });
+    const file = parsePastFile(new Uint8Array(readFileSync(`${dir}/${name}`)), name, engine, '2026-12-29');
+    expect(file.report.futureShow).toBe(true);
+    expect(file.report.futureNotice).toBe(V25_FUTURE_SHOW);
+    expect(() => makePastRecord(file, 'p', 'w', 'Signed', '', '2026-12', '', '2026-12-29')).toThrow(V25_FUTURE_SHOW);
+    expect(makePastRecord(file, 'p', 'w', 'Lost', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Lost');
   });
 });
 describe.skipIf(!real('11334'))('11334 Flowhub R3', () => {

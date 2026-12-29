@@ -2,6 +2,7 @@
 // Explicitly hand-entered line totals are retained as line-only overrides, with original cells.
 // Pass the engine in: browser/MCP can share this parser without a second pricing engine.
 import * as XLSX from 'xlsx';
+import { todayIn } from '../legacy/today';
 
 type Doc = Record<string, any>;
 export interface V25Issue { sheet: string; cell: string; line: string; reason: string }
@@ -19,6 +20,43 @@ const key = (v: unknown): string => text(v).toLowerCase().replace(/[^a-z0-9]/g,'
 // Cents the way Excel shows them: 15 significant digits, then half up.
 const cents = (v: number): number => Math.round(Number((v*100).toPrecision(15)))/100;
 export const V25_BLOCKED = "Couldn't read this workbook";
+export const V25_FUTURE_SHOW = "Show hasn't happened yet. This looks like a current estimate.";
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const validIso = (y: number, m: number, d: number): string => {
+  if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+    ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+};
+/** Resolve show opening date from Show Start Date, falling back to Show Date text (e.g. "March 25 - 27, 2026"). */
+export function v25ShowDate(startDate: unknown, showDateText?: unknown): string {
+  const direct = v25Date(startDate);
+  if (direct) return direct;
+  const raw = text(showDateText);
+  if (!raw) return '';
+  const iso = v25Date(raw);
+  if (iso) return iso;
+  const mFirst = raw.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(20\d{2}|19\d{2}))?\b/i);
+  if (mFirst) {
+    const m = MONTHS[mFirst[1]!.slice(0, 3).toLowerCase()] ?? 0, d = +mFirst[2]!;
+    const y = +(mFirst[3] || raw.match(/\b(20\d{2}|19\d{2})\b/)?.[1] || 0);
+    if (y) return validIso(y, m, d);
+  }
+  const dFirst = raw.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?:\s*[-–—]\s*\d{1,2}(?:st|nd|rd|th)?)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?,?\s*(20\d{2}|19\d{2})\b/i);
+  if (dFirst) {
+    const d = +dFirst[1]!, m = MONTHS[dFirst[2]!.slice(0, 3).toLowerCase()] ?? 0, y = +dFirst[3]!;
+    return validIso(y, m, d);
+  }
+  const numD = raw.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](20\d{2}|19\d{2}))?\b/);
+  if (numD) {
+    const m = +numD[1]!, d = +numD[2]!, y = +(numD[3] || raw.match(/\b(20\d{2}|19\d{2})\b/)?.[1] || 0);
+    if (y) return validIso(y, m, d);
+  }
+  return '';
+}
+export function v25IsFutureShow(showOpen: string, today: string = todayIn(new Date())): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(showOpen) && /^\d{4}-\d{2}-\d{2}$/.test(today) && showOpen > today;
+}
 /** A row that did not read properly can never be imported: no issued total, or the Hub more than 5% away from it. */
 export function v25Blocked(workbookTotal: number, hubTotal: number, totalFound = true): string {
   if (!totalFound) return 'No Total investment line was found on the Proposal PDF tab.';
@@ -94,18 +132,19 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     if(/expo|convention center|convention centre/i.test(v)&&!x.Sheets['Main']?.[a]?.f) venue=v;
     if(r>=15&&r<=23&&v&&!x.Sheets['Main']?.[a]?.f&&c!==19&&c!==21)notes.push({sheet:'Main',cell:a,text:v});
   }
+  const showOpen=v25ShowDate(field('Show Start Date')??val(info,'B7'),field('Show Date'));
   const details:Doc={jobNumber,client:text(field('Client')),show:text(field('Show Name')),city:text(field('Show Location')),venue,
     width:+size[1]!,depth:+size[2]!,pricedDate:v25Date(field('Date Created')),pricedMonth:v25Date(field('Date Created')).slice(0,7),
     signedDate:v25Date(field('Signed Date')??field('Date Signed')??field('Signature Date')),
     fileModifiedDate:x.Props?.ModifiedDate?.toISOString()??'',fileLastEditor:text(x.Props?.LastAuthor),
     brandRep:text(field('Steelhead Rep')),repPhone:text(field('Rep Phone #')),repEmail:text(field('Rep Email')),
-    contact:text(field('Client Contact')),contactEmail:text(field('Client Email')),showDates:text(field('Show Date')),
+    contact:text(field('Client Contact')),contactEmail:text(field('Client Email')),showDates:text(field('Show Date')),showOpen,
     clientPO:text(field('Client PO')),estimator:text(field('Estimator')),notes,
     milestones:Array.from({length:6},(_,i)=>({name:str(info,'A'+(i+2)),date:date(info,'B'+(i+2)),notes:str(info,'C'+(i+2))}))};
   if(!details['pricedDate'])issue(info,'B10','Date Created','No priced date: person must select month and year.');
   if(!details['estimator'])issue(info,'','Estimator','No named estimator found in Milestones & Client Info; assignment requires review.');
   const revision=v25Revision(filename);
-  const w=engine.makeW({id:'v25-preview',client:details['client'],show:details['show'],city:details['city'],venue,w:details['width'],d:details['depth'],rep:details['brandRep'],jobno:jobNumber,showOpen:date(info,'B7'),installStart:''},{id:'v25-preview',status:'Issued',created:details['pricedDate']});
+  const w=engine.makeW({id:'v25-preview',client:details['client'],show:details['show'],city:details['city'],venue,w:details['width'],d:details['depth'],rep:details['brandRep'],jobno:jobNumber,showOpen,installStart:''},{id:'v25-preview',status:'Issued',created:details['pricedDate']});
   Object.assign(w,{items:[],nb:[],cp:[],furn:[],gfx:[],logos:[],hanging:[],rand:[],gc:[],misc:{},miscCustom:[],floor:{},av:{},avCx:[],floorCx:[],fees:{},edits:{},lowmu:{},muVal:{},taxOv:{},disc:{},preLoaded:false,gcT2:true,connMan:true, floorTaxSet:true,
     onsite:{st:0,ot:0,west:false,east:false,bonus:false}, cpLabor:{warehouse:0},
     labor:{ovr:{},adj:{},runner:false,tasks:{},draws:{}},
@@ -265,7 +304,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   if(!idCols.length){idCols.push(1,3,5,7,9,11,14,16,18,20,22);if(x.Sheets[id])moved.push({sheet:id,what:'ST day headings'});}
   let idDis=14;for(let c=1;c<60;c++)if(/^dismantle$/i.test(str(id,col(c)+1))){idDis=c;break;}
   w['idd']['city']=card['id_rates'].find((r:Doc)=>r['city']==='Las Vegas')?.['city']??card['id_rates'][0]?.['city'];
-  const idDate=(label:string):string=>{const m=label.match(/(\d{1,2})\/(\d{1,2})/);return m?`${date(info,'B7').slice(0,4)}-${m[1]!.padStart(2,'0')}-${m[2]!.padStart(2,'0')}`:'';};
+  const idDate=(label:string):string=>{const m=label.match(/(\d{1,2})\/(\d{1,2})/);return m?`${showOpen.slice(0,4)}-${m[1]!.padStart(2,'0')}-${m[2]!.padStart(2,'0')}`:'';};
   for(const c of idCols){
     const a=(r:number,offset=0)=>XLSX.utils.encode_cell({r:r-1,c:c+offset});
     const stP=num(id,a(4)),stH=num(id,a(5)),otP=num(id,a(4,1)),otH=num(id,a(5,1));if(!stP&&!otP)continue;
