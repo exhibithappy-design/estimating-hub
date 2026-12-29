@@ -7,7 +7,7 @@
 - [x] Both 10534 versions imported Signed; original formula flag visible; R1 now $278,199.03 on current card.
 - [x] Test project created, checked, removed by id; shared client kept. Browser checks as Alex and Liz; original files byte-verified; sample parity and tests pass.
 - [x] Final checks: 449 tests passed plus the separately enabled authenticated MCP test; build OK; basic security scan reports no findings.
-- [ ] Publish request after commit.
+- [x] Publishing requested after the completed checks and commit; deployment completion is not yet confirmed.
 
 # Dec 22: Inventory spacing and hours display
 
