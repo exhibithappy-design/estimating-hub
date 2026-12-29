@@ -3,7 +3,7 @@
 - [x] Approved window layout, flexible text columns and styled controls
 - [x] Incremental reading, add more files and file-access error guidance; clean close paths
 - [x] Browser at 1280/1440 light/dark: table 1154px in 1154px available, fixed columns 36/96/148/122/138/160px including padding, text columns 227px each; no sideways scroll. 464 tests pass; 131 sample totals unchanged; both live 10534 totals unchanged. Flowhub remains Needs review due to its existing source warnings, not relabeled Ready.
-- [ ] Publish and confirm deployment; no imports or emails
+- [x] Published and confirmed Dec 29 22:45 UTC: both addresses return HTTP 200 and byte-identical app script/stylesheet. No imports or emails.
 
 # Dec 29: three past-job fixes
 
