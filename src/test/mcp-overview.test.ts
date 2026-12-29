@@ -15,7 +15,7 @@ const manifest = JSON.parse(readFileSync(".lovable/mcp/manifest.json", "utf8")) 
 const served = manifest.mcp.tools;
 // The tool files themselves, so a tool added before the manifest is rebuilt is still caught.
 const registered = readdirSync("src/lib/mcp/tools")
-  .map((file) => /name: "([a-z_]+)"/.exec(readFileSync(`src/lib/mcp/tools/${file}`, "utf8"))?.[1])
+  .map((file) => /name:\s*["']([a-z_]+)["']/.exec(readFileSync(`src/lib/mcp/tools/${file}`, "utf8"))?.[1])
   .filter((name): name is string => Boolean(name));
 
 describe("MCP overview page", () => {

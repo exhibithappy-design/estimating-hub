@@ -300,7 +300,7 @@ function trackLock(d: Dataset, id: string, serverDoc: Doc): void {
 /** A saved change of a live show's estimator: the new estimator is told by email. */
 function ownerSaved(d: Dataset, project: Doc): void {
   const id = String(project["id"]);
-  if (d === "live" && ctx && newlyAssigned(owners[d].get(id), project["est"], ctx.self.name))
+  if (d === "live" && !project["past"] && !project["basedOn"] && ctx && newlyAssigned(owners[d].get(id), project["est"], ctx.self.name))
     tellAssigned(id);
   trackOwner(d, project);
 }

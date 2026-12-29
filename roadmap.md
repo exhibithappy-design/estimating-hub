@@ -1,9 +1,13 @@
-# Dec 29: past jobs, Step 1 only
+# Dec 29: approved past-job workflow
 
-- [x] Parse job 10534 original and R1; preserve source inputs, embedded rates, notes, line-total overrides and revision identity.
-- [x] Reconcile through the Hub engine: R1 matches all categories to the cent; original is +$4,392.96 from onsite aggregation and its ODC dependency. Report includes estimator and historical ODC cost/margin gaps.
-- [x] All 446 tests pass, including both real files, independent bad-file failure, and all 131 sample totals unchanged; build OK. No live imports, notifications or publishing.
-- [ ] Steps 2–4 wait on Alex’s review of the Step 1 report.
+- [x] Issued values and historical ODC preserved; browser/MCP shared-parser real-file tests pass.
+- [x] Import review, required outcomes, optional estimator, immutable history, private originals and client links.
+- [x] Reprice preview, linked live draft creation, Compare, admin frozen cards and history isolation.
+- [x] Four MCP tools, guarded previews, catalog and extracted 33-tool manifest; all four dry-run handlers checked as Liz.
+- [x] Both 10534 versions imported Signed; original formula flag visible; R1 now $278,199.03 on current card.
+- [x] Test project created, checked, removed by id; shared client kept. Browser checks as Alex and Liz; original files byte-verified; sample parity and tests pass.
+- [x] Final checks: 449 tests passed plus the separately enabled authenticated MCP test; build OK; basic security scan reports no findings.
+- [ ] Publish request after commit.
 
 # Dec 22: Inventory spacing and hours display
 

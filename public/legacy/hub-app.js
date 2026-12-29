@@ -431,7 +431,7 @@ const PC = new Map(); // price cache for list views; cleared on every save
 function wsum(w){ let r = PC.get(w.id); if (!r) { const R = compute(w); const list = R.main.rows.reduce((a,x)=>a+x.adj,0); r = {sub:R.main.sub, margin:R.main.margin, list, listMargin: list ? 1 - R.main.cost/list : 0}; PC.set(w.id, r); } return r; }
 const STATUS = {active:['Active','synced'], hold:['On hold','check'], signed:['Signed, in production','prod'], lost:['Lost',''], archived:['Archived',''], delivered:['Delivered','synced'], cancelled:['Cancelled','']};
 const stTag = p => `<span class="tag st-${p.status} ${STATUS[p.status][1]}">${STATUS[p.status][0]}</span>`;
-const isOpen = p => p.status==='active' || p.status==='hold';
+const isOpen = p => p && !p.past && (p.status==='active' || p.status==='hold');
 const raOf = p => p.raAlloc!=null ? p.raAlloc : (p.hub && p.hub.revAllow!=null) ? p.hub.revAllow : gv(latest().data,'ra_rounds');
 const raUsed = p => p.wbs.filter(id=>WBK[id].version.phase==='R&A').length;
 const slug = c => c.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -671,7 +671,7 @@ function frMigrate(fr, RC, city){ const first = (RC.freight_local[0]||{}).servic
   fr.v2 = true; }
 function compute(Wb = W, RCo){
   normW(Wb);
-  let RC = RCo || rcData(Wb.rcv);
+  let RC = RCo || Wb.frozenCard || rcData(Wb.rcv);
   // Job rates: a general setting changed for this workbook only. The rate card itself never moves.
   const GO = Wb.gOv || {}; if (Object.keys(GO).length) RC = {...RC, global: RC.global.map(x=> GO[x.k]!=null && GO[x.k]!=='' ? {...x, v:+GO[x.k], job:true, card:x.v} : x)};
   const g = k => gv(RC,k);
@@ -828,6 +828,8 @@ function compute(Wb = W, RCo){
   const inc = roles.filter(r=>!r.excl);
   R.labor = {roles, onsite, feed, ml, runH, whH, hangH, I3, tasks, draws, gNew, cost: inc.reduce((a,x)=>a+x.cost,0)+onsite.reduce((a,x)=>a+x.cost,0), price: inc.reduce((a,x)=>a+x.price,0)+onsite.reduce((a,x)=>a+x.price,0)};
 
+  if (Wb.past && Wb.issuedValues && Wb.issuedValues.onsite!=null) { const actual = onsite.reduce((a,x)=>a+x.price,0); R.labor.onsiteIssued = +Wb.issuedValues.onsite; R.labor.onsiteMath = actual; R.labor.price += R.labor.onsiteIssued - actual; }
+
   // ---- Rental Misc. ODC C73 = (SUM(F3:F72) + Labor B2 + Newbuild N3) x 4%; F73 = ODC - 0.01
   const mrows = RC.misc.map(m=>{ const cn = m.desc===MISC.conn, q = MISC_CALC.has(m.desc) ? mcalc[m.desc] : cn ? cnQ : mqOwn(m.desc); return ed('misc:'+m.desc, {n:m.desc, q, c:+m.cost, mu:+m.mu, cost:q*m.cost, price:q*m.cost*m.mu, calc:MISC_CALC.has(m.desc), cat:m.cat||miscCat(m.desc), ...(cn ? {auto:!cnMan, man:cnMan && (q>0 || mq(MISC.constru)>0), ft:mq(MISC.constru), per:cnPer, calcQ:cnAuto, same:cnMan && q===cnAuto} : m.desc===MISC.strip ? {ft:mq(MISC.constru), sides} : {})}); });
   (Wb.miscSplit||[]).forEach((x,ix)=>{ const p = mrows.find(r=>r.n===x.desc); if (!p) return; const q = n0(x.qty);
@@ -837,7 +839,8 @@ function compute(Wb = W, RCo){
   mrows.length = 0; mrows.push(...mrowsAll);
   const mp = mrows.reduce((a,x)=>a+x.price,0), mc = mrows.reduce((a,x)=>a+x.cost,0);
   const odc = g('odc_pct')*(mp + R.labor.price + R.nb.cost);
-  R.misc = {rows:mrows, odc, odcP:odc-0.01, cost:mc+odc, price:mp+odc-0.01};
+  const odcMu = RC.historicalODC ? +RC.historicalODC.markup : 1, odcPrice = Wb.past && Wb.issuedValues && Wb.issuedValues.odc!=null ? +Wb.issuedValues.odc : odc*odcMu-0.01;
+  R.misc = {rows:mrows, odc, odcP:odcPrice, cost:mc+odc, price:mp+odcPrice};
 
   // ---- Flooring
   const fq = d => n0(Wb.floor[d]); const fx0 = Wb.floorX;
@@ -1939,7 +1942,7 @@ document.addEventListener('keydown', e=>{ if (e.key==='Escape' && S.gimp) { S.gi
 // Pricing holds 14 days from the day the version is issued. A draft reads as if it issues today.
 const expBase = () => W.issuedAt || TODAY;
 function propExpiry(){ const o = (W.job.ms||{}).exp; return o || isoOf(addDays(expBase(), gv(rcData(W.rcv),'valid_days'))); }
-function milestones(){ const M = tlMs(W), open=W.job.showOpen, inst=W.job.installStart, loc = CITIES[W.job.city]?.local, preC=addDays(inst, loc ? -7 : -14), pre = M.pre ? new Date(M.pre+'T12:00:00') : preC, gwk = (typeof tlCfg==='function' ? tlCfg().rushWeeks : 3) || 3, gfx=addDays(isoOf(pre), -7*gwk);
+function milestones(){ const M = tlMs(W), open=W.job.showOpen, inst=W.job.installStart || (W.past && (W.idd.days||[]).find(d=>d.kind==='Install')?.date) || W.job.showOpen, loc = CITIES[W.job.city]?.local, preC=addDays(inst, loc ? -7 : -14), pre = M.pre ? new Date(M.pre+'T12:00:00') : preC, gwk = (typeof tlCfg==='function' ? tlCfg().rushWeeks : 3) || 3, gfx=addDays(isoOf(pre), -7*gwk);
   const L = [['exp','Proposal expiration', addDays(expBase(), gv(rcData(W.rcv),'valid_days')), `${W.issuedAt?'Issue date':'Issues today'} + ${gv(rcData(W.rcv),'valid_days')} days`],['gfx','Graphics due', gfx, `Pre-stage minus ${gwk} week${gwk===1?'':'s'}`],
     ['pre','Pre-stage', preC, loc ? 'Install minus 1 week (Las Vegas)' : 'Install minus 2 weeks (out of state)'],['ship','Ship date', addDays(inst, -transitDays()), `Move-in minus ${transitDays()} transit day${transitDays()===1?'':'s'} (${regionName(regionOf(W.job.city))})`],['pay','Final payment', addDays(open,-30), 'Show open minus 30 days, one month out'], ['open','Show start', open ? new Date(open+'T12:00:00') : null, 'Show open day from the website or kit']];
   return L.map(([key,label,calc,rule])=>{ const o = key==='open' ? null : M[key]; return [label, o ? new Date(o+'T12:00:00') : calc, rule, key, !!o]; }); }
@@ -2076,6 +2079,7 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
     ${actCell(x.key, tg)}</tr>`; }).join('')}
   <tr class="sub"><td colspan="9">Onsite supervision</td></tr>
   ${Lb.onsite.filter(x=>!S.hideEmpty||x.q).map(x=>`<tr class="${x.q?'':'zero'}${isEd(x.key)?' editing':''}" data-erow="${esc(x.key)}"><td>${nm(x.key, esc(x.n))}</td><td></td><td></td><td class="r ${x.calc&&isEd(x.key)?'w100':'num'}">${x.calc?edCell(x.key,'q',x.q,(x.was||x).q, v=>+(+v).toFixed(2)):+x.q.toFixed(2)}</td><td class="r w100">${edCell(x.key,'c',x.rate,(x.was||{c:x.rate}).c, v=>(+v).toFixed(2))}</td><td class="r w80">${edCell(x.key,'mu',x.mu,(x.was||{mu:x.mu}).mu, v=>+(+v).toFixed(4))}</td><td class="r num">${money(x.cost)}</td><td class="r num">${money(x.price)}</td>${actCell(x.key, x.edited?edTag(x):src(x.calc?'calc':'typed'))}</tr>`).join('')}
+  ${W.past?`<tr><td colspan="7">Onsite subtotal as issued${W.past.formulaFlag?`<p class="mut sm">${esc(W.past.formulaFlag)}</p>`:''}</td><td class="r num">${money(Lb.onsiteIssued??Lb.onsite.reduce((a,x)=>a+x.price,0))}</td><td></td></tr>`:''}
   <tr class="tot"><td>Total</td><td></td><td></td><td></td><td></td><td></td><td class="r num">${money(Lb.cost)}</td><td class="r num">${money(Lb.price)}</td><td></td></tr></tbody></table></div>
   <p class="mut sm" style="margin-top:10px">Showroom = I&amp;D person-hours on install days and the first five dismantle days (${R.id.ph13.toFixed(1)}) x ${R.id.ph13>200?'1.1':'1.2'}, plus infill and backer labor from Rental Misc, less hanging sign hours. Design and Creative Resources stay out of the total, the same as 2.5.</p>`; },
 
@@ -2088,7 +2092,7 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
   ${''/* old flat list kept below for reference: */}${[].map(x=>{ const i = R.RC.misc.findIndex(m=>m.desc===x.n); const strip = x.n===MISC.strip;
     const qc = strip ? `<span class="sides"><span class="num">${n0(W.misc[MISC.constru])} ft x</span><span class="w64">${cellN('construSides', W.construSides??4, `setW('construSides', this.value, 'o')`, '4')}</span><span class="mut sm">sides</span></span>` : x.calc ? `<span class="num">${+x.q.toFixed(2)}</span>` : cellN('misc#'+i, x.q, `setMap('misc', ${i}, this.value)`);
     return `<tr class="${x.q?'':'zero'}${isEd(x.key)?' editing':''}" data-erow="${esc(x.key)}"><td>${nm(x.key, esc(x.label))}</td><td class="r ${strip?'':'w100'}">${qc}</td>${cols(x)}${actCell(x.key, x.edited?edTag(x):strip&&n0(W.construSides)!==4?src('edit'):x.calc?src('calc'):'', x.calc||strip?'':clrBtn(!!(n0(W.misc[x.n])||x.edited), `clrLine('misc', ${i}, '${A(x.key)}')`))}</tr>`; }).join('')}
-  <tr><td>Rental ODC (${pct(gv(R.RC,'odc_pct'))} of misc price, labor price, and New Build cost at a mark up of 1; price less $0.01, the same as 2.5)</td><td></td><td></td><td class="r num">1</td><td class="r num">${money(R.misc.odc)}</td><td class="r num">${money(R.misc.odcP)}</td><td></td></tr>
+  <tr><td>Rental ODC (${pct(gv(R.RC,'odc_pct'))} of misc price, labor price, and New Build cost at a mark up of ${R.RC.historicalODC?R.RC.historicalODC.markup:1}; price less $0.01, the same as 2.5)</td><td></td><td></td><td class="r num">${R.RC.historicalODC?R.RC.historicalODC.markup:1}</td><td class="r num">${money(R.misc.odc)}</td><td class="r num">${money(R.misc.odcP)}</td><td></td></tr>
   <tr class="tot"><td>Total</td><td></td><td></td><td></td><td class="r num">${money(R.misc.cost)}</td><td class="r num">${money(R.misc.price)}</td><td></td></tr></tbody></table></div>
   <div class="card" style="margin-top:16px"><h3>Labor these lines send to Rental Labor</h3>
    <div class="out"><span>Showroom (infills ${ml.infShow}, plus backers ${ml.backer} through the Showroom base)</span><b class="num">${(f.show+ml.backer).toFixed(2)} hrs</b></div>
@@ -2323,7 +2327,7 @@ _todo: (R, head, T) => head(T[1], T[2], 'Carries over from 2.5.') + `<div class=
   return head('Terms & Conditions', 'Terms & Conditions', 'Prints on the proposal. Pull a template into this job, edit it here for this job, or build a new template for everyone.', `<button class="btn" onclick="openRc('terms')">${ico('rates')} Edit the company template</button>`) + `
   <div class="tcgrid">${side}<div class="tcmain">${editor}</div></div>`; },
 
-'compare': (R, head) => { const pj = projOf(W); const others = pj.wbs.filter(id=>id!==W.id); const fl = flOf(pj);
+'compare': (R, head) => { const pj = projOf(W); const others = pj.wbs.filter(id=>id!==W.id).concat(W.basedOn&&WBK[W.basedOn.workbook]?[W.basedOn.workbook]:[]); const fl = flOf(pj);
   const opts = (fl ? [['fl', `Fast Lane ballpark (${money(fl.total)})`]] : []).concat(others.map(id=>[id, `v${WBK[id].vno} · ${vLabel(WBK[id])} (${WBK[id].version.status.toLowerCase()})`]));
   const useFl = fl && (S.cmpWith==='fl' || (!S.cmpWith && !others.some(id=>WBK[id].vno < W.vno && WBK[id].version.phase!=='Big Idea')));
   if (useFl) return head('Compare', 'Comparison', 'Where this Pricing Tool version landed against the Fast Lane ballpark, by category.', `<label class="inline"><span class="lbl">Against</span>${selIn('cmpWith', 'fl', opts, `S.cmpWith=this.value;render()`)}</label>`) + `<div class="card" style="margin-bottom:16px">${pricePath(pj, W.id)}</div>` + flCompare(R);
@@ -2405,7 +2409,7 @@ function drawerWb(R, EX){
     <div class="nlist">${N.length ? N.map(x=>`<div class="nline"><div class="row-a"><span><b>${esc(tabName(x.tab))}</b> <span class="mut sm">${esc(String(x.where).slice(0,70))}</span></span><button class="linkbtn sm" onclick="S.drawer=null;go('${x.tab}')">Go to the line</button></div>${noteThread(x.key, {noAdd:true, flat:true})}</div>`).join('') : '<div class="empty" style="margin-top:12px">No notes on this version yet. Click the note icon on any line to add one.</div>'}</div>`; }
   if (S.drawer==='img') body = `<h2>v${W.vno} &#183; ${vLabel(W)} design</h2><p class="mut" style="margin:0 0 12px">The render this version is priced against.</p><img class="hero" src="${imgSrc(W)}" alt="Design render"><div class="row-a" style="margin-top:12px">${uploadBtn(W.id, W.img&&W.img.kind==='upload'?'Replace render':'Upload render', 'btn dk')}</div>`;
   if (S.drawer==='ver') { const pj = projOf(W); body = `<h2>Versions</h2><p class="mut" style="margin:0">${W.concept&&conceptsOf(pj)?`Concept ${W.concept} of `:'Every workbook in '}${esc(pj.client)}, ${esc(pj.show)}. Issued versions lock with the rate card they were priced on.</p>
-    ${chainOf(W).slice().reverse().map(id=>{ const w = WBK[id]; return `<div class="ver ${id===W.id?'cur':''}"><img class="vthumb" src="${imgSrc(w)}" alt=""><div><b>${cpre(w)}v${w.vno} &#183; ${vLabel(w)}</b><div class="mut sm">${w.version.status}${w.issuedAt?' '+dfmt(w.issuedAt):''} &#183; ${money(compute(w).main.sub)}</div></div><span class="veract">${verActs(w)}${id===W.id?'<span class="tag">Open now</span>':`<button class="btn" onclick="openWb('${id}')">Open</button>`}</span></div>`; }).join('')}
+    ${chainOf(W).slice().reverse().map(id=>{ const w = WBK[id]; return `<div class="ver ${id===W.id?'cur':''}"><img class="vthumb" src="${imgSrc(w)}" alt=""><div><b>${w.past?'Past job · ':''}${cpre(w)}v${w.vno} &#183; ${vLabel(w)}</b><div class="mut sm">${w.version.status}${w.issuedAt?' '+dfmt(w.issuedAt):''} &#183; ${money(compute(w).main.sub)}</div></div><span class="veract">${verActs(w)}${id===W.id?'<span class="tag">Open now</span>':`<button class="btn" onclick="openWb('${id}')">Open</button>`}</span></div>`; }).join('')}
     <p style="margin-top:14px"><button class="btn dk" onclick="openProj('${pj.id}')">Open the project</button></p>`; }
   if (S.drawer==='rates') body = jobRates(R);
   const wide = ['ex','lnotes','rates','img'].includes(S.drawer);
@@ -7078,7 +7082,7 @@ const PAST0 = [
   {id:'p7', client:'Client G', booth:'20x20', sqft:400, city:'Las Vegas, NV', q:'Q2 2026', est:{cost:19400, idh:30, lab:120, frt:2100}, act:{cost:19000, idh:28, lab:126, frt:2100}, price:35200, margin:0.45},
   {id:'p8', client:'Client H', booth:'30x40', sqft:1200, city:'New York, NY', q:'Q2 2026', est:{cost:79900, idh:96, lab:301, frt:16400}, act:{cost:84200, idh:110, lab:312, frt:15900}, price:145200, margin:0.45},
   {id:'p9', client:'Client J', booth:'40x40', sqft:1600, city:'Las Vegas, NV', q:'Q2 2026', est:{cost:87300, idh:126, lab:388, frt:5400}, act:{cost:85600, idh:120, lab:379, frt:5400}, price:161600, margin:0.46},
-]; const PASTL = () => DMODE==='sample' ? PAST0 : [];
+]; const PASTL = () => DMODE==='sample' ? PAST0 : pastComparables();
 const dueIn = iso => Math.round((new Date(iso+'T12:00:00') - new Date(TODAY+'T12:00:00'))/864e5);
 const dshort = iso => new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short', day:'numeric'});
 const PHASES = ['Design Input','Design Take-Off','Big Idea','C&C','R&A'];
@@ -7096,7 +7100,7 @@ function prow(x, showClient){
   const p = x.p, d = dueIn(p.due), cur = x.cur;
   const tags = isOpen(p)
     ? (p.status==='hold' ? stTag(p) : '') + p2eTag(p) + (cur && cur.version.status==='Issued' ? `<span class="tag synced">v${cur.vno} issued</span>` : d<0 ? `<span class="tag check">Overdue ${-d}d</span>` : `<span class="tag ${d<=5?'check':''}">Due ${dshort(p.due)}</span>`) + raTag(p)
-    : stTag(p) + (x.sw ? `<span class="tag">Signed v${x.sw.vno} &#183; ${vLabel(x.sw)}</span>` : '');
+    : (p.past?'<span class="tag">Past job</span>':'') + stTag(p) + (x.sw ? `<span class="tag">Signed v${x.sw.vno} &#183; ${vLabel(x.sw)}</span>` : '');
   const chips = PHASES.slice(2).map(ph=>{ const has = x.ws.filter(w=>w.version.phase===ph); const fl = ph==='Big Idea' && p.bigIdea.kind==='fastlane';
     const skip = ph==='R&A' && x.sw && x.sw.version.phase==='C&C';
     return `<i class="${has.length||fl?'on':''} ${isOpen(p)&&x.stage===ph?'cur':''}">${skip?'Revise and Authorize skipped':esc(PN(ph))}${has.length>1?' x'+has.length:''}${fl&&!has.length?' (Fastlane)':''}</i>`; }).join('') + (p.signed ? `<i class="sg">Signed</i>` : '');
@@ -7139,11 +7143,12 @@ function markSigned(wid){ const w = WBK[wid], p = projOf(w); if (!isOpen(p)) ret
   S.signArm = null; w.signedAt = TODAY; p.signed = {wid, date:TODAY}; p.status = 'signed'; p.statusNote = ''; notify('signed', `${esc(p.client)} signed v${w.vno} &#183; ${vLabel(w)}. ${esc(p.show)} is in production`, {proj:p.id});
   commit(); toast(`Signed on v${w.vno} · ${vLabel(w)}. Handed to production. In V3 this pushes to the Hub.`); }
 function reopenProj(pid){ const p = PROJ.find(x=>x.id===pid); if (!arm('reopenArm', pid)) return; S.reopenArm = null;
+  if (p.past) return toast('Past jobs are immutable. Use Reprice to start new work.');
   if (p.signed && p.status==='signed') { const w = WBK[p.signed.wid]; if (w) delete w.signedAt; p.signed = null; p.outcome = null; }
   p.status = 'active'; commit(); toast('Back in estimating. Start the next version when the new scope is in.'); }
 function archiveProj(pid){ const p = PROJ.find(x=>x.id===pid); p.outcome = p.signed ? 'signed' : 'lost'; p.status = 'archived'; commit(); toast('Archived. It stays in the client directory with every workbook.'); }
-function restoreProj(pid){ const p = PROJ.find(x=>x.id===pid); p.status = p.signed ? 'signed' : 'active'; commit(); toast(p.signed ? 'Restored as signed, in production.' : 'Restored to active.'); }
-function setStatus(pid, st){ const p = PROJ.find(x=>x.id===pid); if (st==='archived') return archiveProj(pid); if (st==='lost') p.outcome = 'lost'; p.status = st; commit(); }
+function restoreProj(pid){ const p = PROJ.find(x=>x.id===pid); if(p.past)return toast('Past jobs are immutable. Use Reprice to start new work.'); p.status = p.signed ? 'signed' : 'active'; commit(); toast(p.signed ? 'Restored as signed, in production.' : 'Restored to active.'); }
+function setStatus(pid, st){ const p = PROJ.find(x=>x.id===pid); if(p.past)return toast('Past jobs are immutable. Use Reprice to start new work.'); if (st==='archived') return archiveProj(pid); if (st==='lost') p.outcome = 'lost'; p.status = st; commit(); }
 // ---------- client directory ----------
 function clientIndex(){
   const m = new Map(); PROJ.forEach(p=>{ if (!m.has(p.client)) m.set(p.client, []); m.get(p.client).push(p); });
@@ -7560,18 +7565,18 @@ const HOME_VIEWS = {
       <div class="pager"><span class="mut sm">Showing ${S.dPage*per+1} to ${S.dPage*per+pg.length} of ${L.length} client${L.length===1?'':'s'}</span><div class="row-a"><button class="btn" ${S.dPage?'':'disabled'} onclick="S.dPage--;render()">${ico('prev')} Previous</button><button class="btn" ${S.dPage<pages-1?'':'disabled'} onclick="S.dPage++;render()">Next ${ico('next')}</button></div></div>`
       : `<div class="empty">No clients match. Clear the search or the letter filter.</div>`}</div>`; },
   client: (hh) => { const c = clientIndex().find(x=>x.name===S.clientId); if (!c) return HOME_VIEWS.clients(hh);
-    const xs = c.ps.map(p=>projSummary(p)); const byOpen = (a,b)=>b.p.showOpen.localeCompare(a.p.showOpen);
+    const xs = c.ps.map(p=>projSummary(p)); const byOpen = (a,b)=>(b.p.past?b.p.past.pricedMonth:b.p.showOpen).localeCompare(a.p.past?a.p.past.pricedMonth:a.p.showOpen);
     const act = xs.filter(x=>isOpen(x.p)).sort((a,b)=>a.p.due.localeCompare(b.p.due)), prod = xs.filter(x=>x.p.status==='signed').sort(byOpen), closed = xs.filter(x=>x.p.status==='archived'||x.p.status==='lost'), shut = xs.filter(x=>x.p.status==='delivered'||x.p.status==='cancelled').sort(byOpen);
     const won = closed.filter(x=>x.p.signed).sort(byOpen), lost = closed.filter(x=>!x.p.signed).sort(byOpen);
     const T = [['act','Active',act],['prod','In production',prod],['won','Won',won],['lost','Lost',lost],...(shut.length?[['shut','Closed',shut]]:[]),['all','All',[...act, ...prod, ...won, ...lost, ...shut]]];
     const tab = T.find(t=>t[0]===S.ctab && t[2].length) ? S.ctab : (T.find(t=>t[2].length) || T[T.length-1])[0], shown = T.find(t=>t[0]===tab)[2];
     const ec = estCounts(c.name), ue = ec[0], recent = c.ps.slice().sort((a,b)=>b.showOpen.localeCompare(a.showOpen))[0] || {};
     const efs = [...new Set(c.ps.map(p=>p.efNo).filter(Boolean))];
-    const wst = w => w.signedAt ? `<span class="tag prod">Signed ${dshort(w.signedAt)}</span>` : `<span class="tag ${w.version.status==='Issued'?'synced':'check'}">${w.version.status}${w.issuedAt?' '+dshort(w.issuedAt):''}</span>`;
-    const card = x => { const p = x.p, ws = x.ws.slice().sort((a,b)=>a.vno-b.vno);
+    const wst = w => w.past ? '<span class="tag">Past job · '+esc(w.past.outcome)+'</span>' : w.signedAt ? `<span class="tag prod">Signed ${dshort(w.signedAt)}</span>` : `<span class="tag ${w.version.status==='Issued'?'synced':'check'}">${w.version.status}${w.issuedAt?' '+dshort(w.issuedAt):''}</span>`;
+    const card = x => { const p = x.p, ws = x.ws.slice().sort((a,b)=>p.past?(a.created||'').localeCompare(b.created||'')||a.vno-b.vno:a.vno-b.vno);
       const chips = PHASES.slice(2).map(ph=>{ const has = ws.filter(w=>w.version.phase===ph), fl = ph==='Big Idea' && p.bigIdea.kind==='fastlane', skip = ph==='R&A' && x.sw && x.sw.version.phase==='C&C';
         return `<i class="${has.length||fl?'on':''} ${isOpen(p)&&x.stage===ph?'cur':''}">${skip?'Revise and Authorize skipped':esc(PN(ph))}${has.length>1?' x'+has.length:''}${fl&&!has.length?' (Fastlane)':''}</i>`; }).join('') + (p.signed ? `<i class="sg">Signed</i>` : '');
-      const tag = isOpen(p) ? `<span class="tag ${dueIn(p.due)<=5?'check':''}">Due ${dshort(p.due)}</span>` : p.status==='signed' ? stTag(p) : p.signed ? '<span class="tag prod">Won</span>' : '<span class="tag">Lost</span>';
+      const tag = p.past ? '<span class="tag">Past job</span> <span class="tag">'+esc(p.outcome)+'</span>' : isOpen(p) ? `<span class="tag ${dueIn(p.due)<=5?'check':''}">Due ${dshort(p.due)}</span>` : p.status==='signed' ? stTag(p) : p.signed ? '<span class="tag prod">Won</span>' : '<span class="tag">Lost</span>';
       const head = x.sw ? ['Signed', money(x.signedPrice)] : ['Latest', x.cur ? money(x.price) : p.bigIdea.kind==='fastlane' ? kfmt(p.bigIdea.low)+'-'+kfmt(p.bigIdea.high) : '&#8211;'];
       return `<article class="cshow${isOpen(p)?'':' closed'}"><button class="cthumb" onclick="openProj('${p.id}')" aria-label="Open ${esc(p.show)}">${x.cur?`<img src="${imgSrc(x.sw||x.cur)}" alt="">`:`<span class="mut sm">No workbook yet</span>`}</button>
         <div class="cmain"><div class="chead"><button class="ctitle" onclick="openProj('${p.id}')"><b>${esc(p.show)}</b><span class="mut sm">${p.w}x${p.d} &#183; ${esc(p.city)} &#183; opens ${dfmt(p.showOpen)}</span></button>
@@ -7652,7 +7657,7 @@ const HOME_VIEWS = {
     <h3 class="sect">Matched jobs</h3>
     <div class="tw"><table><thead><tr><th>Job</th><th>Booth</th><th class="r">Sq ft</th><th>City</th><th>Closed</th><th class="r">Price</th><th class="r">$ / sq ft</th><th class="r">I&amp;D hrs</th><th class="r">Labor hrs</th><th class="r">Margin</th></tr></thead><tbody>
       ${me.live?`<tr class="flag"><td><b>${esc(me.client)}, v${me.vno} (this one)</b></td><td>${me.booth}</td><td class="r num">${me.sqft.toLocaleString()}</td><td>${esc(me.city)}</td><td>v${me.vno} ${vLabel(wbOf)}, ${me.status.toLowerCase()}</td><td class="r num">${money(me.price)}</td><td class="r num">${money(mePsf)}</td><td class="r num">${R.id.ph.toFixed(0)}</td><td class="r num">${R.labor.roles.filter(x=>!x.excl).reduce((a,x)=>a+x.h,0).toFixed(0)}</td><td class="r num">${pct(me.margin)}</td></tr>`:''}
-      ${sim.map(p=>`<tr><td>${p.client}</td><td>${p.booth}</td><td class="r num">${p.sqft.toLocaleString()}</td><td>${p.city}</td><td>${p.q}</td><td class="r num">${money(p.price)}</td><td class="r num">${money(p.price/p.sqft)}</td><td class="r num">${p.act.idh}</td><td class="r num">${p.act.lab}</td><td class="r num">${pct(p.margin)}</td></tr>`).join('')}
+      ${sim.map(p=>`<tr><td>${p.past?'<span class="tag">Past job</span> ':''}${p.client}</td><td>${p.booth}</td><td class="r num">${p.sqft.toLocaleString()}</td><td>${p.city}</td><td>${p.q}</td><td class="r num">${money(p.price)}</td><td class="r num">${money(p.price/p.sqft)}</td><td class="r num">${p.act.idh}</td><td class="r num">${p.act.lab}</td><td class="r num">${pct(p.margin)}</td></tr>`).join('')}
     </tbody></table></div>`; },
   actuals: (hh) => {
     const ALL = PASTL().map((p,i)=>({...p, by:pastBy(i)})).filter(p=>p.q===S.evaQ); const L = S.evaBy==='All' ? ALL : ALL.filter(p=>p.by===S.evaBy); const avg = k => L.reduce((a,p)=>a+vpct(p.est[k],p.act[k]),0)/Math.max(1,L.length);
@@ -7716,6 +7721,7 @@ function cloneShow(link){ const C = S.clone; const src = pastShows().find(x=>x.p
   openProj(id); toast(`${p.show} started from ${sp.show}, v${src.w.vno}. Re-priced on rate card ${w.rcv}. Hold the P2E before you price changes.`); }
 function newProjectModal(){
   if (S.drawer!=='new') return '';
+  if (S.newStep==='past') return pastImportModal();
   if (S.newStep==='blank') return blankModal();
   if (S.newStep==='clone') { const C = S.clone; const q = C.q.trim().toLowerCase();
     const L = pastShows().filter(x=>!q || (x.p.client+' '+x.p.show).toLowerCase().includes(q)).sort((a,b)=>(b.p.signed?1:0)-(a.p.signed?1:0) || b.p.showOpen.localeCompare(a.p.showOpen)).slice(0,8);
@@ -7730,9 +7736,10 @@ function newProjectModal(){
   const opts = [['hub','From a Hub project','Recommended. Pulls client, show, venue, dates, booth size, rep, and estimating owner from the Hub, plus whether Design Take-Off was skipped.',"toast('Prototype: in V3 this lists Hub projects waiting on estimating')"],
     ['existing','Add a show for an existing client','Same client, new event. The show starts with no workbooks until the P2E meeting is held.',"toast('Prototype: in V3 this picks the client, then the show from the Hub')"],
     ['blank','Start from scratch','For a show that is not in the Hub yet. Client, show, booth, dates, estimator, and pricing style.',"S.newStep='blank';render()"],
+    ['past','Import past jobs','Locked history from V2.5 Excel workbooks. Review every revision before importing.',DMODE==='sample'?"toast('Switch Sample data off to import a real job.')":"S.newStep='past';S.past={rows:[]};render()"],
     ['clone','Clone a past show','Copies the signed version of a past show as v1 of the new one, re-priced on the latest rate card. Good for repeat exhibitors.',"S.newStep='clone';render()"]];
   return modalShell('New project', `<p class="mut" style="margin:0 0 12px">A project is one client at one show. Claude can do any of these for you from a chat.</p>
-    ${opts.map(([k,t,d,on],i)=>`<button class="pick ${i===0?'rec':''}" onclick="${on}"><b>${t}</b><span>${d}</span></button>`).join('')}`);
+    ${opts.map(([k,t,d,on],i)=>`<button ${k==='past'&&DMODE==='sample'?'disabled title="Switch Sample data off to import a real job."':''} class="pick ${i===0?'rec':''}" onclick="${on}"><b>${t}</b><span>${d}</span></button>`).join('')}`);
 }
 
 function startVersionNow(pid, label, con){ const p = PROJ.find(x=>x.id===pid); const c = conceptsOf(p) ? (con || 'A') : null; if (p.p2e.status!=='done') { toast('Hold the P2E meeting first'); return; }
@@ -7765,6 +7772,7 @@ function render(){
   document.documentElement.classList.toggle('ehsettings', S.layer==='home' && S.page==='settings');
   if (S.layer==='wb' && (!W || !projOf(W))) { const page = S.page; S.layer='home'; S.dataMissing=true; try { renderHome(); document.getElementById('tbar').innerHTML=tbar(); enhance(); timeSync(); } finally { S.layer='wb'; S.page=page; delete S.dataMissing; } return; }
   if (S.layer==='home') renderHome(); else renderWb();
+  pastPaint();
   aiPaint(); fbPaint();
   document.documentElement.classList.toggle('pubopen', !!S.pub);
   document.getElementById('tbar').innerHTML = tbar(); enhance(); agPaint(); timeSync(); if (typeof growAll==='function') growAll();
@@ -7786,8 +7794,9 @@ function openD(k){ if (k==='rates' && W) { openRates('job'); return; } S.drawer=
 function openRates(m){ S.drawer = null; S.rcm = m==='job' ? 'job' : 'master'; render(); }
 function route(){ const h=location.hash.slice(1); let m;
   if ((m = h.match(/^capacity-([a-z0-9]+)$/))) { location.replace('/capacity'); return; } S.pub = false;
-  if ((m = h.match(/^wb-(w\d+)-(.+)$/)) && WBK[m[1]] && TABS.some(t=>t[0]===m[2])) { S.layer='wb'; S.wbId=m[1]; W=WBK[m[1]]; S.projId=W.pid; S.tab=m[2]; }
-  else if ((m = h.match(/^project-(p\d+)$/)) && PROJ.some(p=>p.id===m[1])) { S.layer='home'; S.page='project'; S.projId=m[1]; }
+  const wid = Object.keys(WBK).find(id=>h.startsWith('wb-'+id+'-') && TABS.some(t=>t[0]===h.slice(id.length+4)));
+  if (wid && (m=[h,wid,h.slice(wid.length+4)])) { S.layer='wb'; S.wbId=m[1]; W=WBK[m[1]]; S.projId=W.pid; S.tab=m[2]; }
+  else if ((m = h.match(/^project-(.+)$/)) && PROJ.some(p=>p.id===m[1])) { S.layer='home'; S.page='project'; S.projId=m[1]; }
   else if ((m = h.match(/^client-(.+)$/)) && PROJ.some(p=>slug(p.client)===m[1])) { S.layer='home'; S.page='client'; S.clientId=PROJ.find(p=>slug(p.client)===m[1]).client; }
   else if (h==='settings-notifications') { S.layer='home'; S.page='settings'; S.stab='notifications'; }
   else if (HOME_PAGES.some(p=>p[0]===h) && h!=='project' && h!=='client' && (!['output','manage','time'].includes(h) || can('team.output')) && (h!=='health' || dhRole())) { S.layer='home'; S.page=h==='team'?'output':h; }
@@ -7863,3 +7872,28 @@ function statusBadge(p, x){ const sw = x.sw;
   return `<span class="stwrap"><button class="tag stbadge st-${p.status} ${STATUS[p.status][1]}" aria-haspopup="menu" aria-expanded="${!!S.stMenu}" onclick="S.stMenu=!S.stMenu;render()">${STATUS[p.status][0]}${ico('chev')}</button>
     ${S.stMenu?`<div class="popscrim" onclick="S.stMenu=false;render()"></div><div class="stmenu" role="menu">${items}</div>`:''}</span>`; }
 
+
+// Past jobs: immutable issued history; all import and reprice maths use the shared V2.5 bridge.
+function pastImportModal(){ const P=S.past||{rows:[]}, rows=P.rows||[], valid=rows.filter(r=>r.selected&&!r.error&&r.status!=='Already in the Hub');
+  return modalShell('Import past jobs', `<p class="mut">Review each V2.5 revision. No outcome or estimator is assigned automatically. Original spreadsheets stay private.</p><label class="pick" ondragover="event.preventDefault()" ondrop="event.preventDefault();pastRead(event.dataTransfer.files)"><b>Drop V2.5 workbooks or choose files</b><span>1–25 .xlsx files, up to 15 MB each</span><input type="file" accept=".xlsx" multiple aria-label="Past job workbooks" onchange="pastRead(this.files)"></label>
+  ${P.busy?'<p role="status">'+esc(P.busy)+'</p>':''}${P.error?'<p role="alert">'+esc(P.error)+'</p>':''}${P.done?'<p role="status">'+esc(P.done)+'</p>':''}
+  ${rows.length?`<label class="inline"><span>Set all to</span><select class="in" aria-label="Set all outcomes" onchange="S.past.rows.forEach(r=>{if(r.selected)r.outcome=this.value});render()"><option value="">Choose outcome</option>${['Signed','Lost','Archived'].map(x=>'<option>'+x+'</option>').join('')}</select></label><div class="tw"><table class="pastreview"><thead><tr><th>Import</th><th>File / Job</th><th>Client / Show</th><th>Priced month</th><th>Workbook total</th><th>Hub total</th><th>Difference</th><th>Outcome</th><th>Estimator</th><th>Status / Differences</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><input type="checkbox" aria-label="Select ${esc(r.filename)}" ${r.selected?'checked':''} ${r.error||r.status==='Already in the Hub'?'disabled':''} onchange="S.past.rows[${i}].selected=this.checked;render()"></td><td>${esc(r.filename)}<p><b>${esc((r.details||{}).jobNumber||'')}</b> ${r.revision!=null?'v'+(r.revision+1):''}</p></td><td>${esc((r.details||{}).client||'')}<p>${esc((r.details||{}).show||'')}</p></td><td><input class="cell" type="month" aria-label="Priced month ${i+1}" value="${esc(r.pricedMonth||'')}" onchange="S.past.rows[${i}].pricedMonth=this.value"></td><td class="num">${r.report?money2(r.workbookTotal):'—'}</td><td class="num">${r.report?money2(r.hubTotal):'—'}</td><td class="num">${r.report?money2(r.difference):'—'}</td><td><select class="cell" aria-label="Outcome ${i+1}" onchange="S.past.rows[${i}].outcome=this.value;render()" ${r.error?'disabled':''}><option value="">Choose outcome</option>${['Signed','Lost','Archived'].map(x=>`<option ${r.outcome===x?'selected':''}>${x}</option>`).join('')}</select></td><td><select class="cell" aria-label="Estimator ${i+1}" onchange="S.past.rows[${i}].estimator=this.value"><option value="">Estimator not recorded</option>${teamNames().map(n=>`<option ${r.estimator===n?'selected':''}>${esc(n)}</option>`).join('')}</select>${r.details&&r.details.fileLastEditor?`<small>${esc(r.details.fileLastEditor)}, last edited the file. Confirm above to assign.</small>`:''}</td><td>${r.report?`<button class="linkbtn" onclick="S.past.detail=${i};render()">${esc(r.status)}</button><p>${r.report.unmapped.length} unmapped</p>`:esc(r.error||r.status)}${r.status==='Already in the Hub'?`<button class="linkbtn" onclick="S.drawer=null;S.newStep=null;openProj('${A(r.projectId)}')">Open project</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${P.detail!=null&&rows[P.detail]?.report?pastReconciliation(rows[P.detail].report):''}
+  <div class="row-a" style="margin-top:16px"><button class="btn" onclick="S.newStep=null;render()">Back</button><button class="btn primary" ${!valid.length||valid.some(r=>!r.outcome||!r.pricedMonth)||P.busy?'disabled':''} onclick="pastImport()">Import selected</button></div>`,true); }
+function pastReconciliation(r){return `<section class="card"><h3>Import differences · v${r.version}</h3>${r.formulaFlag?`<p class="notice">${esc(r.formulaFlag)}</p>`:''}<div class="tw"><table><thead><tr><th>Category</th><th>Workbook as issued</th><th>Hub as issued</th><th>Difference</th><th>Hub math</th></tr></thead><tbody>${r.categories.map(c=>`<tr><td>${esc(c.category)}</td><td>${money2(c.workbook)}</td><td>${money2(c.hub)}</td><td>${money2(c.difference)}</td><td>${money2((r.hubMath||[]).find(x=>x.category===c.category)?.hub??c.hub)}</td></tr>`).join('')}</tbody></table></div>${r.unmapped.map(x=>`<p>${esc(x.sheet)} ${esc(x.cell)} · ${esc(x.line)}: ${esc(x.reason)}</p>`).join('')}${r.lineDifferences.map(x=>`<p>${esc(x.name)} · Issued ${money2(x.workbook)}, Hub ${money2(x.hub)}</p>`).join('')}</section>`;}
+async function pastRead(files){if(DMODE==='sample')return toast('Switch Sample data off to import a real job.');S.past={rows:[],busy:'Reading workbooks…'};render();try{const rows=await window.EH_past.read(Array.from(files));rows.forEach(r=>{const p=PROJ.find(p=>p.jobno===(r.details||{}).jobNumber);if(p&&p.wbs.some(id=>WBK[id]?.past?.revision===r.revision)){r.status='Already in the Hub';r.selected=false;r.projectId=p.id;}});S.past={rows:rows.sort((a,b)=>String(a.details?.jobNumber||'').localeCompare(String(b.details?.jobNumber||''))||(a.revision||0)-(b.revision||0))};}catch(e){S.past.error=e.message;delete S.past.busy;}render();}
+async function pastImport(){const P=S.past, rows=P.rows.filter(r=>r.selected&&r.status!=='Already in the Hub'&&!r.error);let done=0,skipped=0;P.busy='Importing selected workbooks…';render();for(const [i,r] of rows.entries()){P.busy=`Importing ${i+1} of ${rows.length}: ${r.filename}`;render();try{const out=await window.EH_past.call({action:'import',options:[{filename:r.filename,outcome:r.outcome,estimator:r.estimator,pricedMonth:r.pricedMonth}]},[r.file]);done+=out.imported;skipped+=out.imported?0:1;r.selected=false;r.status=out.imported?'Imported':out.rows[0]?.status||'Skipped';}catch(e){skipped++;r.error=e.message;r.selected=false;}}P.done=`${done} versions imported. ${skipped} skipped. Reload to see saved history.`;delete P.busy;render();}
+async function pastReprice(id){S.past={kind:'preview',wid:id,busy:'Comparing with today’s published rate card…'};render();try{S.past.preview=await window.EH_past.call({action:'preview',workbook:id});}catch(e){S.past.error=e.message;}delete S.past.busy;render();}
+function pastOverlay(){const P=S.past;if(!P||!P.kind)return '';const r=P.preview;if(P.kind==='start'){const d=P.details;return modalShell('Start new project from this job',`<p>Client, booth, city and brand rep are prefilled. Enter the new job number, show, dates and estimator.</p><div class="kv2">${[['jobno','New job number'],['show','New show'],['client','Client'],['city','City'],['venue','Venue'],['w','Booth width'],['d','Booth depth'],['brandRep','Brand rep'],['showOpen','Show opens'],['installStart','Install starts'],['due','Estimating due']].map(([k,l])=>`<label for="past-${k}">${l}</label><input id="past-${k}" class="cell" type="${['showOpen','installStart','due'].includes(k)?'date':['w','d'].includes(k)?'number':'text'}" value="${esc(d[k]||'')}" onchange="S.past.details['${k}']=${['w','d'].includes(k)?'+':''}this.value">`).join('')}<label for="past-est">Estimator</label><select id="past-est" class="cell" onchange="S.past.details.est=this.value"><option value="">Choose estimator</option>${teamNames().map(n=>'<option>'+esc(n)+'</option>').join('')}</select></div>${P.error?`<p role="alert">${esc(P.error)}</p>`:''}<button class="btn primary" ${P.busy?'disabled':''} onclick="pastStart()">Create new project</button>`,true);}
+return `<div class="mscrim"><div class="modal wide pastpreview" role="dialog" aria-modal="true" aria-label="Reprice preview"><div class="mhead"><h2>Reprice preview</h2><button class="xbtn" aria-label="Close reprice preview" onclick="S.past=null;render()">${ico('x')}</button></div><div class="mbody">${P.busy?'<p role="status">'+esc(P.busy)+'</p>':''}${P.error?'<p role="alert">'+esc(P.error)+'</p>':''}${r?`<p>${esc(r.thenCard.replace(/\d{4}-\d{2}$/,m=>pastMonth(m)))} → ${esc(r.nowCard)}</p><div class="sumbar static"><div><span>Then</span><strong>${money2(r.thenTotal)}</strong></div><div><span>Now</span><strong>${money2(r.nowTotal)}</strong></div><div><span>Difference</span><strong>${money2(r.difference)} (${r.percent}%)</strong></div></div>${r.categories.map(c=>`<details class="card"><summary><b>${esc(c.category)}</b> · Then ${money2(c.then)} · Now ${money2(c.now)} · ${money2(c.difference)}</summary><div class="tw"><table><thead><tr><th>Line</th><th>Qty unchanged</th><th>Then rate</th><th>Now rate</th><th>Then total</th><th>Now total</th></tr></thead><tbody>${r.lines.filter(l=>l.category===c.category).map(l=>`<tr><td>${esc(l.name)}</td><td>${l.quantity}</td><td>${money2(l.thenRate)}</td><td>${money2(l.nowRate)}</td><td>${money2(l.thenTotal)}</td><td>${money2(l.nowTotal)}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}${[['noLonger','Not in ExhibitForce'],['needsPrice','Needs a price'],['handEntered','Hand-entered rates kept as entered']].map(([k,l])=>`<section class="card"><h3>${l} (${r[k].length})</h3>${r[k].length?r[k].map(x=>`<p>${esc(x.sku||x.name)} · ${x.quantity||0}${x.rate!=null?' · '+money2(x.rate):''}</p>`).join(''):'<p class="mut">None</p>'}</section>`).join('')}<button class="btn primary" onclick="pastStartDetails()">Start new project from this job</button>`:''}</div></div></div>`;}
+function pastStartDetails(){const P=S.past,w=WBK[P.wid],p=projOf(w);P.kind='start';P.details={client:p.client,w:p.w,d:p.d,city:p.city,venue:p.venue,brandRep:p.brandRep||p.rep,jobno:'',show:'',showOpen:'',installStart:'',due:'',est:''};render();}
+async function pastStart(){const P=S.past;P.busy=true;render();try{const out=await window.EH_past.call({action:'start',workbook:P.wid,details:P.details});const rec=out.records[0];PROJ.push(rec.project);WBK[rec.workbook.id]=rec.workbook;S.past=null;openWb(rec.workbook.id);toast('New project created on '+rec.workbook.rcv);}catch(e){P.error=e.message;delete P.busy;render();}}
+async function pastReviewIssue(wid,key,el){try{await window.EH_past.call({action:'reviewIssue',workbook:wid,issue:key});(window.EH_pastReviewed=window.EH_pastReviewed||[]).push({workbook_id:wid,issue_key:key});el.disabled=true;el.textContent='Reviewed';}catch(e){toast(e.message);}}
+async function pastDownload(wid){try{const r=await window.EH_past.call({action:'download',workbook:wid});window.open(r.url,'_blank','noopener');}catch(e){toast(e.message);}}
+function pastDiffPanel(p){return `<section class="card"><h2>Import differences</h2>${p.wbs.map(id=>{const w=WBK[id];return `<h3>Past job · v${w.vno} · ${esc(w.past.filename)}</h3><button class="btn" onclick="pastReprice('${id}')">See this job on today's rate card</button><button class="btn" onclick="pastDownload('${id}')">Original .xlsx</button>${(w.importDifferences||[]).filter(x=>!(window.EH_pastReviewed||[]).some(r=>r.workbook_id===id&&r.issue_key===x.key)).map(x=>`<div class="notice"><span>${esc(x.reason)}</span><button class="btn" onclick="pastReviewIssue('${id}','${x.key}',this)">Mark reviewed</button></div>`).join('')||'<p>No import differences.</p>'}`;}).join('')}</section>`;}
+function pastMonth(v){return /^\d{4}-\d{2}$/.test(v||'')?new Date(v+'-15T12:00:00').toLocaleDateString('en-US',{month:'long',year:'numeric'}):v||'';}
+function pastPaint(){const main=document.getElementById('main'),hdr=document.getElementById('hdr'),layer=document.getElementById('layer');if(S.layer==='wb'&&W){if(W.past){hdr.insertAdjacentHTML('beforeend',`<div class="notice lockn"><span><b>Past job</b> imported from V2.5. Priced ${esc(pastMonth(W.past.pricedMonth))} on its own rate card, not today's.</span><button class="btn" title="See this job on today's rate card" onclick="pastReprice('${W.id}')">${ico('rates')} Reprice</button></div>`);main.insertAdjacentHTML('afterbegin',W.past.formulaFlag?`<p class="notice">${esc(W.past.formulaFlag)}</p>`:'');}else if(W.version.status==='Issued'||W.signedAt)hdr.insertAdjacentHTML('beforeend',`<button class="btn" onclick="pastReprice('${W.id}')">See this job on today's rate card</button>`);if(W.basedOn)main.insertAdjacentHTML('afterbegin',`<p class="notice">Based on job ${esc(W.basedOn.jobno)}, ${esc(W.basedOn.pricedMonth)} <button class="linkbtn" onclick="openWb('${W.basedOn.workbook}')">Open past job</button></p>`);}
+ if(S.layer==='home'&&S.page==='project'){const p=PRJ();if(p?.past){main.insertAdjacentHTML('afterbegin','<p class="notice"><b>Past job</b> · Read-only history · '+esc(p.est)+'</p>');main.insertAdjacentHTML('beforeend',pastDiffPanel(p));main.querySelectorAll('button').forEach(b=>{const a=b.getAttribute('onclick')||'';if(/reopenProj|restoreProj|archiveProj|setStatus|startVersionNow/.test(a))b.remove();});}}
+ if(S.rcm&&ME.role==='Admin'){const cards=Object.values(WBK).filter(w=>w.past);const m=layer.querySelector('.rcm2main');if(m&&cards.length)m.insertAdjacentHTML('beforeend',`<section class="card"><h3>Past job rate cards</h3><p class="mut">View only. Not available for new work.</p>${cards.map(w=>`<details><summary>${esc(w.rcv)} · v${w.vno}</summary><pre class="pastcard">${esc(JSON.stringify(w.frozenCard,null,2))}</pre></details>`).join('')}</section>`);}
+ const overlay=pastOverlay();if(overlay)layer.insertAdjacentHTML('beforeend',overlay);}
+function pastComparables(){return PROJ.filter(p=>p.past).flatMap(p=>p.wbs.map(id=>WBK[id]).filter(w=>w.past?.outcome==='Signed').map(w=>{const r=compute(w),price=r.main.sub;return {id:w.id,past:true,client:p.client,show:p.show,booth:p.w+'x'+p.d,sqft:p.w*p.d,city:p.city,price,margin:r.main.margin,q:w.past.pricedMonth,act:{idh:r.id.ph,lab:r.labor.roles.reduce((a,x)=>a+x.h,0)},est:{idh:r.id.ph,lab:r.labor.roles.reduce((a,x)=>a+x.h,0)}};}));}

@@ -83,3 +83,5 @@ use the editor.
 ## V2.5 past-job parsing
 
 - `src/lib/v25.ts` is a read-only parser shared by future app/MCP callers; inject the existing Hub engine, never copy pricing formulas or use Proposal PDF/category targets as calculated prices. Preserve source cells and explicitly entered line-total overrides separately. Why: reconciliation must reveal genuine historical-rule differences without altering current pricing or sample jobs.
+
+- Past jobs use `past-jobs.ts` and `v25.ts` in browser and MCP, with the existing engine injected. Frozen cards stay on their own immutable workbooks, never in `rate_cards`; `apply_past_plan` atomically saves explicit history or linked new drafts. Why: historical issued formulas and private source files must not alter current rates or operational work.

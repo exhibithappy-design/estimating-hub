@@ -1,0 +1,37 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { parsePastFile, makePastRecord, pastPreview, derivedProject, pastRole, type PastDoc, type Outcome } from './past-jobs';
+import { startEngine, type HubEngine } from './mcp/engine';
+import { v25Revision } from './v25';
+import { todayIn } from '../legacy/today';
+export interface PastFile { filename:string; base64:string; outcome?:Outcome|undefined; estimator?:string|undefined; pricedMonth?:string|undefined; selected?:boolean|undefined }
+export const decodePast=(base64:string)=>Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+export async function pastEngine(db:SupabaseClient):Promise<{engine:HubEngine;card:PastDoc;version:string}> {
+ const rates=await db.from('rate_cards').select('version,doc,published_at').eq('status','published').order('published_at',{ascending:false}).order('updated_at',{ascending:false}).limit(1).single();if(rates.error)throw new Error('The published rate card could not be read.');
+ return {engine:await startEngine(todayIn(new Date()),{}),card:rates.data.doc,version:rates.data.version};
+}
+export async function reviewPast(db:SupabaseClient,files:PastFile[],engine:HubEngine) {
+ if(!files.length||files.length>25)throw new Error('Select 1 to 25 workbooks.');
+ const projects:PastDoc[]=[],versions:PastDoc[]=[];
+ for(let offset=0;;){const page=await db.from('projects').select('id,job_no,doc').eq('dataset','live').order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;projects.push(...page.data);offset+=page.data.length;}
+ for(let offset=0;;){const page=await db.from('workbooks').select('id,project_id,vno,doc').eq('dataset','live').not('doc->past','is',null).order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;versions.push(...page.data);offset+=page.data.length;}
+ const existing={data:projects},wb={data:versions};
+ const rows:PastDoc[]=[],records:PastDoc[]=[];const seen=new Set<string>();
+ for(const f of [...files].sort((a,b)=>v25Revision(a.filename)-v25Revision(b.filename))) {
+  try {const result=parsePastFile(decodePast(f.base64),f.filename,engine),parsed=result.parsed;const job=parsed.details['jobNumber'];const same=existing.data.filter(x=>x['job_no']===job);if(same.length>1)throw new Error('Several projects have that job number; ask an admin to resolve it.');
+   const p=same[0];const prior=wb.data.filter(x=>x['project_id']===p?.['id']);const exact=prior.some(x=>x['doc']['past'].revision===parsed.revision)||seen.has(job+':'+parsed.revision);seen.add(job+':'+parsed.revision);
+   const status=exact?'Already in the Hub':p&&!p['doc']['past']?'Existing active job number':result.report.status;
+   const id=p?.['id']||'past-'+job.replace(/[^a-zA-Z0-9_-]/g,'-');const wid=id+'-r'+parsed.revision;
+   const investment=result.report.categories.find(x=>x.category==='Investment');
+   rows.push({filename:f.filename,jobNumber:job,projectId:id,revision:parsed.revision,version:parsed.version,details:parsed.details,status,report:result.report,workbookTotal:investment?.workbook,hubTotal:investment?.hub,difference:investment?.difference,outcome:f.outcome||'',estimator:f.estimator||'',pricedMonth:f.pricedMonth||parsed.details['pricedMonth']});
+   if(!exact&&(!p||p['doc']['past'])&&f.outcome&&f.selected!==false){const rec=makePastRecord(result,id,wid,f.outcome,f.estimator||'',f.pricedMonth||'');rec.workbook['vno']=Math.max(parsed.version,...prior.map(x=>(x['vno']||0)+1));records.push(rec);}
+  } catch(e){rows.push({filename:f.filename,status:'Not a V2.5 workbook',error:e instanceof Error?e.message:'Unable to read file'});}
+ }
+ return {rows,records};
+}
+export async function uploadPastSources(db:SupabaseClient,userId:string,files:PastFile[],records:PastDoc[]) {
+ for(const rec of records){const w=rec['workbook'];const file=files.find(f=>f.filename===w['past']['filename']);if(!file)throw new Error('Source workbook missing.');const path=`${userId}/${w['id']}-${crypto.randomUUID()}.xlsx`;const out=await db.storage.from('past-jobs').upload(path,decodePast(file.base64),{contentType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',upsert:false});if(out.error)throw new Error('Original spreadsheet could not be kept in private storage.');w['past']['sourcePath']=path;}
+}
+export async function getPastSource(db:SupabaseClient,id:string){const r=await db.from('workbooks').select('doc,updated_at').eq('dataset','live').eq('id',id).single();if(r.error)throw new Error('That version could not be found.');return r.data;}
+export async function previewPast(db:SupabaseClient,id:string){const source=await getPastSource(db,id);const ctx=await pastEngine(db);return {...pastPreview(source.doc,ctx.card,ctx.version,ctx.engine),sourceUpdatedAt:source.updated_at};}
+export async function startPastPlan(db:SupabaseClient,id:string,details:PastDoc){const source=await getPastSource(db,id);const old=await db.from('projects').select('doc').eq('dataset','live').eq('id',source.doc.pid).single();if(old.error)throw old.error;const ctx=await pastEngine(db);const rec=derivedProject(source.doc,old.data.doc,details,ctx.card,ctx.version,ctx.engine,'p-'+crypto.randomUUID(),'w-'+crypto.randomUUID(),todayIn(new Date()));return {records:[rec],preview:pastPreview(source.doc,ctx.card,ctx.version,ctx.engine),sourceUpdatedAt:source.updated_at};}
+export async function pastAccess(db:SupabaseClient,userId:string){const roles=await db.from('user_roles').select('role').eq('user_id',userId);if(roles.error||!roles.data.some(r=>pastRole(r.role==='admin'?'Admin':r.role==='estimator'?'Estimator':'')))throw new Error('Only admins and estimators can import or reprice past jobs.');}

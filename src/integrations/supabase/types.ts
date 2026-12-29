@@ -558,6 +558,36 @@ export type Database = {
         }
         Relationships: []
       }
+      past_job_reviews: {
+        Row: {
+          issue_key: string
+          reviewed_at: string
+          reviewed_by: string
+          workbook_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          issue_key: string
+          reviewed_at?: string
+          reviewed_by: string
+          workbook_id: string
+        }
+        Update: {
+          issue_key?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          workbook_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "past_job_reviews_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_path: string | null
@@ -1200,6 +1230,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_past_plan: {
+        Args: { _hash?: string; _plan: Json; _preview?: string }
+        Returns: Json
+      }
       apply_project_batch: {
         Args: { _dataset: string; _items: Json }
         Returns: number

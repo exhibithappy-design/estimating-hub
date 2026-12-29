@@ -32,6 +32,12 @@ const write = (name: string, title: string, does: string): ToolEntry => ({
 });
 
 export const TOOL_GROUPS: ToolGroup[] = [
+  {id:'past-jobs',title:'Past jobs and repricing',about:'Bring in history and price new work without changing what was issued.',tools:[
+    write('import_past_jobs','Import past jobs','Review V2.5 spreadsheets and import confirmed revisions as locked history on their own rate cards. No notifications.'),
+    read('list_past_jobs','List past jobs','Find imported history by client or job number and check exact revisions.'),
+    read('reprice_preview','Preview a job on today’s rates','Compare issued history with current rates and Hub math; see missing items and hand-entered rates.'),
+    write('start_project_from_past_job','Start a project from a past job','Preview then create a new live draft, linked to its historical version, with the person’s new show details.')
+  ]},
   {
     id: "queue",
     title: "Queue and shows",

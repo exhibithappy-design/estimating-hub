@@ -1,0 +1,1 @@
+create index past_job_reviews_reviewer on public.past_job_reviews(reviewed_by); alter policy past_reviews_write on public.past_job_reviews with check((select public.is_staff()) and reviewed_by=(select auth.uid()));

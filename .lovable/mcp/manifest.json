@@ -17,6 +17,216 @@
     },
     "tools": [
       {
+        "name": "import_past_jobs",
+        "title": "Import past jobs",
+        "description": "Review 1–25 original V2.5 XLSX files encoded as base64, preserving issued line values and frozen historical rates. Outcomes have no default; confirm Signed, Lost or Archived per row. Last editor is a suggestion, never an assignment. Live data only, no notifications. Dry run first, then identical arguments with preview_id and dry_run false within 15 minutes.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "files": {
+              "minItems": 1,
+              "maxItems": 25,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "filename": {
+                    "type": "string",
+                    "format": "ends_with",
+                    "pattern": ".*\\.xlsx$"
+                  },
+                  "base64": {
+                    "type": "string",
+                    "maxLength": 21000000
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "Signed",
+                      "Lost",
+                      "Archived"
+                    ]
+                  },
+                  "pricedMonth": {
+                    "type": "string"
+                  },
+                  "estimator": {
+                    "type": "string"
+                  },
+                  "selected": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "filename",
+                  "base64"
+                ]
+              }
+            },
+            "dry_run": {
+              "default": true,
+              "type": "boolean"
+            },
+            "preview_id": {
+              "type": "string"
+            },
+            "dataset": {
+              "default": "live",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "required": [
+            "files"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_past_jobs",
+        "title": "List past jobs",
+        "description": "Find imported past jobs by client or job number, with locked revision ids and outcomes. Only an exact imported revision is a duplicate.",
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "client": {
+              "type": "string"
+            },
+            "job_number": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "reprice_preview",
+        "title": "Preview a job on today’s rates",
+        "description": "Read-only then and now comparison for a locked version on whichever master rate card is published now. Corrected Hub math carries forward; quantities and parameters stay unchanged. Lists missing or archived items, items needing a price and retained hand-entered rates.",
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workbook_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "start_project_from_past_job",
+        "title": "Start a project from a past job",
+        "description": "Preview a new live draft from a past version, priced on today’s published card and linked back for Compare. The person must enter a new job number, show, dates and estimator. Dry run first; save the same arguments with preview_id within 15 minutes. Saving adds an in-app assignment notification, never email.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workbook_id": {
+              "type": "string"
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "jobno": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "show": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "client": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "city": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "venue": {
+                  "type": "string"
+                },
+                "w": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "d": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "showOpen": {
+                  "type": "string"
+                },
+                "installStart": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "est": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "brandRep": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "jobno",
+                "show",
+                "client",
+                "city",
+                "w",
+                "d",
+                "showOpen",
+                "installStart",
+                "due",
+                "est"
+              ]
+            },
+            "dry_run": {
+              "default": true,
+              "type": "boolean"
+            },
+            "preview_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workbook_id",
+            "details"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
         "name": "list_queue",
         "title": "List the estimating queue",
         "description": "Shows in estimating right now, soonest due first: pricing type (Fast Lane, Guaranteed, Revision), status, P2E, start and due date, planned hours (and whether they are a default nobody has adjusted), estimator, brand rep, and for a show Claude added from outside the Hub its source (whiteboard, p2e_channel, manual) and source_ref. With include_closed it also returns shows closed as delivered or cancelled, with their closed_date. Call it before upsert_queue_projects to see what is already there. Use it for \"what's in the queue\", \"what is Naomi working on\" or \"what's due this week\". Filter by estimator, status or due date range. It never returns prices; use get_summary for those.",

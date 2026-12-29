@@ -107,7 +107,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     const qty=num('SH - Items','B'+r),sku=str('SH - Items','E'+r)||str('SH - Items','C'+r);if(!qty)continue;
     if(!sku){issue('SH - Items','B'+r,'Unnamed item','Positive quantity with no item number.');continue;}
     const pr=r-1, ps='Rental Item Price', inputQty=num(ps,'B'+pr), inputSku=str(ps,'C'+pr);
-    const row:Doc={sku,qty,src:'v25',uh:num('SH - Items','J'+r)};
+    const row:Doc={sku,qty,src:'v25',uh:num('SH - Items','J'+r),manualHours:!x.Sheets['SH - Items']?.['J'+r]?.f};
     const inv=card['inventory'].find((i:Doc)=>key(i['sku'])===key(sku));
     if(key(inputSku)!==key(sku)||inputQty!==qty)issue(ps,'C'+pr,sku,'Rental pricing row does not match the take-off quantity or item.');
     const cost=val(ps,'D'+pr),price=val(ps,'F'+pr);
@@ -219,6 +219,8 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     if(!day.date)issue(id,a(2),label,'Schedule day has crew but no parseable calendar date.');
     w['idd']['days'].push(day);track(id,a(14),label,val(id,a(14)),'idDays',w['idd']['days'].length-1);
   }
+  w['job']['installStart']=w['idd']['days'].find((d:Doc)=>d['kind']==='Install')?.['date']||w['job']['showOpen'];
+  w['job']['ms']={gfx:date(info,'B3'),pre:date(info,'B4'),pay:date(info,'B5'),ship:date(info,'B6')};
   const gs='Graphics - Print & Hanging Sign';const subMap=new Map<string,string>();
   for(let r=2;r<=22;r++) {
     const material=str(gs,'E'+r);if(!material||material==='-')continue;
@@ -252,7 +254,8 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   const targets:Record<string,number>={};
   for(const [cat,row] of Object.entries({Rental:54,'Client Purchase':65,Graphics:78,AV:89,Flooring:99,Furniture:109,Transportation:119,'I&D':130,GC:141}))targets[cat]=num('Proposal PDF','F'+row);
   targets['Subtotal']=num('Proposal PDF','F144');targets['Discounts']=num('Main','V10');targets['Tax']=Math.abs(num('Main','V11'));targets['Investment']=num('Proposal PDF','E146');
-  if(x.Sheets['Rental Misc']?.['C74']?.f?.includes('*0.02'))issue('Rental Misc','C74','Rental ODC','Historical rule is 2% cost at markup 2; Hub rule is 4% at markup 1. Retail matches apart from other dependency changes, but historical cost cannot be represented by the current engine.');
+  if(x.Sheets['Rental Misc']?.['C74']?.f?.includes('*0.02')) { card['historicalODC']={costPercent:0.02,markup:2}; setting('odc_pct',0.02); }
+  w['sourceRateFlags']={idST:!x.Sheets[id]?.['B10']?.f,idOT:!x.Sheets[id]?.['C10']?.f};
   return {filename,revision,version:revision+1,details,source,card,workbook:w,targets,issues,lines};
 }
 export function reconcileV25(p:V25Parsed,engine:V25Engine) {

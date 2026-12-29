@@ -33,7 +33,7 @@ function __findWorkbook(a) { a = a || {};
   return ids.length ? WBK[ids[ids.length - 1]] : null; }
 const __wbHead = w => { const pj = projOf(w); return {workbook_id: w.id, project_id: w.pid, job_no: __str(pj && pj.jobno), client: __str(pj && pj.client), show: __str(pj && pj.show),
   version_no: w.vno, label: vLabel(w), phase: PN(w.version.phase), status: __vStatus(w), concept: (pj && conceptsOf(pj)) ? (w.concept || 'A') : null,
-  rate_card_version: __str(w.rcv), created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), read_only: withW(w, () => lock()),
+  past_job: !!w.past, rate_card_version: __str(w.rcv), created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), read_only: withW(w, () => lock()),
   estimator: __person(pj && pj.est)}; };
 
 // ---------- queue and capacity: no prices, ever ----------
@@ -220,7 +220,7 @@ function __comparables(f) { f = f || {}; const sq = +f.sq_ft || 0, tol = f.toler
   past.sort((a, b) => Math.abs(a.p.w * a.p.d - sq) - Math.abs(b.p.w * b.p.d - sq));
   return {count: past.length, type_filter_applied: false, jobs: past.slice(0, lim).map(({p, w}) => withW(w, () => { const R = compute(W), area = p.w * p.d, days = (W.idd && W.idd.days) || [];
     const crew = k => days.filter(d => d.kind === k).map(d => ({date: __day(d.date), straight_time_people: n0(d.stP), straight_time_hours: n0(d.stH), overtime_people: n0(d.otP), overtime_hours: n0(d.otH), ...(d.dt ? {double_time_hours_not_priced: n0(d.dtH)} : {})}));
-    return {project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show), city: __str(p.city), show_open: __day(p.showOpen), booth: `${p.w}x${p.d}`, sq_ft: area,
+    return {project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show), city: __str(p.city), show_open: __day(p.showOpen), booth: `${p.w}x${p.d}`, sq_ft: area, past_job: !!p.past,
       price: __cent(R.main.sub), price_per_sq_ft: area ? __cent(R.main.sub / area) : null, install_hours: __num(R.id.inst, 2), dismantle_hours: __num(R.id.dm, 2), install_crew: crew('Install'), dismantle_crew: crew('Dismantle')}; }))}; }
 
 // ---------- time ----------

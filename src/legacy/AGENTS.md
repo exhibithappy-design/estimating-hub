@@ -221,3 +221,7 @@
 
 - The workbook Summary (`#sumcard`, `scPlace` in `hub-summary.js`) is a dropdown: right-aligned 8 px under the header's Summary button, or the sticky bar's once that shows, re-placed on scroll and resize; no drag, grip or minimize, and only `open` is kept in `eh-sumcard`. Why: Alex found a panel that lands anywhere messy.
 - "Check with Chip" on I&D (`idCheck`, `idCheckCard`, `idApply` in `hub-app.js`) asks `window.EH_rules` (`labor-rules.ts`), which calls `/api/labor-rules`. The answer lives in `S.idchk` only, never on the version; a day changes only through Apply, which is refused when that day changed since the check and opens `lockAsk` on a locked version. Its controls are links (`idAct`), because buttons inside the locked fieldset cannot be pressed. Tested in `src/test/labor-rules.test.ts`.
+
+## Past jobs
+- `installPastJobs` exposes the shared V2.5 parser to the legacy import review; outcomes are required, last editor never assigns an estimator. `pastPaint` adds immutable history banners and a reprice modal; frozen cards live on their own versions only. Why: current inventory and operational pages must not inherit historical rates.
+- `ownerSaved` skips history and derived projects; the atomic start writes the assignment notification without email. Why: Alex requested no emails for this workflow.

@@ -8,6 +8,7 @@ import { installFeedbackShots } from "./feedback-shots";
 import { installChipHistory } from "./chip-history";
 import { installPush } from "./push";
 import { installBamboo } from "./bamboo";
+import { installPastJobs } from "./past-jobs";
 import { installLaborRules } from "./labor-rules";
 import { installExhibitForce } from "./exhibitforce";
 import { installGaps } from "./gaps";
@@ -167,6 +168,7 @@ async function start(): Promise<void> {
   if (hasSession()) installBamboo();
   // "Check with Chip" on the I&D step.
   if (hasSession()) installLaborRules();
+  if (hasSession()) installPastJobs();
   // Inventory "Sync now", reviewed proposal names, and the capacity page's "Refresh now".
   if (hasSession()) installExhibitForce();
   if (hasSession()) installGaps();

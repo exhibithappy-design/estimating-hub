@@ -713,3 +713,7 @@ table.fixt{min-width:940px} table.gfxtb{min-width:1040px}
 .idckb{min-height:40px;padding:0 14px} .idckx{width:40px;height:40px} .idckl li{grid-template-columns:1fr}
 }
 /* ===== end phone and tablet ===== */
+
+/* Historical imports use the existing Hub shell and modal conventions. */
+.pastreview{min-width:1180px}.pastreview td{vertical-align:top}.pastreview small{display:block;max-width:180px;margin-top:8px}.pastreview p{margin:8px 0}.pastpreview{width:min(1100px,calc(100vw - 32px))}.pastpreview details{margin:12px 0}.pastcard{max-height:320px;overflow:auto;white-space:pre-wrap;font-size:12px}
+.pastpreview{display:flex;flex-direction:column;max-height:calc(100svh - 48px)}.pastpreview>.mbody{min-height:0;overflow:auto}.pastpreview>.mhead{flex-shrink:0}

@@ -1,42 +1,42 @@
 [
- {
-  "file": "head-meta.html",
-  "bytes": 260,
-  "sha256_16": "676299d8f7295238"
- },
- {
-  "file": "hub-1.css",
-  "bytes": 372,
-  "sha256_16": "a4a477526673b7cb"
- },
- {
-  "file": "hub-2.css",
-  "bytes": 710146,
-  "sha256_16": "e837aba9182fc359"
- },
- {
-  "file": "hub-3.css",
-  "bytes": 25276,
-  "sha256_16": "44bc2d1c394e1256"
- },
- {
-  "file": "hub-4.css",
-  "bytes": 28454,
-  "sha256_16": "9578b34b5ccf9a5a"
- },
- {
-  "file": "shell.html",
-  "bytes": 257,
-  "sha256_16": "94a4b90024f83deb"
- },
- {
-  "file": "hub-app.js",
-  "bytes": 1548665,
-  "sha256_16": "9c3214a770648998"
- },
- {
-  "file": "hub-summary.js",
-  "bytes": 15789,
-  "sha256_16": "04c0a71e4c951c2a"
- }
+  {
+    "file": "head-meta.html",
+    "bytes": 260,
+    "sha256_16": "676299d8f7295238"
+  },
+  {
+    "file": "hub-1.css",
+    "bytes": 372,
+    "sha256_16": "a4a477526673b7cb"
+  },
+  {
+    "file": "hub-2.css",
+    "bytes": 710146,
+    "sha256_16": "e837aba9182fc359"
+  },
+  {
+    "file": "hub-3.css",
+    "bytes": 25276,
+    "sha256_16": "44bc2d1c394e1256"
+  },
+  {
+    "file": "hub-4.css",
+    "bytes": 29007,
+    "sha256_16": "a01fddc10ab91fae"
+  },
+  {
+    "file": "shell.html",
+    "bytes": 257,
+    "sha256_16": "94a4b90024f83deb"
+  },
+  {
+    "file": "hub-app.js",
+    "bytes": 1564422,
+    "sha256_16": "9fd56a348e5695d6"
+  },
+  {
+    "file": "hub-summary.js",
+    "bytes": 15789,
+    "sha256_16": "04c0a71e4c951c2a"
+  }
 ]
