@@ -392,4 +392,4 @@
 - [x] get_summary: list_price_before_discounts and discount; checked on both live 10534 versions
 - [ ] Waiting on Alex: attach 11334 Flowhub @ MJBizcon Pricing Tool R3.xlsx to confirm $109,140.44 (its test is ready and runs when the file is there)
 - [ ] Not checked: 11370 imported for real (nothing was imported), the window as Liz or Naomi, the published site's signed-in pages
-
+- [x] Published and confirmed: estimating.exhibithappy.com and estimatinghub.lovable.app both serve the new app file (Dec 29, 22:02 UTC)
