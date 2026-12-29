@@ -79,3 +79,7 @@ use the editor.
 
 
 - Settings owns its scrolling via `ehsettings`; tabs must not animate the frame.
+
+## V2.5 past-job parsing
+
+- `src/lib/v25.ts` is a read-only parser shared by future app/MCP callers; inject the existing Hub engine, never copy pricing formulas or use Proposal PDF/category targets as calculated prices. Preserve source cells and explicitly entered line-total overrides separately. Why: reconciliation must reveal genuine historical-rule differences without altering current pricing or sample jobs.

@@ -1,3 +1,10 @@
+# Dec 29: past jobs, Step 1 only
+
+- [x] Parse job 10534 original and R1; preserve source inputs, embedded rates, notes, line-total overrides and revision identity.
+- [x] Reconcile through the Hub engine: R1 matches all categories to the cent; original is +$4,392.96 from onsite aggregation and its ODC dependency. Report includes estimator and historical ODC cost/margin gaps.
+- [x] All 446 tests pass, including both real files, independent bad-file failure, and all 131 sample totals unchanged; build OK. No live imports, notifications or publishing.
+- [ ] Steps 2–4 wait on Alex’s review of the Step 1 report.
+
 # Dec 22: Inventory spacing and hours display
 
 - [x] Widen and pad categories, compact hours and pencil columns, neutral outlined pencil hover.
