@@ -4,7 +4,7 @@
 - [x] Read text schedule dates, retain time/notes and handle January rollover.
 - [x] Separate non-pricing notes from review warnings; Flowhub Ready with three expandable source notes. Browser light/dark at 1280: $109,140.44, unticked, no outcome, 1154px table fits.
 - [x] 467 tests pass (one optional authenticated MCP test skipped); all 131 sample versions unchanged, both live 10534 totals verified $258,745.08 / $281,110.17. No imports, writes or emails.
-- [ ] Publish and confirm this release.
+- [x] Published and confirmed on both app addresses: HTTP 200; hub-app.js matches the checked release byte for byte (78f8b1b0829ebbb1). Signed-in checks used Alex’s preview session; no imports or emails.
 
 # Import past jobs redesign — Dec 29
 
