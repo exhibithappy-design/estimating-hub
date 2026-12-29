@@ -115,6 +115,25 @@ describe('Import past jobs window', () => {
     const src = readFileSync('src/legacy/past-jobs.ts', 'utf8');
     expect(src).not.toMatch(/selected:\s*true/); expect(src.match(/selected:\s*false/g)?.length).toBe(2);
   });
+  it('only selected complete readable rows count as ready, with a specific missing-outcome hint', () => {
+    const run=hub();
+    expect(run("pastImportReady({status:'Ready',selected:false,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(false);
+    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
+    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12',futureShow:true})")).toBe(false);
+    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',futureShow:true})")).toBe(true);
+    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',error:'Unreadable'})")).toBe(false);
+    expect(run("pastImportHint({rows:[{selected:true,status:'Ready'},{selected:true,status:'Ready'}]})")).toBe('Choose an outcome for 2 files');
+  });
+  it('keeps added files, and a read finishing after close cannot repopulate a new window', async () => {
+    const run=hub();
+    run("DMODE='live';render=()=>{};S.drawer='new';S.newStep='past';S.past={rows:[{filename:'first.xlsx'}]};window.EH_past={read:async(files,progress)=>{progress({filename:files[0].name,selected:false,status:'Ready'},0)}}");
+    await run("pastRead([{name:'second.xlsx'}])");
+    expect(run('S.past.rows.map(r=>r.filename)')).toEqual(['first.xlsx','second.xlsx']);
+    run("window.EH_past.read=()=>new Promise(resolve=>{window.finishRead=resolve});");
+    const pending=run("pastRead([{name:'third.xlsx'}])");
+    run("pastClose();S.drawer='new';S.newStep='past';S.past={rows:[]};window.finishRead([])");await pending;
+    expect(run('S.past.rows.length')).toBe(0);
+  });
 });
 
 // Real workbooks stay private (the repository is public): point V25_FIXTURE_DIR at a folder that holds them.
