@@ -1,3 +1,10 @@
+# Immediate file capture and import row polish — Dec 29
+
+- [x] Capture bytes at pick/drop, retry read errors twice, upload bytes with original filename/type, release on remove/import/close.
+- [x] Full outcome placeholder, calendar, avatar estimator and last-editor suggestion, accurate toolbar count.
+- [x] 476 tests pass, one optional authenticated MCP check skipped. Flowhub Ready $109,140.44 by picker/drop; unchanged MCP shared-parser parity. Both live 10534 full records unchanged by fingerprint. Read-only browser at 1280/1440 light/dark: 1154px including padding, 211px text columns, 154px outcome, all controls 36px; no sideways scroll. No imports or emails.
+- [ ] Publish and confirm deployed files. Windows synced SharePoint source cannot be exercised in the Linux sandbox; requires Alex’s Windows check.
+
 # Flowhub source notes and schedule dates — Dec 29
 
 - [x] Reconcile the contradictory explanation against source cells; all Flowhub proposal sections match, $109,140.44 investment.

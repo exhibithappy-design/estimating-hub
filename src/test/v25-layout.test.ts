@@ -156,13 +156,29 @@ describe('Import past jobs window', () => {
   });
   it('keeps added files, and a read finishing after close cannot repopulate a new window', async () => {
     const run=hub();
-    run("DMODE='live';render=()=>{};S.drawer='new';S.newStep='past';S.past={rows:[{filename:'first.xlsx'}]};window.EH_past={read:async(files,progress)=>{progress({filename:files[0].name,selected:false,status:'Ready'},0)}}");
+    run("DMODE='live';render=()=>{};S.drawer='new';S.newStep='past';S.past={rows:[{filename:'first.xlsx'}]};window.EH_past={capture:files=>files.map(f=>({filename:f.name,ready:Promise.resolve({bytes:new Uint8Array()})})),read:async(files,progress)=>{progress({filename:files[0].filename,selected:false,status:'Ready'},0)}}");
     await run("pastRead([{name:'second.xlsx'}])");
     expect(run('S.past.rows.map(r=>r.filename)')).toEqual(['first.xlsx','second.xlsx']);
     run("window.EH_past.read=()=>new Promise(resolve=>{window.finishRead=resolve});");
     const pending=run("pastRead([{name:'third.xlsx'}])");
     run("pastClose();S.drawer='new';S.newStep='past';S.past={rows:[]};window.finishRead([])");await pending;
     expect(run('S.past.rows.length')).toBe(0);
+  });
+  it('releases stored bytes on remove, close and successful import without rereading a native file',async()=>{
+    const run=hub();run("render=()=>{};S.past={rows:[{bytes:new Uint8Array([1]),filename:'one.xlsx'}]};window.row=S.past.rows[0];pastRemove(0)");
+    expect(run('window.row.bytes')).toBeUndefined();expect(run('S.past.rows.length')).toBe(0);
+    run("S.past={rows:[{bytes:new Uint8Array([2])}]};window.row=S.past.rows[0];pastClose()");expect(run('window.row.bytes')).toBeUndefined();
+    run("S.past={rows:[{bytes:new Uint8Array([3]),filename:'three.xlsx',selected:true,status:'Ready',outcome:'Lost',pricedMonth:'2026-12'}]};window.row=S.past.rows[0];window.EH_past={call:async(input,files)=>{window.upload=files;return {imported:1}}}");
+    await run('pastImport()');expect(run('window.upload[0].filename')).toBe('three.xlsx');expect(run('Array.from(window.upload[0].bytes)')).toEqual([3]);expect(run('window.row.bytes')).toBeUndefined();
+  });
+  it('starts capture before the first render and resets the file input after reading',async()=>{
+    const run=hub();run("DMODE='live';window.order=[];render=()=>window.order.push('render');S.past={rows:[]};window.input={value:'picked'};window.EH_past={capture:files=>{window.order.push('capture');return [{filename:'file.xlsx',ready:Promise.resolve({bytes:new Uint8Array()})}]},read:async(files,progress)=>{progress({filename:'file.xlsx',status:'Ready'},0)}}");
+    await run("pastRead([],window.input)");expect(run('window.order[0]')).toBe('capture');expect(run('window.input.value')).toBe('');expect(run("'file' in S.past.rows[0]")).toBe(false);
+  });
+  it('the toolbar uses singular file and states the missing outcome or selection',()=>{
+    const run=hub();expect(run("pastCount({rows:[{status:'Ready',outcome:''}]})")).toBe('1 file · 1 ready · choose an outcome to import');
+    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:false}]})")).toBe('1 file · 1 ready · tick files to import');
+    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:true,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 ready · ready to import');
   });
 });
 
