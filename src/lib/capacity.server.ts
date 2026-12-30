@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { mergeMe } from "@/legacy/auth-rules";
 import {
+  visibleProject,
   buildBlob,
   buildRCS,
   buildTimeOff,
@@ -50,8 +51,8 @@ interface Opened {
 async function openSet(dataset: Dataset, today: string): Promise<Opened> {
   const live = dataset === "live";
   const [projects, workbooks, rates, team, liveTeam, contacts, settings, off] = await Promise.all([
-    admin.from("projects").select("id,doc").eq("dataset", dataset).order("seq"),
-    admin.from("workbooks").select("id,doc").eq("dataset", dataset).order("seq"),
+    admin.from("projects").select("id,doc").is("deleted_at",null).eq("dataset", dataset).order("seq"),
+    admin.from("workbooks").select("id,doc").is("deleted_at",null).eq("dataset", dataset).order("seq"),
     admin
       .from("rate_cards")
       .select("version,status,published_at,published_by,note,doc,meta")
@@ -84,6 +85,7 @@ async function openSet(dataset: Dataset, today: string): Promise<Opened> {
   const tcfg = ((settings.data ?? []) as { doc: Doc }[])[0]?.doc;
   const teamRows = (team.data ?? []) as { doc: Doc }[];
   const contactRows = (contacts.data ?? []) as { doc: Doc }[];
+  PROJ.splice(0,PROJ.length,...PROJ.map(p=>visibleProject(p,WBK)));
   const blob = buildBlob({
     RCS,
     mode: modeOf(dataset),

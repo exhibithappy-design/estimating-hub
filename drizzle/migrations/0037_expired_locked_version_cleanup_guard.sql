@@ -1,0 +1,1 @@
+CREATE OR REPLACE FUNCTION public.workbooks_lock_guard_delete() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ begin if public.hub_internal_edit() then return old; end if; if old.status in ('issued','signed') then raise exception 'Version % is % and read only',old.id,old.status using errcode='42501'; end if; return old; end $$;

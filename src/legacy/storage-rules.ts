@@ -691,3 +691,11 @@ export function packInventories(RCS: Doc): Doc {
     draft: pack(RCS["draft"] as Card | undefined, last),
   };
 }
+
+/** A tombstoned version is not part of the visible job, but stored IDs stay intact for restore. */
+export function visibleProject(p:Record<string,unknown>,versions:Record<string,unknown>):Record<string,unknown>{
+ const ids=Array.isArray(p['wbs'])?p['wbs'].filter((id):id is string=>typeof id==='string'&&!!versions[id]):[];
+ const signed=obj(p['signed']);let shownSigned=p['signed'];
+ if(signed['wid']&&!versions[String(signed['wid'])])shownSigned=p['past']&&p['outcome']==='signed'&&ids.length?{...signed,wid:ids[ids.length-1]}:null;
+ return {...p,wbs:ids,signed:shownSigned};
+}

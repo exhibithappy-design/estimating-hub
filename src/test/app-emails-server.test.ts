@@ -13,6 +13,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     let rows = [...(db[table] ?? [])];
     const q = {
       select: () => q,
+      is: (col:string,value:unknown)=>{rows=rows.filter(r=>(r[col]??null)===value);return q;},
       order: () => q,
       limit: () => q,
       eq: (col: string, value: unknown) => {
@@ -215,3 +216,5 @@ describe("the app's emails, from the server", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+it('deleted projects never produce an assignment email',async()=>{db['projects']![0]!['deleted_at']='2026-12-29';await showAssigned('p101',ALEX);expect(sent).toHaveLength(0);});

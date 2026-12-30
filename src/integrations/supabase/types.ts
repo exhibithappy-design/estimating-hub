@@ -624,6 +624,9 @@ export type Database = {
           client: string | null
           client_id: string | null
           dataset: string
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_data: Json | null
           doc: NonNullable<Json>
           due: string | null
           estimator: string | null
@@ -641,6 +644,9 @@ export type Database = {
           client?: string | null
           client_id?: string | null
           dataset?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_data?: Json | null
           doc: NonNullable<Json>
           due?: string | null
           estimator?: string | null
@@ -657,6 +663,9 @@ export type Database = {
           client?: string | null
           client_id?: string | null
           dataset?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_data?: Json | null
           doc?: NonNullable<Json>
           due?: string | null
           estimator?: string | null
@@ -875,6 +884,7 @@ export type Database = {
           confirmed: Json | null
           dataset: string
           head: NonNullable<Json>
+          offline: boolean
           project_id: string
           slug: string
           updated_at: string
@@ -888,6 +898,7 @@ export type Database = {
           confirmed?: Json | null
           dataset?: string
           head: NonNullable<Json>
+          offline?: boolean
           project_id: string
           slug: string
           updated_at?: string
@@ -900,6 +911,7 @@ export type Database = {
           confirmed?: Json | null
           dataset?: string
           head?: NonNullable<Json>
+          offline?: boolean
           project_id?: string
           slug?: string
           updated_at?: string
@@ -1172,6 +1184,9 @@ export type Database = {
         Row: {
           concept: string | null
           dataset: string
+          deleted_at: string | null
+          deleted_by: string | null
+          deleted_data: Json | null
           doc: NonNullable<Json>
           id: string
           phase: string | null
@@ -1188,6 +1203,9 @@ export type Database = {
         Insert: {
           concept?: string | null
           dataset?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_data?: Json | null
           doc: NonNullable<Json>
           id: string
           phase?: string | null
@@ -1203,6 +1221,9 @@ export type Database = {
         Update: {
           concept?: string | null
           dataset?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deleted_data?: Json | null
           doc?: NonNullable<Json>
           id?: string
           phase?: string | null
@@ -1276,6 +1297,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      hub_delete_restore: { Args: { _request: Json }; Returns: Json }
+      hub_deleted_ids: { Args: { _dataset: string }; Returns: Json }
+      hub_expired_versions: { Args: Record<PropertyKey, never>; Returns: Json }
+      hub_internal_edit: { Args: Record<PropertyKey, never>; Returns: boolean }
+      hub_purge_expired_version: { Args: { _id: string }; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_name_reviewer: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }

@@ -27,6 +27,7 @@ import { Route as ApiPublicRoomConfirmedRouteImport } from './routes/api/public/
 import { Route as ApiPublicJobsBambooSyncRouteImport } from './routes/api/public/jobs/bamboo-sync'
 import { Route as ApiPublicJobsCapacityRefreshRouteImport } from './routes/api/public/jobs/capacity-refresh'
 import { Route as ApiPublicJobsExhibitforceSyncRouteImport } from './routes/api/public/jobs/exhibitforce-sync'
+import { Route as ApiPublicJobsHubCleanupRouteImport } from './routes/api/public/jobs/hub-cleanup'
 import { Route as ApiPublicJobsPushRetryRouteImport } from './routes/api/public/jobs/push-retry'
 import { Route as ApiPublicJobsRoomExpiringRouteImport } from './routes/api/public/jobs/room-expiring'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
@@ -126,6 +127,11 @@ const ApiPublicJobsExhibitforceSyncRoute =
     path: '/api/public/jobs/exhibitforce-sync',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsHubCleanupRoute = ApiPublicJobsHubCleanupRouteImport.update({
+  id: '/api/public/jobs/hub-cleanup',
+  path: '/api/public/jobs/hub-cleanup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsPushRetryRoute = ApiPublicJobsPushRetryRouteImport.update({
   id: '/api/public/jobs/push-retry',
   path: '/api/public/jobs/push-retry',
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
   '/api/public/jobs/capacity-refresh': typeof ApiPublicJobsCapacityRefreshRoute
   '/api/public/jobs/exhibitforce-sync': typeof ApiPublicJobsExhibitforceSyncRoute
+  '/api/public/jobs/hub-cleanup': typeof ApiPublicJobsHubCleanupRoute
   '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
   '/api/public/jobs/capacity-refresh': typeof ApiPublicJobsCapacityRefreshRoute
   '/api/public/jobs/exhibitforce-sync': typeof ApiPublicJobsExhibitforceSyncRoute
+  '/api/public/jobs/hub-cleanup': typeof ApiPublicJobsHubCleanupRoute
   '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -224,6 +232,7 @@ export interface FileRoutesById {
   '/api/public/jobs/bamboo-sync': typeof ApiPublicJobsBambooSyncRoute
   '/api/public/jobs/capacity-refresh': typeof ApiPublicJobsCapacityRefreshRoute
   '/api/public/jobs/exhibitforce-sync': typeof ApiPublicJobsExhibitforceSyncRoute
+  '/api/public/jobs/hub-cleanup': typeof ApiPublicJobsHubCleanupRoute
   '/api/public/jobs/push-retry': typeof ApiPublicJobsPushRetryRoute
   '/api/public/jobs/room-expiring': typeof ApiPublicJobsRoomExpiringRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -251,6 +260,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/bamboo-sync'
     | '/api/public/jobs/capacity-refresh'
     | '/api/public/jobs/exhibitforce-sync'
+    | '/api/public/jobs/hub-cleanup'
     | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
@@ -276,6 +286,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/bamboo-sync'
     | '/api/public/jobs/capacity-refresh'
     | '/api/public/jobs/exhibitforce-sync'
+    | '/api/public/jobs/hub-cleanup'
     | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
@@ -301,6 +312,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/bamboo-sync'
     | '/api/public/jobs/capacity-refresh'
     | '/api/public/jobs/exhibitforce-sync'
+    | '/api/public/jobs/hub-cleanup'
     | '/api/public/jobs/push-retry'
     | '/api/public/jobs/room-expiring'
     | '/lovable/email/auth/preview'
@@ -327,6 +339,7 @@ export interface RootRouteChildren {
   ApiPublicJobsBambooSyncRoute: typeof ApiPublicJobsBambooSyncRoute
   ApiPublicJobsCapacityRefreshRoute: typeof ApiPublicJobsCapacityRefreshRoute
   ApiPublicJobsExhibitforceSyncRoute: typeof ApiPublicJobsExhibitforceSyncRoute
+  ApiPublicJobsHubCleanupRoute: typeof ApiPublicJobsHubCleanupRoute
   ApiPublicJobsPushRetryRoute: typeof ApiPublicJobsPushRetryRoute
   ApiPublicJobsRoomExpiringRoute: typeof ApiPublicJobsRoomExpiringRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -462,6 +475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsExhibitforceSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/hub-cleanup': {
+      id: '/api/public/jobs/hub-cleanup'
+      path: '/api/public/jobs/hub-cleanup'
+      fullPath: '/api/public/jobs/hub-cleanup'
+      preLoaderRoute: typeof ApiPublicJobsHubCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/push-retry': {
       id: '/api/public/jobs/push-retry'
       path: '/api/public/jobs/push-retry'
@@ -520,6 +540,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsBambooSyncRoute: ApiPublicJobsBambooSyncRoute,
   ApiPublicJobsCapacityRefreshRoute: ApiPublicJobsCapacityRefreshRoute,
   ApiPublicJobsExhibitforceSyncRoute: ApiPublicJobsExhibitforceSyncRoute,
+  ApiPublicJobsHubCleanupRoute: ApiPublicJobsHubCleanupRoute,
   ApiPublicJobsPushRetryRoute: ApiPublicJobsPushRetryRoute,
   ApiPublicJobsRoomExpiringRoute: ApiPublicJobsRoomExpiringRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,

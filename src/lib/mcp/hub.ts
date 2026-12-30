@@ -5,6 +5,7 @@ import { ToolError, type ToolContext } from "@lovable.dev/mcp-js";
 
 import { buildState, mergeMe, type DbRole, type HubUser } from "../../legacy/auth-rules";
 import {
+  visibleProject,
   buildBlob,
   buildRCS,
   buildTimeOff,
@@ -53,8 +54,8 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
   ] = await Promise.all([
     db.from("profiles").select("user_id,name,email"),
     db.from("user_roles").select("user_id,role"),
-    db.from("projects").select("id,doc,updated_at").eq("dataset", dataset).order("seq"),
-    db.from("workbooks").select("id,doc,updated_at").eq("dataset", dataset).order("seq"),
+    db.from("projects").select("id,doc,updated_at").is("deleted_at",null).eq("dataset", dataset).order("seq"),
+    db.from("workbooks").select("id,doc,updated_at").is("deleted_at",null).eq("dataset", dataset).order("seq"),
     db
       .from("rate_cards")
       .select("version,status,published_at,published_by,note,doc,meta")
@@ -123,6 +124,8 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     const confirmed = confirmedOn.get(r.id);
     WBK[r.id] = confirmed ? { ...doc, ve: { ...asDoc(doc["ve"]), confirmed } } : doc;
   }
+
+  PROJ.splice(0,PROJ.length,...PROJ.map(p=>visibleProject(p,WBK)));
 
   const built = buildRCS((rates.data ?? []) as RateCardRow[]);
   if (!built) throw new ToolError("No published rate card was found.");

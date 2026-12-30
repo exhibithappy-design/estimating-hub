@@ -170,6 +170,7 @@ async function liveProject(id: string): Promise<{ doc: Doc; at: string } | null>
   const found = await supabaseAdmin
     .from("projects")
     .select("doc,updated_at")
+    .is("deleted_at",null)
     .eq("dataset", "live")
     .eq("id", id)
     .maybeSingle();
@@ -223,6 +224,7 @@ export async function needsApproval(
   const found = await supabaseAdmin
     .from("workbooks")
     .select("doc,status,project_id")
+    .is("deleted_at",null)
     .eq("dataset", "live")
     .eq("id", ask.versionId)
     .maybeSingle();

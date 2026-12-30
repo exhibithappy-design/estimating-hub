@@ -239,6 +239,41 @@
       "when": 1798593258008,
       "tag": "0033_past_job_import_history",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798595211709,
+      "tag": "0034_hub_version_delete_restore",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798595267382,
+      "tag": "0035_past_render_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798595637093,
+      "tag": "0036_hub_restore_listing_and_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798595777256,
+      "tag": "0037_expired_locked_version_cleanup_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798596122758,
+      "tag": "0038_past_job_delete_without_number",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ import { liveStatuses, putStatus, sameEmail, type TeamStatus } from "@/lib/team-
 import type { HubUser, SessionState } from "./auth-rules";
 import { tellApproval, tellAssigned, tellRoomPublished } from "./emails";
 import {
+  visibleProject,
   buildBlob,
   adminOnlyNote,
   buildNotes,
@@ -398,8 +399,8 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     states,
     names,
   ] = await Promise.all([
-    db.from("projects").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
-    db.from("workbooks").select("dataset,id,doc,updated_at").in("dataset", sets).order("seq"),
+    db.from("projects").select("dataset,id,doc,updated_at").is("deleted_at",null).in("dataset", sets).order("seq"),
+    db.from("workbooks").select("dataset,id,doc,updated_at").is("deleted_at",null).in("dataset", sets).order("seq"),
     db
       .from("rate_cards")
       .select("id,version,status,published_at,published_by,note,doc,meta")
@@ -523,6 +524,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
         const doc = extras ? withViewTime(r.doc, extras) : r.doc;
         WBK[r.id] = confirmed ? { ...doc, ve: { ...asDoc(doc["ve"]), confirmed } } : doc;
       });
+    PROJ.splice(0,PROJ.length,...PROJ.map(p=>visibleProject(p,WBK)));
     const mine = markRows.find((r) => r.dataset === d);
     const readIds = mine
       ? new Set(Array.isArray(mine.read_notes) ? (mine.read_notes as string[]) : [])
@@ -1912,6 +1914,7 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
   };
   const dropVersion = (id: string): void => {
     Reflect.deleteProperty(set.WBK, id);
+    set.PROJ.splice(0,set.PROJ.length,...set.PROJ.map(p=>visibleProject(p,set.WBK)));
     forget("workbooks", id);
   };
   // The prototype cannot draw a version or project that no longer exists.
@@ -1976,6 +1979,10 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
       .in("id", wanted)
       .order("seq");
     const arrived = rows<{ id: string; doc: Doc; updated_at: string }>(res);
+    if(res.error)throw res.error;
+    const absent=wanted.filter(id=>!arrived.some(r=>r.id===id));
+    if(absent.length){const tomb=await db.rpc('hub_deleted_ids',{_dataset:d});if(tomb.error)throw tomb.error;const hidden=asDoc(tomb.data);const deleted=Array.isArray(hidden[table])?hidden[table] as string[]:[];const ids=absent.filter(id=>deleted.includes(id));if(ids.length)await takeRemote(d,{table,op:'remove',rows:ids.map(id=>({id}))});}
+
     for (const row of arrived.map((r) => ({ ...r, doc: outOf(d, r.doc) }))) {
       const local = find(row.id);
       const action = onRemoteSave(
@@ -2009,7 +2016,9 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
           doc: outOf(d, r.doc),
         }));
         found.forEach(placeVersion);
-        if (found.length < missing.length) {
+        const tomb=await db.rpc('hub_deleted_ids',{_dataset:d});if(tomb.error)throw tomb.error;const hidden=asDoc(tomb.data);const deleted=Array.isArray(hidden['workbooks'])?hidden['workbooks'] as string[]:[];
+        row.doc['wbs']=listed.filter(id=>!deleted.includes(id));
+        if (found.length < missing.filter(id=>!deleted.includes(id)).length) {
           const key = blockKey("projects", d, row.id);
           const tries = retries.get(key) ?? 0;
           if (tries < 5) {

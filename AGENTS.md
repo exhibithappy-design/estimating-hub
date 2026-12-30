@@ -86,6 +86,8 @@ use the editor.
 
 - Past jobs use `past-jobs.ts` and `v25.ts` in browser and MCP, with the existing engine injected. Frozen cards stay on their own immutable workbooks, never in `rate_cards`; `apply_past_plan` atomically saves explicit history or linked new drafts. Why: historical issued formulas and private source files must not alter current rates or operational work.
 
-- Import signed dates mount the existing Shadcn Calendar in an isolated legacy-styled popover, never loading the global Tailwind reset; file picker/drop capture bytes synchronously and the browser retains only memory bytes for parsing/uploads. Why: preserve legacy layout and avoid delayed reads of synced file handles.
+- All dates use the classic Hub dateIn/dpPop calendar; floating choices retain each field’s existing options and mount under #layer. File picker/drop capture bytes immediately. Why: one appearance without changing eligibility or delayed file reads.
 
 - Imported job details change only through `update_past_job_details`, with internal role checks and owner-context trigger guards; Archive shares the engine outcome rules. Why: direct updates must never alter historical prices or bypass Not set metrics.
+
+- Version and past-job deletion/restoration, live version metadata and past renders use protected atomic hub_delete_restore, never legacy save or MCP writes. Expiry runs daily; ordinary reads filter tombstones, restore reads are role-gated. Why: retain immutable issued pricing and prevent stale browsers restoring deleted data.
