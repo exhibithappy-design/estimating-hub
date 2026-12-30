@@ -7,6 +7,6 @@
 - [x] Isolated estimator browser: delete/restore an exact copy of 11182 R5 at $113,767.72; live version room warning and restore offline; render survives reload with issued values unchanged. No live record writes or emails.
 - [x] Desktop checks at 1280/1440 in light/dark/dual; real Flowhub $109,140.44 and Salto/11182 parser regressions, 131 sample versions unchanged; live MCP issued-value reads checked separately.
 - [x] Final release tests: 506 passed; optional MCP read check passed separately. Legacy checksums and build OK.
-- [ ] Commit, publish and verify both app addresses.
+- [x] Committed and published; estimatinghub.lovable.app and estimating.exhibithappy.com both serve the final release and newer app bundle; unsigned management/cleanup calls are refused.
 
-Verification boundary: destructive and render-save checks used isolated copies, not real live jobs. The new-project live save was not performed; construction, source immutability and required fields were tested.
+Verification boundary: destructive and render-save checks used isolated copies, not real live jobs. The new-project live save was not performed; construction, source immutability and required fields were tested. Windows synced-folder uploads still require a real Windows device check.
