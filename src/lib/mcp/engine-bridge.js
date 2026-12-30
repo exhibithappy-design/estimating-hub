@@ -221,7 +221,7 @@ function __rateCard(f) { f = f || {}; const V = RCS.versions.find(z => z.v === f
   const data = {}; Object.keys(D).forEach(k => { data[k] = k === 'inventory' ? `${D[k].length} items. Ask for table "inventory", or use search_inventory.` : D[k]; });
   return {...head, data}; }
 function __comparables(f) { f = f || {}; const sq = +f.sq_ft || 0, tol = f.tolerance_percent != null ? +f.tolerance_percent / 100 : 0.3, city = String(f.city || '').trim().toLowerCase(), lim = Math.max(1, Math.min(50, +f.limit || 10));
-  const past = PROJ.filter(p => (p.signed || p.status === 'signed') && p.wbs.length).map(p => { const w = WBK[(p.signed && p.signed.wid) || p.wbs[p.wbs.length - 1]]; return w ? {p, w} : null; }).filter(Boolean)
+  const past = PROJ.filter(p => (p.past ? pastWon(p) : (p.signed || p.status === 'signed')) && p.wbs.length).map(p => { const w = WBK[(p.signed && p.signed.wid) || p.wbs[p.wbs.length - 1]]; return w ? {p, w} : null; }).filter(Boolean)
     .filter(({p}) => (!sq || Math.abs(p.w * p.d - sq) <= sq * tol) && (!city || String(p.city || '').toLowerCase().includes(city)));
   past.sort((a, b) => Math.abs(a.p.w * a.p.d - sq) - Math.abs(b.p.w * b.p.d - sq));
   return {count: past.length, type_filter_applied: false, jobs: past.slice(0, lim).map(({p, w}) => withW(w, () => { const R = compute(W), area = p.w * p.d, days = (W.idd && W.idd.days) || [];

@@ -1,3 +1,11 @@
+# Past jobs speed, finish, details and Archive — Dec 30
+- [x] Optional outcomes, protected atomic details/history, immutable prices, API/MCP parity; isolated real SQL tests passed.
+- [x] Grouped fast import, automatic editor match, duplicate/conflict handling and finish/retry; real Flowhub/10534/11370 reads checked, finish/edit saves simulated with every live write blocked.
+- [x] Single/bulk touched-field editing, future-show skips, metrics and Clients consistency; isolated SQL verified old-date history and forged direct-update rejection.
+- [x] Projects Active/Archive navigation, sample read-only filters, responsive layout: Archive 930/1090px at 1280/1440, import 1154px, light/dark, no horizontal scroll. No project moved out of Active; live remains 0 active/2 archived, sample 18 active/on-hold and 50 closed.
+- [ ] Final tests and publish confirmation. Live 10534 unchanged: v1 $258,745.08 / $250,004.37; v2 $281,110.17 / $271,802.97; sample 131 versions retained. No imports or emails.
+- [ ] Full 11182 R1–R5 file check: those files are not attached; current stored 11182 has one version. No real jobs were imported or edited by verification.
+
 # Immediate file capture and import row polish — Dec 29
 
 - [x] Capture bytes at pick/drop, retry read errors twice, upload bytes with original filename/type, release on remove/import/close.

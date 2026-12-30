@@ -2,7 +2,7 @@
 import { parseV25, reconcileV25, V25_BLOCKED, V25_FUTURE_SHOW, v25IsFutureShow, type V25Engine, type V25Parsed } from './v25';
 export { V25_FUTURE_SHOW };
 export type PastDoc = Record<string, any>;
-export type Outcome = 'Signed'|'Lost'|'Archived';
+export type Outcome = ''|'Signed'|'Lost'|'Archived';
 export const FORMULA_ERROR = 'Workbook formula error: entered ST and OT day charges ($2,400 and $2,880) were left out of the onsite subtotal. Issued $4,392.96 below the Hub\'s math. Corrected in R1.';
 export const roundMoney=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 // Cents the way Excel shows them: 15 significant digits, then half up (37,396.515 is $37,396.52).
@@ -39,9 +39,9 @@ export function historicalProject(p:V25Parsed,id:string,estimator='',month=''):P
   const d=p.details; const date=month?month+'-01':d['pricedDate'];
   return {id,client:d['client'],show:d['show'],city:d['city']==='Las Vegas'?'Las Vegas, NV':d['city'],venue:d['venue'],w:d['width'],d:d['depth'],jobno:d['jobNumber'],est:estimator||'Estimator not recorded',brandRep:d['brandRep'],rep:d['brandRep'],showOpen:p.workbook['job']['showOpen']||date,installStart:p.workbook['job']['installStart']||date,due:date,status:'archived',statusNote:'Past job imported from V2.5',outcome:'',wbs:[],signed:null,past:{pricedMonth:month||d['pricedMonth']},p2e:{status:'done',date},bigIdea:{kind:'workbook'},ra:2};
 }
-export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,wid:string,outcome:Outcome,estimator='',month='',signedDate='',today?:string) {
+export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,wid:string,outcome:Outcome='',estimator='',month='',signedDate='',today?:string) {
   if(file.report.blocked)throw new Error(`${V25_BLOCKED}. ${file.report.blocked}`);
-  if(!['Signed','Lost','Archived'].includes(outcome))throw new Error('Pick Signed, Lost or Archived for every selected row.');
+  if(!['','Signed','Lost','Archived'].includes(outcome))throw new Error('Invalid past job outcome.');
   if((file.report.futureShow||v25IsFutureShow(String(file.parsed.details['showOpen']||''),today))&&outcome==='Signed')throw new Error(`${V25_FUTURE_SHOW} Future shows can only be imported as Lost or Archived, never Signed.`);
   if(!/^\d{4}-\d{2}$/.test(month||file.parsed.details['pricedMonth']))throw new Error('Pick the priced month and year.');
   if(signedDate&&!/^\d{4}-\d{2}-\d{2}$/.test(signedDate))throw new Error('Enter the signed date as a full date, or leave it empty.');

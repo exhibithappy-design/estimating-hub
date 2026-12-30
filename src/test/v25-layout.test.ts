@@ -145,14 +145,14 @@ describe('Import past jobs window', () => {
     const src = readFileSync('src/legacy/past-jobs.ts', 'utf8');
     expect(src).not.toMatch(/selected:\s*true/); expect(src.match(/selected:\s*false/g)?.length).toBe(2);
   });
-  it('only selected complete readable rows count as ready, with a specific missing-outcome hint', () => {
+  it('readable new revisions are ready without selection or an outcome', () => {
     const run=hub();
-    expect(run("pastImportReady({status:'Ready',selected:false,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(false);
+    expect(run("pastImportReady({status:'Ready',selected:false,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
     expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
     expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12',futureShow:true})")).toBe(false);
     expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',futureShow:true})")).toBe(true);
     expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',error:'Unreadable'})")).toBe(false);
-    expect(run("pastImportHint({rows:[{selected:true,status:'Ready'},{selected:true,status:'Ready'}]})")).toBe('Choose an outcome for 2 files');
+    expect(run("pastImportHint({rows:[{status:'Ready',pricedMonth:'2026-12',outcome:''}]})")).toBe('');
   });
   it('keeps added files, and a read finishing after close cannot repopulate a new window', async () => {
     const run=hub();
@@ -176,9 +176,9 @@ describe('Import past jobs window', () => {
     await run("pastRead([],window.input)");expect(run('window.order[0]')).toBe('capture');expect(run('window.input.value')).toBe('');expect(run("'file' in S.past.rows[0]")).toBe(false);
   });
   it('the toolbar uses singular file and states the missing outcome or selection',()=>{
-    const run=hub();expect(run("pastCount({rows:[{status:'Ready',outcome:''}]})")).toBe('1 file · 1 ready · choose an outcome to import');
-    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:false}]})")).toBe('1 file · 1 ready · tick files to import');
-    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:true,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 ready · ready to import');
+    const run=hub();expect(run("pastCount({rows:[{status:'Ready',outcome:'',pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready · 1 without an outcome');
+    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:false,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready');
+    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:true,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready');
   });
 });
 

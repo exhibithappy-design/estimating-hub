@@ -1306,6 +1306,7 @@ export type Database = {
           last_seen_at: string
         }[]
       }
+      update_past_job_details: { Args: { _updates: Json }; Returns: Json }
       upsert_hub_client: {
         Args: { _doc?: Json; _hub_client_id: string; _name: string }
         Returns: string

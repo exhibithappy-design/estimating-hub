@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { parsePastFile, makePastRecord, pastPreview, derivedProject, pastRole, pastTotals, type PastDoc, type Outcome } from './past-jobs';
 import { startEngine, type HubEngine } from './mcp/engine';
 import { v25Revision, V25_BLOCKED, V25_FUTURE_SHOW } from './v25';
+import { matchPastEditor } from './past-import-rules';
 import { todayIn } from '../legacy/today';
 export interface PastFile { filename:string; base64:string; outcome?:Outcome|undefined; estimator?:string|undefined; pricedMonth?:string|undefined; signedDate?:string|undefined; replace?:boolean|undefined; selected?:boolean|undefined }
 export const decodePast=(base64:string)=>Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
@@ -14,24 +15,26 @@ export async function reviewPast(db:SupabaseClient,files:PastFile[],engine:HubEn
  const projects:PastDoc[]=[],versions:PastDoc[]=[];
  for(let offset=0;;){const page=await db.from('projects').select('id,job_no,doc').eq('dataset','live').order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;projects.push(...page.data);offset+=page.data.length;}
  for(let offset=0;;){const page=await db.from('workbooks').select('id,project_id,vno,doc').eq('dataset','live').not('doc->past','is',null).order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;versions.push(...page.data);offset+=page.data.length;}
+ const teamResult=await db.from('team').select('doc').eq('dataset','live').eq('active',true).order('sort_order');const team=(teamResult.data||[]).map(x=>x.doc);
  const existing={data:projects},wb={data:versions};
  const rows:PastDoc[]=[],records:PastDoc[]=[],replacements:PastDoc[]=[];const seen=new Set<string>();
  const today=todayIn(new Date());
+ const parsedFiles=new Map<PastFile,ReturnType<typeof parsePastFile>>();const clients=new Map<string,Set<string>>();for(const f of files){try{const parsedFile=parsePastFile(decodePast(f.base64),f.filename,engine,today);parsedFiles.set(f,parsedFile);const d=parsedFile.parsed.details;const job=String(d['jobNumber']||'');if(job){const set=clients.get(job)||new Set<string>();set.add(String(d['client']||'').trim().toLowerCase());clients.set(job,set);}}catch{}}
  for(const f of [...files].sort((a,b)=>v25Revision(a.filename)-v25Revision(b.filename))) {
   let result:ReturnType<typeof parsePastFile>;
-  try {result=parsePastFile(decodePast(f.base64),f.filename,engine,today);}
+  try {result=parsedFiles.get(f)||parsePastFile(decodePast(f.base64),f.filename,engine,today);}
   catch(e){rows.push({filename:f.filename,status:'Not a V2.5 workbook',error:e instanceof Error?e.message:'Unable to read file'});continue;}
   if(result.report.futureShow&&f.outcome==='Signed')throw new Error(`${V25_FUTURE_SHOW} Future shows can only be imported as Lost or Archived, never Signed.`);
-  try {const parsed=result.parsed;const job=parsed.details['jobNumber'];const same=existing.data.filter(x=>x['job_no']===job);if(same.length>1)throw new Error('Several projects have that job number; ask an admin to resolve it.');
-   const p=same[0];const prior=wb.data.filter(x=>x['project_id']===p?.['id']);const old=prior.find(x=>x['doc']['past'].revision===parsed.revision),again=seen.has(job+':'+parsed.revision);const exact=!!old||again;seen.add(job+':'+parsed.revision);
+  try {const parsed=result.parsed;const job=parsed.details['jobNumber'];const same=job?existing.data.filter(x=>x['job_no']===job):[];if(same.length>1)throw new Error('Several projects have that job number; ask an admin to resolve it.');
+   const p=same[0];const prior=wb.data.filter(x=>x['project_id']===p?.['id']);const old=prior.find(x=>x['doc']['past'].revision===parsed.revision),again=!!job&&seen.has(job+':'+parsed.revision);const exact=!!old||again;seen.add(job+':'+parsed.revision);
    // An admin may read the same file again into the version it already is; never a new version.
-   const blocked=result.report.blocked;const replacing=!!old&&!again&&allowReplace&&f.replace===true&&!blocked;
+   const conflict=!!job&&((clients.get(job)?.size||0)>1||!!p&&String(p['doc']['client']||'').trim().toLowerCase()!==String(parsed.details['client']||'').trim().toLowerCase());const blocked=conflict?'Same job number, different client':result.report.blocked;const replacing=!!old&&!again&&allowReplace&&f.replace===true&&!blocked;
    const status=replacing?'Re-import as the same version':exact?'Already in the Hub':p&&!p['doc']['past']?'Existing active job number':result.report.status;
-   const id=p?.['id']||'past-'+job.replace(/[^a-zA-Z0-9_-]/g,'-');const wid=id+'-r'+parsed.revision;
+   const id=p?.['id']||'past-'+(job?job.replace(/[^a-zA-Z0-9_-]/g,'-'):crypto.randomUUID());const wid=id+'-r'+parsed.revision;
    rows.push({filename:f.filename,jobNumber:job,projectId:id,revision:parsed.revision,version:parsed.version,details:parsed.details,status:blocked&&!exact?V25_BLOCKED:status,report:result.report,...pastTotals(result.report),outcome:f.outcome||'',estimator:f.estimator||'',pricedMonth:f.pricedMonth||parsed.details['pricedMonth'],signedDate:f.signedDate||parsed.details['signedDate']||'',futureShow:result.report.futureShow,...(result.report.futureShow?{futureNotice:V25_FUTURE_SHOW}:{}),...(blocked?{blocked}:{})});
-   if(replacing&&old&&f.outcome&&f.selected!==false){const rec=makePastRecord(result,id,old['id'],f.outcome,'',f.pricedMonth||'',f.signedDate||'',today);rec.workbook['vno']=old['vno'];rec.workbook['past']['sourcePath']=old['doc']['past'].sourcePath;if(old['doc']['time'])rec.workbook['time']=old['doc']['time'];replacements.push(rec);}
+   if(replacing&&old&&f.selected!==false){const rec=makePastRecord(result,id,old['id'],f.outcome||'','',f.pricedMonth||'',f.signedDate||'',today);rec.workbook['vno']=old['vno'];rec.workbook['past']['sourcePath']=old['doc']['past'].sourcePath;if(old['doc']['time'])rec.workbook['time']=old['doc']['time'];replacements.push(rec);}
    // A workbook that did not read properly is never written, whatever the caller selected.
-   if(!blocked&&!exact&&(!p||p['doc']['past'])&&f.outcome&&f.selected!==false){const rec=makePastRecord(result,id,wid,f.outcome,f.estimator||'',f.pricedMonth||'',f.signedDate||'',today);rec.workbook['vno']=Math.max(parsed.version,...prior.map(x=>(x['vno']||0)+1));records.push(rec);}
+   if(!blocked&&!exact&&(!p||p['doc']['past'])&&f.selected!==false){const rec=makePastRecord(result,id,wid,(p?String(p['doc']['outcome']||'').replace(/^./,c=>c.toUpperCase()):f.outcome||'') as Outcome,p?p['doc']['est']:f.estimator??matchPastEditor(String(parsed.details['fileLastEditor']||''),team,String(parsed.details['fileLastEditorEmail']||''))?.name??'',f.pricedMonth||'',f.signedDate||'',today);rec.workbook['vno']=Math.max(parsed.version,...prior.map(x=>(x['vno']||0)+1));records.push(rec);}
   } catch(e){rows.push({filename:f.filename,status:'Not a V2.5 workbook',error:e instanceof Error?e.message:'Unable to read file'});}
  }
  return {rows,records,replacements};
