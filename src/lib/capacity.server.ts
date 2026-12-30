@@ -21,11 +21,13 @@ import {
 import { todayIn } from "@/legacy/today";
 
 import {
+  CAPACITY_FORMAT,
   CAPACITY_KEY,
   CAPACITY_SAMPLE_KEY,
   CAPACITY_SAMPLE_STALE_KEY,
   CAPACITY_STALE_KEY,
   capacityDue,
+  queueSavedAt,
   laterStamp,
   type CapacityState,
 } from "./capacity-rules";
@@ -51,8 +53,8 @@ interface Opened {
 async function openSet(dataset: Dataset, today: string): Promise<Opened> {
   const live = dataset === "live";
   const [projects, workbooks, rates, team, liveTeam, contacts, settings, off] = await Promise.all([
-    admin.from("projects").select("id,doc").is("deleted_at",null).eq("dataset", dataset).order("seq"),
-    admin.from("workbooks").select("id,doc").is("deleted_at",null).eq("dataset", dataset).order("seq"),
+    admin.from("projects").select("id,doc,updated_at").is("deleted_at",null).eq("dataset", dataset).order("seq"),
+    admin.from("workbooks").select("id,doc,updated_at").is("deleted_at",null).eq("dataset", dataset).order("seq"),
     admin
       .from("rate_cards")
       .select("version,status,published_at,published_by,note,doc,meta")
@@ -101,6 +103,7 @@ async function openSet(dataset: Dataset, today: string): Promise<Opened> {
   const engine = await startEngine(today, {
     [STORE_KEY]: JSON.stringify(blob),
     [ME_KEY]: JSON.stringify(mergeMe(null, { ...NOBODY })),
+    "eh-queue-at": JSON.stringify(queueSavedAt(projects.data, workbooks.data)),
   });
   const status = Object.fromEntries(
     liveStatuses(((liveTeam.data ?? []) as { doc: Doc }[]).map((r) => r.doc)),
@@ -147,7 +150,7 @@ export async function refreshCapacity(): Promise<boolean> {
   }
   const state = await admin.from("sync_state").upsert({
     key: CAPACITY_KEY,
-    doc: { at: started.toISOString(), day: today },
+    doc: { at: started.toISOString(), day: today, v: CAPACITY_FORMAT },
     updated_at: new Date().toISOString(),
   });
   if (state.error) throw new Error(state.error.message);
@@ -183,7 +186,7 @@ export async function refreshSampleCapacity(): Promise<boolean> {
   }
   const state = await admin.from("sync_state").upsert({
     key: CAPACITY_SAMPLE_KEY,
-    doc: { at: started.toISOString(), day: today },
+    doc: { at: started.toISOString(), day: today, v: CAPACITY_FORMAT },
     updated_at: new Date().toISOString(),
   });
   if (state.error) throw new Error(state.error.message);

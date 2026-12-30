@@ -44,7 +44,7 @@ describe("the sample capacity page's copy", () => {
     });
     expect([...keys].filter((k) => MONEY.test(k))).toEqual([]);
     expect(Object.keys(snap.doc.rows[0]?.p ?? {}).sort()).toEqual(
-      ["city", "client", "d", "due", "efNo", "est", "id", "jobno", "p2e", "show", "status", "w"],
+      ["city", "client", "d", "due", "efNo", "est", "id", "jobno", "p2e", "pubRep", "show", "status", "w"],
     );
     for (const entry of snap.doc.ooo) expect(Object.keys(entry).sort()).toEqual(["from", "half", "id", "name", "to"]);
   });
@@ -109,8 +109,8 @@ describe("the public capacity page's content", () => {
     expect(cal).toContain("${S.pub ? '' : `<div class=\"card\"><h3>Next two weeks</h3>");
   });
 
-  it("groups the list by status or by estimator, with no height cap", () => {
-    expect(view).toContain("[['status','Status'],['est','Estimator']]");
+  it("groups the list by status, estimator or rep, with no height cap", () => {
+    expect(view).toContain("[['status','Status'],['est','Estimator'],['rep','Rep']]");
     expect(readFileSync("public/legacy/hub-2.css", "utf8")).toContain(".pubbody .tw.flat{max-height:none");
   });
 

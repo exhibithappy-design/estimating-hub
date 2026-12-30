@@ -1,6 +1,7 @@
 // Opens the Hub for one tool call: reads what the signed-in person may read (the database's
 // access rules apply to every query), puts it in the shape the prototype's script loads, and
 // starts a private copy of that script over it. The same steps the app takes in the browser.
+import { queueSavedAt } from "../capacity-rules";
 import { ToolError, type ToolContext } from "@lovable.dev/mcp-js";
 
 import { buildState, mergeMe, type DbRole, type HubUser } from "../../legacy/auth-rules";
@@ -174,6 +175,8 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     [STORE_KEY]: JSON.stringify(blob),
     [ME_KEY]: JSON.stringify(mergeMe(null, state.self)),
     "eh-ef-sync": JSON.stringify(ef),
+    // When each show and version was last saved: the openings check reads the newest of the queue's.
+    "eh-queue-at": JSON.stringify(queueSavedAt(projects.data, workbooks.data)),
     "eh-pnames": JSON.stringify(
       Object.fromEntries(
         ((names.data ?? []) as { id: string; doc: Doc }[]).map((r) => [r.id, r.doc]),

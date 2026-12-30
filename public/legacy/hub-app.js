@@ -5862,7 +5862,7 @@ const capLvl = p => p > 1 ? ['Over capacity','late'] : p > 0.8 ? ['Near capacity
 const capOut = n => { const L = oooNext(n, 13).filter(e=>!onStandby(e.name)); return L.length ? `<span class="tag capout">${ico('ooo')}Out ${L.map(oooRange).join(', ')}</span>` : ''; };
 // The window the visitor is looking at: this week in the list, the weeks on the Gantt, the month on the calendar; never before today.
 function capWin(view){ const t0 = qFwd(TODAY);
-  if (view==='gantt') { const weeks = S.qweeks || 4, from0 = S.qfrom || weekStart(TODAY), last = isoOf(addDays(from0, weeks*7-1)); return {from: from0 > t0 ? from0 : t0, to:last, lbl: S.qfrom && from0!==weekStart(TODAY) ? 'in the weeks shown' : `over the next ${weeks} weeks`}; }
+  if (view==='gantt') { const weeks = S.qweeks || (S.pub ? 2 : 4), from0 = S.qfrom || weekStart(TODAY), last = isoOf(addDays(from0, weeks*7-1)); return {from: from0 > t0 ? from0 : t0, to:last, lbl: S.qfrom && from0!==weekStart(TODAY) ? 'in the weeks shown' : `over the next ${weeks} weeks`}; }
   if (view==='calendar') { const m = S.qm || TODAY.slice(0,7), [y, mo] = m.split('-').map(Number), a = `${m}-01`, b = isoOf(new Date(y, mo, 0, 12)); return {from: a > t0 ? a : t0, to:b, lbl: m===TODAY.slice(0,7) ? 'for the rest of this month' : 'in '+new Date(a+'T12:00:00').toLocaleDateString('en-US',{month:'long'})}; }
   return {from:t0, to:isoOf(addDays(weekStart(t0), 4)), lbl: t0 > isoOf(addDays(weekStart(TODAY), 6)) ? 'next week' : 'this week'}; }
 // An estimator counts as available when they are in for at least half of the window's working days.
@@ -5872,27 +5872,39 @@ function capAvail(view){ const w = capWin(view), names = activeTeam().map(t=>t.n
   return {n:names.length, ok:ok.length, lbl:w.lbl, out:names.filter(n=>!ok.includes(n))}; }
 function capView(){ const c = capCfg(); const ok = c.on;
   if (!ok) return `<div class="pubv"><div class="pubempty"><div class="pubbrand">${brand()}</div><h1>This page is switched off</h1><p class="mut">Ask the estimating team to switch it back on.</p></div></div>`;
-  const rows = capRows(), view = S.capv || 'list', grp = S.capgrp || 'status', lim = isoOf(addDays(TODAY, 13)), cap2 = TCFG.weekHrs*2;
+  // Shows nobody is assigned to are left off this page everywhere (the signed-in queue keeps them); they still use up the team's room in capOpenings.
+  const rows = capRows().filter(q=>q.est!=='Unassigned'), view = S.capv || 'gantt', mode = S.capmode==='proj' ? 'proj' : 'open', grp = S.capgrp || 'status', lim = isoOf(addDays(TODAY, 13)), cap2 = TCFG.weekHrs*2;
+  const Q = capQueue(S.pub ? !!S.pubSample : DMODE!=='clean'), O = Q.ok ? capOpenings(TODAY, 8) : null;
   const ppl = activeTeam().map(t=>{ const mine = rows.filter(q=>q.est===t.name && (qWork(q) || q.state==='design')); const h = mine.reduce((a,q)=>{ const pl = qPlan(q); return pl.s <= lim ? a + pl.hrs : a; }, 0);
-    const next = mine.filter(qWork).map(q=>q.due).sort()[0]; return {n:t.name, mine, h, next, cap:Math.round(oooHrs(t.name, TODAY, lim))}; });
+    const next = mine.filter(qWork).map(q=>q.due).sort()[0], cl = O ? O.calc.cells[t.name] || {} : {}; return {n:t.name, mine, h, next, cap:Math.round(oooHrs(t.name, TODAY, lim)), room:Object.keys(cl).some(d=>d <= lim && cl[d].state==='open')}; });
   const tot = ppl.reduce((a,x)=>a+x.h, 0), capAll = Math.max(1, ppl.reduce((a,x)=>a+x.cap, 0)), pct = tot/capAll;
   const kp = [['Active', rows.filter(qWork).length], ['In progress', rows.filter(q=>q.state==='progress').length], ['Queued', rows.filter(q=>q.state==='queued').length], ['Due this week', rows.filter(QM.week[1]).length], ['Coming from design', rows.filter(q=>q.state==='design').length]];
-  const lvl = pct > 1 ? ['Over capacity','late'] : pct > 0.8 ? ['Near capacity','soon'] : pct > 0.5 ? ['Busy','ok'] : ['Room to take work','ok'], av = capAvail(view);
-  const list = () => { const est = grp==='est', names = [...activeTeam().map(t=>t.name), 'Unassigned']; rows.forEach(q=>{ if (!names.includes(q.est)) names.push(q.est); });
-    const G = est ? names.map(n=>[q=>q.est===n, `<span class="avn">${qAv(n,'sm')}${n==='Unassigned'?'Needs an estimator':esc(n)}</span>${n==='Unassigned'?'':capOut(n)}`]) : [['progress','In progress'],['queued','Queued'],['design','Coming from design']].map(([k,l])=>[q=>q.state===k, l]);
-    return `<div class="card" style="padding:0"><div class="tw flat"><table class="pubtb"><thead><tr><th>Project</th><th>${est?'Status':'Estimator'}</th><th>Pricing</th><th>P2E</th><th>Due</th><th>Turnaround</th></tr></thead><tbody>
-      ${G.map(([f,l])=>{ const L = rows.filter(f).sort((a,b)=>a.due.localeCompare(b.due)); return L.length ? `<tr class="sub"><td colspan="6">${l} <span class="mut">${L.length}</span></td></tr>` + L.map(q=>{ const st = QSTYLE[q.style];
-        return `<tr><td><b>${esc(q.p.client)}</b><div class="mut sm">${esc(q.p.show)}${c.names?` &#183; ${q.p.w}x${q.p.d}`:''}</div></td><td>${est?`<span class="qstate ${q.state}">${QSTATE[q.state]}</span>`:`<span class="avn">${qAv(q.est,'sm')}${esc(q.est)}</span>`}</td><td><span class="qsty-d" style="--qc:${st.color}"><i></i>${st.name}</span></td>
+  // "Room" follows the openings rule: said only when the team has a likely opening inside the two weeks the gauge covers.
+  const lvl = pct > 1 ? ['Over capacity','late'] : pct > 0.8 ? ['Near capacity','soon'] : pct > 0.5 || !(O && O.openings.some(o=>o.from <= lim)) ? ['Busy','ok'] : ['Room to take work','ok'], av = capAvail(view);
+  const qat = Q.at ? `Queue last updated ${efWhen(Q.at)}.` : '';
+  const repCell = p => { const r = capRep(p); return r ? `<span class="avn">${qAv(r.name,'sm')}${esc(r.name)}</span>` : '<span class="mut">No rep set</span>'; };
+  const list = () => { const est = grp==='est', byRep = grp==='rep', names = activeTeam().map(t=>t.name); rows.forEach(q=>{ if (!names.includes(q.est)) names.push(q.est); });
+    const reps = capRepOrder([...new Set(rows.map(q=>capRep(q.p)).filter(Boolean).map(r=>r.name))]), teamOf = n => (rows.map(q=>capRep(q.p)).find(r=>r && r.name===n) || {}).team || '';
+    const G = est ? names.map(n=>[q=>q.est===n, `<span class="avn">${qAv(n,'sm')}${esc(n)}</span>${capOut(n)}`])
+      : byRep ? [...reps.map(n=>[q=>(capRep(q.p)||{}).name===n, `<span class="avn">${qAv(n,'sm')}${esc(n)}</span><span class="mut sm capgteam">${esc(teamOf(n))}</span>`]), [q=>!capRep(q.p), 'No rep set']]
+      : [['progress','In progress'],['queued','Queued'],['design','Coming from design']].map(([k,l])=>[q=>q.state===k, l]);
+    const cols = byRep ? 6 : 7;
+    return `<div class="card" style="padding:0"><div class="tw flat"><table class="pubtb"><thead><tr><th>Project</th><th>${est?'Status':'Estimator'}</th>${byRep?'':'<th>Rep</th>'}<th>Pricing</th><th>P2E</th><th>Due</th><th>Turnaround</th></tr></thead><tbody>
+      ${G.map(([f,l])=>{ const L = rows.filter(f).sort((a,b)=>a.due.localeCompare(b.due)); return L.length ? `<tr class="sub"><td colspan="${cols}">${l} <span class="mut">${L.length}</span></td></tr>` + L.map(q=>{ const st = QSTYLE[q.style];
+        return `<tr><td><b>${esc(q.p.client)}</b><div class="mut sm">${esc(q.p.show)}${c.names?` &#183; ${q.p.w}x${q.p.d}`:''}</div></td><td>${est?`<span class="qstate ${q.state}">${QSTATE[q.state]}</span>`:`<span class="avn">${qAv(q.est,'sm')}${esc(q.est)}</span>`}</td>${byRep?'':`<td>${repCell(q.p)}</td>`}<td><span class="qsty-d" style="--qc:${st.color}"><i></i>${st.name}</span></td>
           <td>${q.p.p2e.date?dshort(q.p.p2e.date):'<span class="mut">Not set</span>'}</td><td>${dshort(q.due)}</td><td>${qTurn(q)}</td></tr>`; }).join('') : ''; }).join('')}</tbody></table></div></div>`; };
+  const stale = () => `<div class="card pubstalec"><p class="opnext">${CAP_STALE}</p>${qat?`<p class="mut sm opnote">${qat}</p>`:''}</div>`;
+  const seg = (k, cur, L, lbl) => `<div class="seg" role="group" aria-label="${lbl}">${L.map(([v,l])=>`<button class="${cur===v?'on':''}" aria-pressed="${cur===v}" onclick="S.${k}='${v}';render()">${l}</button>`).join('')}</div>`;
   return `<div class="pubv" data-sk="pubv">
     <div class="pubin"><div class="pubtop"><div class="pubbrand">${brand()}</div>${S.pubSample?'<span class="pubsample">Sample data</span>':''}</div>
-      <div class="pubtitle"><div><span class="lbl">Estimating department</span><h1>Capacity</h1><p class="mut">How busy estimating is right now and over the next two weeks.</p>${av?`<p class="pubavail"><b>Team capacity ${av.lbl}: ${av.ok} of ${av.n} estimator${av.n===1?'':'s'} available.</b>${av.out.length?` <span class="mut">Out: ${av.out.map(n=>esc(firstName(n))).join(', ')}.</span>`:''}</p>`:''}</div>
-      <div class="pubgauge ${lvl[1]}"><b>${Math.round(pct*100)}%</b><span>${lvl[0]}</span><small>Share of the team's time that is booked, next two weeks</small><i style="--p:${Math.min(100, pct*100).toFixed(0)}%"></i></div></div>
+      <div class="pubtitle"><div><span class="lbl">Estimating department</span><h1>Capacity</h1><p class="mut">How busy estimating is right now and over the next two weeks.</p>${av?`<p class="pubavail"><b>Team capacity ${av.lbl}: ${av.ok} of ${av.n} estimator${av.n===1?'':'s'} in the office.</b>${av.out.length?` <span class="mut">Out: ${av.out.map(n=>esc(firstName(n))).join(', ')}.</span>`:''}</p>`:''}${Q.ok && qat?`<p class="mut sm pubqat">${qat}</p>`:''}</div>
+      ${Q.ok ? `<div class="pubgauge ${lvl[1]}"><b>${Math.round(pct*100)}%</b><span>${lvl[0]}</span><small>Share of the team's time that is booked, next two weeks</small><i style="--p:${Math.min(100, pct*100).toFixed(0)}%"></i></div>`
+        : `<div class="pubgauge pubstale"><span>${CAP_STALE}</span>${qat?`<small>${qat}</small>`:''}</div>`}</div>
       <div class="qstats pubstats">${kp.map(([l,v])=>`<div class="qtile"><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>
-      <div class="card pubppl"><h3>By estimator</h3>${ppl.map(x=>{ const p = x.cap ? x.h/x.cap : (x.h ? 2 : 0), lv = capLvl(p); return `<div class="capp"><span class="avn">${qAv(x.n,'sm')}<b>${esc(x.n)}</b>${capOut(x.n)}</span><span class="mut sm">${x.mine.filter(qWork).length} active${x.mine.some(q=>q.state==='design')?`, ${x.mine.filter(q=>q.state==='design').length} coming`:''}</span>
-        <span class="qbar" role="img" aria-label="${lv[0]}"><i class="${lv[1]}" style="width:${Math.min(100, p*100).toFixed(0)}%"></i></span><span class="caplv ${lv[1]}">${lv[0]}</span><span class="mut sm">${x.next?'Next due '+dshort(x.next):'Nothing due'}</span></div>`; }).join('')}</div>
-      <div class="capseg"><div class="seg">${[['list','List'],['gantt','Gantt'],['calendar','Calendar']].map(([k,l])=>`<button class="${view===k?'on':''}" onclick="S.capv='${k}';render()">${l}</button>`).join('')}</div>${view==='list'?`<div class="capgrp"><span class="lbl">Group by</span><div class="seg" role="group" aria-label="Group by">${[['status','Status'],['est','Estimator']].map(([k,l])=>`<button class="${grp===k?'on':''}" aria-pressed="${grp===k}" onclick="S.capgrp='${k}';render()">${l}</button>`).join('')}</div></div>`:''}</div>
-      <div class="pubbody">${(view==='gantt' ? qGantt(rows) : view==='calendar' ? qCal(rows) : list()).replace(/<button class="(qbarb|qcb|qside)([^>]*?) onclick="[^"]*"/g, '<button class="$1$2')}</div>
+      <div class="card pubppl"><h3>By estimator</h3>${ppl.map(x=>{ const p = x.cap ? x.h/x.cap : (x.h ? 2 : 0), l0 = capLvl(p), lv = l0[0]==='Has room' && !x.room ? ['Busy','ok'] : l0; return `<div class="capp"><span class="avn">${qAv(x.n,'sm')}<b>${esc(x.n)}</b>${capOut(x.n)}</span><span class="mut sm">${x.mine.filter(qWork).length} active${x.mine.some(q=>q.state==='design')?`, ${x.mine.filter(q=>q.state==='design').length} coming`:''}</span>
+        ${Q.ok ? `<span class="qbar" role="img" aria-label="${lv[0]}"><i class="${lv[1]}" style="width:${Math.min(100, p*100).toFixed(0)}%"></i></span><span class="caplv ${lv[1]}">${lv[0]}</span>` : '<span></span><span></span>'}<span class="mut sm">${x.next?'Next due '+dshort(x.next):'Nothing due'}</span></div>`; }).join('')}</div>
+      <div class="capseg"><div class="capsegl">${seg('capv', view, [['gantt','Gantt'],['list','List'],['calendar','Calendar']], 'View')}${view==='gantt'?seg('capmode', mode, [['open','Openings'],['proj','Projects']], 'Gantt shows'):''}</div>${view==='list'?`<div class="capgrp"><span class="lbl">Group by</span>${seg('capgrp', grp, [['status','Status'],['est','Estimator'],['rep','Rep']], 'Group by')}</div>`:''}</div>
+      <div class="pubbody">${(view==='gantt' ? (mode==='open' ? (Q.ok ? capOpenGrid() : stale()) : qGantt(rows)) : view==='calendar' ? qCal(rows) : list()).replace(/<button class="(qbarb|qcb|qside)([^>]*?) onclick="[^"]*"/g, '<button class="$1$2')}</div>
       <p class="mut sm pubfoot">Exhibit Happy by Steelhead. Read only. No pricing is shown.${S.pubSample?' These are practice shows with made-up clients.':''}</p></div></div>`; }
 
 
@@ -5982,10 +5994,10 @@ function qList(rows){
 // Hover card for a show on the Gantt and the calendar, in the app's own style (Alex, Dec 15 2026). Planned hours only inside the Hub, never on the public page.
 let QT = [];
 function qTip(q, kind, at){ QT.push({q, kind, at}); return QT.length-1; }
-function qTipHtml(e){ const q = e.q, p = q.p, st = QSTYLE[q.style], d = dueIn(q.due), late = d < 0 && qWork(q), pl = S.pub || e.kind==='p2e' ? null : qPlan(q);
+function qTipHtml(e){ if (e.o) return `<div class="qtc-o">${e.o}</div>`; const q = e.q, p = q.p, st = QSTYLE[q.style], d = dueIn(q.due), late = d < 0 && qWork(q), pl = S.pub || e.kind==='p2e' ? null : qPlan(q);
   return `<div class="qtc-h"><b>${esc(p.client)}</b><span>${esc(p.show)}${S.pub && !(TCFG.cap||{}).names ? '' : ` &#183; ${p.w}x${p.d}`}</span></div>
     <div class="qtc-t"><span class="qsty-d" style="--qc:${st.color}"><i></i>${st.long}</span><span class="qstate ${q.state}">${QSTATE[q.state]}</span></div>
-    <dl class="qtc-d"><dt>Estimator</dt><dd>${qAv(q.est,'sm')}${q.est==='Unassigned'?'Not assigned yet':esc(q.est)}</dd>${p.p2e.date?`<dt>P2E</dt><dd>${dshort(p.p2e.date)}${e.kind==='p2e'?' &#183; meeting':''}</dd>`:''}
+    <dl class="qtc-d"><dt>Estimator</dt><dd>${qAv(q.est,'sm')}${q.est==='Unassigned'?'Not assigned yet':esc(q.est)}</dd>${S.pub ? (r=>`<dt>Rep</dt><dd>${r ? `${qAv(r.name,'sm')}<span class="qtc-rep"><span>${esc(r.name)}</span><span class="mut">${esc(r.role)}</span></span>` : '<span class="mut">No rep set</span>'}</dd>`)(capRep(p)) : ''}${p.p2e.date?`<dt>P2E</dt><dd>${dshort(p.p2e.date)}${e.kind==='p2e'?' &#183; meeting':''}</dd>`:''}
       <dt>Due</dt><dd class="${late?'late':''}">${dshort(q.due)} &#183; ${d<0?`${-d} day${d===-1?'':'s'} ${qWork(q)?'late':'ago'}`:d===0?'today':`in ${d} day${d===1?'':'s'}`}</dd>${pl?`<dt>Pricing</dt><dd>About ${pl.hrs.toFixed(1)} hrs over ${pl.days} day${pl.days===1?'':'s'}${qHrs(q).def?' &#183; default hours':''}</dd>`:''}</dl>`; }
 (function(){ let card = null, cur = null, touch = false;
   const hide = () => { cur = null; if (card) card.classList.remove('on'); };
@@ -6004,12 +6016,12 @@ function qTipHtml(e){ const q = e.q, p = q.p, st = QSTYLE[q.style], d = dueIn(q.
   document.addEventListener('focusin', e => { const el = pick(e); if (el && e.target.matches(':focus-visible')) show(el); });
   document.addEventListener('focusout', hide); })();
 function qGantt(rows){ QT = [];
-  const weeks = S.qweeks || 4, from0 = S.qfrom || isoOf(addDays(TODAY, -((new Date(TODAY+'T12:00:00').getDay()+6)%7)));
+  const weeks = S.qweeks || (S.pub ? 2 : 4), from0 = S.qfrom || isoOf(addDays(TODAY, -((new Date(TODAY+'T12:00:00').getDay()+6)%7)));
   const days = Array.from({length:weeks*7}, (_,i)=>isoOf(addDays(from0, i))), n = days.length, last = days[n-1];
   const pos = iso => Math.max(0, Math.min(n, Math.round((new Date(iso+'T12:00:00') - new Date(from0+'T12:00:00'))/864e5)));
   const months = []; days.forEach((d,i)=>{ const m = d.slice(0,7); if (!months.length || months[months.length-1].m!==m) months.push({m, i, c:0}); months[months.length-1].c++; });
   const work = rows.filter(q=>q.state==='queued' || q.state==='progress' || q.state==='design');
-  const lanes = qPeople().map(name=>{ const L = work.filter(q=>q.est===name && q.due >= from0 && q.start <= last).sort((a,b)=>a.start.localeCompare(b.start)); const tracks = [];
+  const lanes = (S.pub ? activeTeam().map(t=>t.name) : qPeople()).map(name=>{ const L = work.filter(q=>q.est===name && q.due >= from0 && q.start <= last).sort((a,b)=>a.start.localeCompare(b.start)); const tracks = [];
     L.forEach(q=>{ const pl = qPlan(q); const e = Math.min(n, Math.max(pos(q.start)+1, pos(q.due)+1, pos(pl.e)+1)), s = Math.max(0, Math.min(pos(q.start), e-3)); let t = tracks.findIndex(end=>end <= s); if (t<0) { t = tracks.length; tracks.push(0); } tracks[t] = e; q._g = {s, e, t}; });
     return {name, L, h:Math.max(1, tracks.length)}; });
   const ti = pos(TODAY);
@@ -6025,7 +6037,7 @@ function qGantt(rows){ QT = [];
         <div class="qgcols qgbody" style="height:${l.h*34+12}px">${days.map((d,i)=>{ const dt = new Date(d+'T12:00:00'); return dt.getDay()%6 ? '' : `<i class="qgwk" style="left:calc(${i} / var(--n) * 100%)"></i>`; }).join('')}
           ${oooAll().filter(e=>e.name===l.name && e.to>=from0 && e.from<=last).map(e=>{ const a = pos(e.from), b = pos(e.to)+1; return `<i class="qgout${e.half?' half':''}" style="left:calc(${a} / var(--n) * 100%);width:calc(${b-a} / var(--n) * 100%)" data-tip="${oooTip(e)}">${l.L.some(q=>q._g.t===l.h-1 && q._g.s<b && q._g.e>a)?'':'<span>Out</span>'}</i>`; }).join('')}
           ${ti>=0 && ti<n ? `<i class="qgtoday" style="left:calc(${ti+0.5} / var(--n) * 100%)"></i>` : ''}
-          ${l.L.map(q=>{ const g = q._g, st = QSTYLE[q.style], pl = qPlan(q), ws = Math.max(g.s, pos(pl.s)), we = Math.max(ws+1, Math.min(n, pos(pl.e)+1)); return `<button class="qbarb ${q.state==='design'?'fc':''} ${dueIn(q.due)<0&&qWork(q)?'late':''}" style="--qc:${st.color};left:calc(${g.s} / var(--n) * 100%);width:calc(${g.e-g.s} / var(--n) * 100% - 3px);top:${6+g.t*34}px;--ws:${(ws-g.s)/(g.e-g.s)*100}%;--ww:${Math.max(0,(we-ws)/(g.e-g.s)*100)}%" data-qt="${qTip(q)}" aria-label="${esc(q.p.client)}, ${esc(q.p.show)}. ${st.long}, ${QSTATE[q.state].toLowerCase()}. Due ${dshort(q.due)}." onclick="${q.cur&&q.state==='progress'?`openWb('${q.cur.id}')`:`openProj('${q.p.id}')`}"><b>${esc(q.p.client)}</b><span>${st.name}</span></button>`; }).join('')}</div></div>`).join('')}
+          ${l.L.map(q=>{ const g = q._g, st = QSTYLE[q.style], pl = qPlan(q), ws = Math.max(g.s, pos(pl.s)), we = Math.max(ws+1, Math.min(n, pos(pl.e)+1)); return `<button class="qbarb ${q.state==='design'?'fc':''} ${dueIn(q.due)<0&&qWork(q)?'late':''}" style="--qc:${st.color};left:calc(${g.s} / var(--n) * 100%);width:calc(${g.e-g.s} / var(--n) * 100% - 3px);top:${6+g.t*34}px;--ws:${(ws-g.s)/(g.e-g.s)*100}%;--ww:${Math.max(0,(we-ws)/(g.e-g.s)*100)}%" data-qt="${qTip(q)}" aria-label="${esc(q.p.client)}, ${esc(q.p.show)}. ${st.long}, ${QSTATE[q.state].toLowerCase()}. Due ${dshort(q.due)}." onclick="${q.cur&&q.state==='progress'?`openWb('${q.cur.id}')`:`openProj('${q.p.id}')`}">${S.pub && (g.e-g.s)/n >= 0.1 ? capRepAv(q.p) : ''}<b>${esc(q.p.client)}</b><span>${st.name}</span></button>`; }).join('')}</div></div>`).join('')}
     </div></div>`; }
 
 
@@ -6051,6 +6063,87 @@ function qPlan(q){
     return {s, e, days:span, rdays:days, hrs:rem/3600, late: e > q.due}; }
   let s = qBizSub(due, days-1); const floor = q.state==='design' && q.p.p2e.date && q.p.p2e.date > TODAY ? qFwd(q.p.p2e.date) : !q.cur && q.req && q.req.at > TODAY ? qFwd(q.req.at) : t0; if (s < floor) s = floor;
   const e = qBizAdd(s, days-1) > due ? qBizAdd(s, days-1) : due; return {s, e, days, hrs:rem/3600, late: e > q.due}; }
+
+// ---- Openings (Alex, Dec 30 2026): when estimating could likely pick up a new show. One calculation for the public capacity page and get_openings. ----
+// A person has room on a working day when their hours that day (weekly hours / 5, less time off), less the work planned on it (qPlan), leave at least
+// QFOCUS. The team has a likely opening when enough estimators have room on the same day for enough working days in a row, after the hours of
+// shows nobody is assigned to yet are taken off the team's spare hours. Both numbers are in Settings, Capacity defaults (TCFG.capOpen).
+const capOpenCfg = () => { const o = (TCFG && TCFG.capOpen) || {}, f = (v, d) => { const n = Math.round(+v); return n >= 1 ? Math.min(n, 20) : d; }; return {n:f(o.n, 2), run:f(o.run, 2)}; };
+function capOpenSet(k, v){ if (k!=='n' && k!=='run') return; const o = TCFG.capOpen = {...capOpenCfg()}; o[k] = Math.max(1, Math.min(20, Math.round(+v||0) || 1)); commit(); }
+// The rule itself, on plain numbers. I: {days, people:[{name, cap:{day:hrs}, off:{day:0..1}, load:{day:hrs}, design:{day:hrs}}], un:{day:hrs}, focus, need, run}
+// A person's day is out (off all day), open (spare >= focus), part (some spare, or closed only by work still coming from design) or booked (no spare).
+function capOpenCalc(I){ const F = I.focus, E = 1e-6, wd = I.days.filter(qWd), cells = {}, team = {};
+  I.people.forEach(p=>{ const C = cells[p.name] = {}; wd.forEach(d=>{ const off = p.off[d]||0, cap = p.cap[d]||0, all = p.load[d]||0, des = p.design[d]||0, spare = cap - all;
+    C[d] = {state: off >= 1 ? 'out' : spare >= F - E ? 'open' : spare > E || cap - (all - des) >= F - E ? 'part' : 'booked', half: off > 0 && off < 1, spare: Math.max(0, spare)}; }); });
+  const D = wd.map(d=>{ const L = I.people.map(p=>cells[p.name][d]), room = L.filter(c=>c.state==='open').length, left = L.reduce((a,c)=>a + c.spare, 0) - (I.un[d]||0);
+    return {d, room, ok0: room >= I.need, ok: room >= I.need && left >= I.need*F - E, n: Math.max(0, Math.min(room, Math.floor((left + E)/F)))}; });
+  // Working days in a row: weekends are skipped, so Friday and Monday count as in a row.
+  const runs = k => { const R = []; let a = -1; D.forEach((x,i)=>{ if (x[k] && a < 0) a = i; if (a >= 0 && (!x[k] || i===D.length-1)) { const b = x[k] ? i : i-1; if (b - a + 1 >= I.run) R.push([a, b]); a = -1; } }); return R; };
+  const open = runs('ok'), may = runs('ok0'), inR = (R, i) => R.some(([a,b])=>i>=a && i<=b);
+  D.forEach((x,i)=>{ const o = inR(open, i); team[x.d] = {state: o ? 'open' : x.room ? 'part' : 'booked', held: !o && inR(may, i), n: x.n}; });
+  return {cells, team, openings: open.map(([a,b])=>({from:D[a].d, to:D[b].d, n:Math.min(...D.slice(a, b+1).map(x=>x.n))}))}; }
+// From the queue: the page's own rows (on hold and with client left out), the work-block plan and time off. Planned two weeks past the window, so a run at its edge is judged whole.
+function capOpenings(from, weeks, upto){ const t0 = qFwd(TODAY), cfg = capOpenCfg(), per = (+TCFG.weekHrs||0)/5, a = from && from > TODAY ? from : TODAY, b = isoOf(addDays(a, Math.max(1, Math.round(+weeks||8))*7 - 1));
+  const end = isoOf(addDays(upto && upto > b ? upto : b, 14)), days = []; let d = t0; while (d <= end) { days.push(d); d = isoOf(addDays(d, 1)); }
+  const names = activeTeam().map(t=>t.name), P = {}, un = {};
+  names.forEach(n=>{ P[n] = {name:n, cap:{}, off:{}, load:{}, design:{}}; days.forEach(x=>{ if (!qWd(x)) return; const o = oooDay(n, x); P[n].off[x] = o; P[n].cap[x] = per*(1 - o); }); });
+  capRows().filter(q=>qWork(q) || q.state==='design').forEach(q=>{ const pl = qPlan(q), h = pl.hrs/(pl.rdays || pl.days || 1), who = P[q.est];
+    days.forEach(x=>{ if (!qWd(x) || x < pl.s || x > pl.e) return; if (!who) { un[x] = (un[x]||0) + h; return; } who.load[x] = (who.load[x]||0) + h; if (q.state==='design') who.design[x] = (who.design[x]||0) + h; }); });
+  const calc = capOpenCalc({days, people:names.map(n=>P[n]), un, focus:QFOCUS, need:cfg.n, run:cfg.run});
+  const openings = calc.openings.filter(o=>o.to >= a && o.from <= b).map(o=>({from: o.from < a ? qFwd(a) : o.from, to: o.to > b ? qBack(b) : o.to, n:o.n})).filter(o=>o.from <= o.to);
+  return {from:a, to:b, calc, openings, next:openings[0] || null, cfg}; }
+// The public page's data: the published copy's named fields, put where capView reads them (called by the page loader, and again when a newer copy arrives).
+function capTake(D){ const doc = D.doc, photos = D.photos || {};
+  if (doc) { TEAM = doc.team.map(t=>({name:t.name, role:t.role, active:t.active, avatar:photos[t.avatar] || ''}));
+    TCFG = {weekHrs:doc.weekHrs, ooo:doc.ooo.map(e=>({id:e.id, name:e.name, from:e.from, to:e.to, half:e.half, reason:'', src:'manual', by:''})), cap:{on:true, names:doc.names}, capOpen:doc.capOpen || null};
+    const rows = doc.rows; rows.forEach(q=>{ const r = q.p.pubRep; if (r && photos[r.avatar] && !TEAM.some(t=>t.name===r.name)) AVATARS[r.name] = photos[r.avatar]; });
+    capRows = function(){ return rows; }; qPlan = function(q){ return q.plan; }; S.pubQAt = doc.queueAt || ''; S.pubReps = doc.repOrder || null; }
+  else { TEAM = []; TCFG = {weekHrs:30, ooo:[], cap:{on:false, names:false}}; S.pubQAt = ''; S.pubReps = null; }
+  S.pubAt = D.at || ''; S.pubSample = !!D.sample; }
+// Never show an empty or out-of-date live queue as availability: with no active show that has an estimator, or nothing added or updated in the
+// last 3 working days, there are no openings to name. The practice set skips the check.
+const capQAt = () => { if (S.pub) return S.pubQAt || ''; try { const m = JSON.parse(localStorage.getItem('eh-queue-at') || 'null'); if (!m) return ''; let at = '';
+  qRows().forEach(q=>[(m.p||{})[String(q.p.id).split('~')[0]], ...(q.p.wbs||[]).map(id=>(m.w||{})[id])].forEach(x=>{ if (x && x > at) at = x; })); return at; } catch(e){ return ''; } };
+const capLaDay = at => { try { return new Date(at).toLocaleDateString('en-CA', {timeZone:'America/Los_Angeles'}); } catch(e){ return ''; } };
+function capQueue(sample, at){ if (sample) return {ok:true, at:''}; if (at===undefined) at = capQAt();
+  const any = capRows().some(q=>q.est!=='Unassigned' && qWork(q)), day = at ? capLaDay(at) : '';
+  return {ok: any && !!day && day >= qBizSub(TODAY, 3), at: at || '', why: any ? 'stale' : 'empty'}; }
+const CAP_STALE = 'Estimating&#39;s queue isn&#39;t up to date, so openings can&#39;t be shown yet. Ask in the P2E channel.';
+// The rep a show belongs to, on the public page from its published copy (name, role, team and photo only).
+const capRep = p => p.pubRep !== undefined ? p.pubRep : (n => n ? {name:n, role:qRepRole(p), team:repTeam(n)} : null)(qRep(p));
+const capRepAv = p => { const r = capRep(p); return r ? qAv(r.name, 'xs') : ''; };
+const capRepOrder = names => S.pub && Array.isArray(S.pubReps) ? names.slice().sort((x,y)=>{ const i = S.pubReps.indexOf(x), j = S.pubReps.indexOf(y); return (i<0?9999:i) - (j<0?9999:j) || x.localeCompare(y); }) : repSort(names);
+const capDay = iso => new Date(iso+'T12:00:00').toLocaleDateString('en-US',{weekday:'short', month:'short', day:'numeric'}).replace(',', '');
+const capSpan = (a, b, f=dshort) => a===b ? f(a) : `${f(a)} to ${f(b)}`;
+const OPL = {booked:'booked', part:'partly booked', out:'out', open:'open'};
+// The Openings view: who is busy and who is free, never what the work is. No client, show, rep or hours, in the grid or its hover cards.
+function capOpenGrid(){ QT = [];
+  const weeks = S.qweeks || 2, from0 = S.qfrom || weekStart(TODAY), days = Array.from({length:weeks*7}, (_,i)=>isoOf(addDays(from0, i))), n = days.length, last = days[n-1];
+  const O = capOpenings(TODAY, 8, last), C = O.calc, seq = Object.keys(C.team).sort(), nav = d => isoOf(addDays(from0, d*7)), ti = days.indexOf(TODAY), past = days.filter(d=>d < TODAY).length;
+  const months = []; days.forEach((d,i)=>{ const m = d.slice(0,7); if (!months.length || months[months.length-1].m!==m) months.push({m, i, c:0}); months[months.length-1].c++; });
+  const key = c => c.state + (c.half?'h':'') + (c.held?'H':'');
+  // Neighboring working days in the same state are one block; it is drawn week by week so the weekend columns stay closed.
+  const row = (at, word) => { let h = '', i = 0; while (i < seq.length) { const c = at(seq[i]), k = key(c); let j = i; while (j+1 < seq.length && key(at(seq[j+1]))===k) j++;
+    const txt = `${capSpan(seq[i], seq[j])}, ${word(c)}`; QT.push({o:txt}); const tip = QT.length-1;
+    for (let m = i; m <= j; ) { let e = m; while (e+1 <= j && isoOf(addDays(seq[e], 1))===seq[e+1]) e++; const x = days.indexOf(seq[m]), y = days.indexOf(seq[e]);
+      if (x >= 0 && y >= x) { h += `<i class="opb ${c.state}${c.held?' held':''}" style="left:calc(${x} / var(--n) * 100%);width:calc(${y-x+1} / var(--n) * 100%)" data-qt="${tip}" tabindex="0" role="img" aria-label="${txt}">${c.state==='out'?'<span>Out</span>':''}</i>`;
+        if (c.half && c.state!=='out') for (let z = x; z <= y; z++) h += `<i class="opb out half" style="left:calc(${z} / var(--n) * 100%);width:calc(0.5 / var(--n) * 100%)" aria-hidden="true"><span>Out</span></i>`; }
+      m = e+1; }
+    i = j+1; } return h; };
+  const lane = (lab, cells, cls='') => `<div class="qgr${cls}"><div class="qglab">${lab}</div><div class="qgcols qgbody opbody">${days.map((d,i)=>qWd(d) ? '' : `<i class="qgwk" style="left:calc(${i} / var(--n) * 100%)"></i>`).join('')}${past ? `<i class="oppast" style="width:calc(${past} / var(--n) * 100%)"></i>` : ''}${ti>=0 ? `<i class="qgtoday" style="left:calc(${ti+0.5} / var(--n) * 100%)"></i>` : ''}${cells}</div></div>`;
+  const tw = c => c.state==='open' ? 'likely opening' : c.held ? 'held for incoming work' : OPL[c.state], pw = c => c.half && c.state!=='out' ? `out for half the day, ${OPL[c.state]}` : OPL[c.state];
+  return `<div class="card qgant opcard">
+    <p class="opnext">${O.next ? `Next likely opening: ${capSpan(O.next.from, O.next.to, capDay)}.` : 'No likely opening in the next 8 weeks. Check with estimating before you promise a date.'}</p>
+    <p class="mut sm opnote">A forecast, not a promise. Estimating confirms the date in the P2E channel.</p>
+    <div class="row-a qgtools"><div class="seg">${[2,4,6,8].map(w=>`<button class="${weeks===w?'on':''}" onclick="S.qweeks=${w};render()">${w} weeks</button>`).join('')}</div>
+      <span class="row-a" style="gap:6px"><button class="icon-btn" aria-label="Earlier" onclick="S.qfrom='${nav(-1)}';render()">${ico('prev')}</button><button class="btn sm" onclick="S.qfrom=null;render()">This week</button><button class="icon-btn" aria-label="Later" onclick="S.qfrom='${nav(1)}';render()">${ico('next')}</button></span>
+      <span class="qlegend oplegend"><span><i class="ob booked"></i>Booked</span><span><i class="ob part"></i>Partly booked</span><span><i class="ob out"></i>Out</span><span><i class="ob open"></i>Open</span><span><i class="tl"></i>Today</span></span></div>
+    <div class="opg" data-sk="opg"><div class="qg" style="--n:${n}">
+      <div class="qgh"><div class="qglab">Estimator</div><div class="qgcols"><div class="qgm">${months.map(m=>`<span style="grid-column:${m.i+1} / span ${m.c}">${new Date(m.m+'-01T12:00:00').toLocaleDateString('en-US',{month:'short'})}</span>`).join('')}</div>
+        <div class="qgd">${days.map(d=>{ const dt = new Date(d+'T12:00:00'); return `<span class="${dt.getDay()%6?'':'wk'} ${d===TODAY?'td':''}">${dt.getDate()}</span>`; }).join('')}</div></div></div>
+      ${lane(`<span><b>Team availability</b><span class="mut sm">Likely openings</span></span>`, row(d=>C.team[d], tw), ' opteam')}
+      ${activeTeam().map(t=>lane(`${qAv(t.name)}<span><b>${esc(t.name)}</b></span>`, row(d=>C.cells[t.name][d], pw))).join('')}
+    </div></div></div>`; }
 
 function qCal(rows){ QT = [];
   const m = S.qm || TODAY.slice(0,7), [y, mo] = m.split('-').map(Number), first = new Date(y, mo-1, 1), QMAX = 4;
@@ -6333,7 +6426,9 @@ function setCapDef(){
   `${capDefUnset()?`<div class="notice warnn">${ico('alert')}<span><b>These values need to be set.</b> Where a value is 0, shows of that type and size are planned from the team's average hours instead.</span></div>`:''}
   <div class="card"><div class="tw flat"><table class="settb capdef"><thead><tr><th>Pricing type</th>${CAP_BANDS.map(([,l,s])=>`<th>${l}<div class="mut sm">${s}</div></th>`).join('')}</tr></thead><tbody>
   ${Object.entries(QSTYLE).map(([k,v])=>`<tr><td><span class="qsty-d" style="--qc:${v.color}"><i></i>${v.name}</span></td>${CAP_BANDS.map(([b,l])=>`<td><span class="inline rwin"><input class="cell num" inputmode="decimal" data-k="capdef.${k}.${b}" aria-label="${v.name}, ${l.toLowerCase()} booth, planned hours" value="${capDefAt(k, b)}" onchange="capDefSet('${k}','${b}',this.value)"><span class="mut">hrs</span></span></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="mut sm" style="margin:12px 0 0">A show with its own planned hours keeps them. A show using one of these says "default hours" beside its hours in the queue, so its estimator knows to adjust it.</p></div>`; }
+  <p class="mut sm" style="margin:12px 0 0">A show with its own planned hours keeps them. A show using one of these says "default hours" beside its hours in the queue, so its estimator knows to adjust it.</p></div>
+  ${(o=>`<div class="card capopenset" style="margin-top:14px"><h3>Likely openings</h3><p class="mut sm" style="margin:0 0 10px">The public capacity page and Claude name a likely opening when enough estimators each have room for one more show, for enough working days in a row. Work nobody is assigned to yet is taken off the team's room first.</p>
+  <div class="setlist">${[['n','Estimators needed for an opening','How many estimators must have room on the same day.'],['run','Working days in a row','How many working days in a row they must have it. Friday and Monday count as in a row.']].map(([k,t,d])=>`<label class="setrow"><span><b>${t}</b><small class="mut">${d}</small></span><span class="inline rwin"><input class="cell num" inputmode="numeric" data-k="capopen.${k}" aria-label="${t}" value="${o[k]}" onchange="capOpenSet('${k}',this.value)"></span></label>`).join('')}</div></div>`)(capOpenCfg())}`; }
 const setHead = (title, lead, act='') => `<div class="sethead"><div><h2>${title}</h2>${lead?`<p class="mut">${lead}</p>`:''}</div>${act}</div>`;
 function setNotif(){ ME.np = ME.np || {}; const on = k => ME.np[k]!==false;
   const L = [['issued','A version is issued','When anyone on the team issues a version on a project you work.'],['signed','A proposal is signed','When a client signs, so you can close out the deal record.'],['rates','The rate card changes','When a new rate card version is published.'],['assistant','Chip finishes a task','When the assistant has a result for you.'],...(isAdminish()?[['feedback','Feedback comes in','Every submission from the Feedback center. In V3 this also emails you.']]:[])];

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { capacityDue, laterStamp } from "@/lib/capacity-rules";
+import { CAPACITY_FORMAT, capacityDue, laterStamp } from "@/lib/capacity-rules";
 
-const state = { at: "2026-12-13T05:00:00.000Z", day: "2026-12-12" };
+const state = { at: "2026-12-13T05:00:00.000Z", day: "2026-12-12", v: CAPACITY_FORMAT };
 
 describe("public capacity page refresh", () => {
   it("refreshes when it never has", () => {
@@ -17,6 +17,9 @@ describe("public capacity page refresh", () => {
     expect(capacityDue(state, "2026-12-13T05:00:30.000Z", "2026-12-12")).toBe(true);
     // A change that landed while the last refresh was reading is picked up by the next one.
     expect(capacityDue(state, "2026-12-13T05:00:00.000Z", "2026-12-12")).toBe(true);
+  });
+  it("refreshes once when the copy was made before it carried reps and the openings settings", () => {
+    expect(capacityDue({ at: state.at, day: state.day }, null, "2026-12-12")).toBe(true);
   });
   it("refreshes when the day has turned", () => {
     expect(capacityDue(state, null, "2026-12-13")).toBe(true);

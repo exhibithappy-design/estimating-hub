@@ -51,13 +51,8 @@ const CAPACITY =
   DRAW +
   " PROJ = []; WBK = {}; NOTES = []; ALT = null; DMODE = 'clean'; DIR = null; W = null;" +
   // Called again whenever a newer copy arrives, so an open page follows the Hub without a reload.
-  " var take = function (D) { var doc = D.doc, photos = D.photos || {};" +
-  " if (doc) { TEAM = doc.team.map(function (t) { return { name: t.name, role: t.role, active: t.active, avatar: photos[t.avatar] || '' }; });" +
-  " TCFG = { weekHrs: doc.weekHrs, ooo: doc.ooo.map(function (e) { return { id: e.id, name: e.name, from: e.from, to: e.to, half: e.half, reason: '', src: 'manual', by: '' }; })," +
-  " cap: { on: true, names: doc.names } };" +
-  " var rows = doc.rows; capRows = function () { return rows; }; qPlan = function (q) { return q.plan; }; }" +
-  " else { TEAM = []; TCFG = { weekHrs: 30, ooo: [], cap: { on: false, names: false } }; }" +
-  " S.pubAt = D.at || ''; S.pubSample = !!D.sample; }; take(D);" +
+  // The prototype's own capTake puts the copy's named fields where capView reads them.
+  " var take = capTake; take(D);" +
   " S.layer = 'home'; S.page = 'queue'; S.pub = true;" +
   " render = function () { document.documentElement.classList.add('pubopen'); draw(capView());" +
   " var g = document.querySelector('.gscroll'); if (g) g.scrollLeft = S.gx != null ? S.gx : Math.max(0, +g.dataset.today - 320); };" +

@@ -15,6 +15,25 @@ export interface HubEngine {
   findWorkbook(ref: WorkbookRef): { id: string; pid: string; deck: string } | null;
   queue(filter: Json): Json;
   capacity(): Json;
+  /** Likely openings: date ranges and a count only, or no openings when the queue is not current. */
+  openings(filter: Json): Json;
+  // Openings and the public page, for the tests.
+  openCalc(input: Json): {
+    cells: Record<string, Record<string, { state: string; half: boolean; spare: number }>>;
+    team: Record<string, { state: string; held: boolean; n: number }>;
+    openings: { from: string; to: string; n: number }[];
+  };
+  openFocus(): number;
+  queueCheck(at: string): { ok: boolean; at: string; why?: string };
+  openSet(key: "n" | "run", value: number): void;
+  pubOpenings(copy: Json, from: string, weeks: number): { from: string; to: string; n: number }[];
+  pubPage(copy: Json, view?: Json): { html: string; tips: string[]; cards: string[] };
+  queuePage(): string;
+  setRep(projectId: string, brandRep: string, accountManager: string): boolean;
+  shut(projectId: string): boolean;
+  planHrs(projectId: string, hours: number): boolean;
+  halfDay(name: string, day: string): void;
+  openRows(): { id: string; est: string; state: string; client: string; show: string; plan: Json }[];
   /**
    * The public capacity page's copy; null when no link has been made. With `sample`, the
    * sample set's page, shown with the live team's standby status.

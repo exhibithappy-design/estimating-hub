@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "exhibit-happy-estimating-hub",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "title": "Exhibit Happy | Estimating Hub"
     },
     "tools": [
@@ -481,6 +481,43 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
           "properties": {
+            "dataset": {
+              "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
+              "type": "string",
+              "enum": [
+                "live",
+                "sample"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_openings",
+        "title": "Get likely openings",
+        "description": "When estimating could likely pick up a new show: the likely openings as date ranges with the number of estimators who have room, the next opening, when the queue was last updated, and a status of \"ok\" or \"queue_not_current\". It is the same calculation as the public capacity page. When the status is \"queue_not_current\" no openings are returned: say the queue is not up to date and to ask in the P2E channel. A forecast, not a promise. It never returns prices, client or show names, planned hours or time-off reasons.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "from": {
+              "description": "First day to look at, YYYY-MM-DD. Leave out for today; a past date is read as today.",
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "weeks": {
+              "description": "How many weeks ahead to look. Leave out for 8.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
             "dataset": {
               "description": "Which data set to read. Leave out for live data (the default). Use \"sample\" only when the person asks for the sample or demo set.",
               "type": "string",

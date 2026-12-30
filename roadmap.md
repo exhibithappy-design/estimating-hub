@@ -30,3 +30,13 @@
 - [x] Legacy checksums match; 505 tests passed, 12 skipped; build OK. Committed ce79de2 and requested publishing to estimatinghub.lovable.app (deployment confirmation pending).
 
 Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items (880px), Flooring/AV/freight (940px), I&D schedule (1177px), GC (820px) retain wide tables inside their scrolling containers and compact keyboard-oriented fields. Only top-sticky offsets changed on these steps. No requested home screen needed more than layout changes. Browser proofs are in /tmp/browser/mobile-layout: all target screens at 360/390/430, header in four themes at 390/900 before/after scroll and menu layering, 44px Signed date/four-outcome height parity, future/running/finished show process visibility, $113,767.72 and $281,110.17 unchanged, 1280px desktop geometry identical to previous release outside approved Archive/Edit changes.
+
+# Public capacity page update (Dec 30)
+- [x] Gantt, List, Calendar order; opens on Gantt at 2 weeks with Openings on; Openings / Projects switch.
+- [x] No unassigned work anywhere on the public page; tiles count the jobs shown; signed-in queue unchanged.
+- [x] Rep on every job (list column, Projects bars, hover cards, Group by Rep); published copy carries name, role, team and photo only.
+- [x] Openings grid, next-opening sentence (always 8 weeks), settings for the two numbers, stale-queue message, "in the office" wording.
+- [x] get_openings MCP tool on the same calculation; manifest regenerated.
+- [x] New tests in src/test/capacity-openings.test.ts; full suite 539 passed, 12 skipped.
+- [ ] Not done: the copy the page downloads still holds each show's planned hours (never drawn); Alex to decide whether to replace them with per-day load.
+

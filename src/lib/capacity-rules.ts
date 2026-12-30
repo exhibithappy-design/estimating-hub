@@ -19,7 +19,12 @@ export interface CapacityState {
   at?: string;
   /** The Los Angeles day that refresh was made for. */
   day?: string;
+  /** The shape of the copy that refresh made. */
+  v?: number;
 }
+
+/** Raised when the published copy gains fields, so the first check after a publish remakes it. */
+export const CAPACITY_FORMAT = 2;
 
 /**
  * A refresh is due when there never was one, when the day has changed since, or when live data
@@ -33,6 +38,7 @@ export function capacityDue(
   const last = state?.at ? Date.parse(state.at) : NaN;
   if (!Number.isFinite(last)) return true;
   if (state?.day !== today) return true;
+  if ((state?.v ?? 1) !== CAPACITY_FORMAT) return true;
   const stale = staleAt ? Date.parse(staleAt) : NaN;
   return Number.isFinite(stale) && stale >= last;
 }
@@ -46,4 +52,18 @@ export function wantsSample(value: unknown): boolean {
 // code to the live page.
 export function capacitySearch(token: string): { sample?: true } {
   return token === "sample" ? { sample: true } : {};
+}
+
+/** Each show's and version's last save, by id, for the "queue is current" check. */
+export function queueSavedAt(
+  projects: unknown,
+  workbooks: unknown,
+): { p: Record<string, string>; w: Record<string, string> } {
+  const by = (rows: unknown): Record<string, string> =>
+    Object.fromEntries(
+      ((rows ?? []) as { id: string; updated_at?: string | null }[])
+        .filter((r) => r.updated_at)
+        .map((r) => [r.id, r.updated_at as string]),
+    );
+  return { p: by(projects), w: by(workbooks) };
 }
