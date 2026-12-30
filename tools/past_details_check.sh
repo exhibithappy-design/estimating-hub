@@ -13,4 +13,4 @@ import sys
 s=open('drizzle/migrations/0029_past_job_reimport_same_version.sql').read()
 open(sys.argv[1],'w').write(s[s.index('create or replace function public.apply_past_plan'):])
 PY
-"${PSQL[@]}" -d "$DB" -f tools/past_details_test_setup.sql -f "$TMP" -f tools/past_details.sql -f drizzle/migrations/0031_past_import_future_signed_guard.sql -f tools/past_details_check.sql -f tools/past_import_check.sql
+"${PSQL[@]}" -d "$DB" -f tools/past_details_test_setup.sql -f "$TMP" -f tools/past_details.sql -f drizzle/migrations/0031_past_import_future_signed_guard.sql -f drizzle/migrations/0032_past_import_missing_job_numbers_separate.sql -f tools/past_details_check.sql -f tools/past_import_check.sql
