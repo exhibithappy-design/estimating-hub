@@ -232,6 +232,13 @@
       "when": 1798591612251,
       "tag": "0032_past_import_missing_job_numbers_separate",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798593258008,
+      "tag": "0033_past_job_import_history",
+      "breakpoints": true
     }
   ]
 }

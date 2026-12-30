@@ -58,6 +58,8 @@ export interface HubEngine {
   needs(ref: WorkbookRef): { line_id: string; step: string; needs: string; suggestions: string[] }[];
   issueBlock(ref: WorkbookRef): string;
   doc(id: string): Json | null;
+  /** A past job version's issued values, the Hub's recalculation beside them and the difference. */
+  pastIssued(doc: Json): Json | null;
   // Data health: the same counts the app's page shows.
   people(): {
     team: { name: string; active: boolean; standby?: boolean }[];

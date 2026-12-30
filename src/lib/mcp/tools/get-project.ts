@@ -8,7 +8,7 @@ export default defineTool({
   name: "get_project",
   title: "Get a project",
   description:
-    "One show by project id or job number: its versions (with price and margin), job team, booth sections, timeline and a link to the design deck PDF when one is attached. Use it first when someone names a show, to find the version ids the other tools take.",
+    "One show by project id or job number: its versions (with price and margin), job team, booth sections, timeline and a link to the design deck PDF when one is attached. On a past job each version carries its issued values exactly as the workbook issued them, with the Hub's recalculation and the difference apart under hub_recalculation. Use it first when someone names a show, to find the version ids the other tools take.",
   inputSchema: {
     project: z.string().min(1).describe("Project id (for example p101) or job number."),
     ...datasetArg,

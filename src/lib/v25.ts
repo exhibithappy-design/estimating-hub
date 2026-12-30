@@ -97,6 +97,7 @@ export function v25Groups(files: { filename:string; jobNumber:string; fileDate?:
 export function v25IsDuplicate(jobNumber:string, revision:number, existing:{jobNumber:string;revision:number}[]) {
   return existing.some(x=>x.jobNumber===jobNumber&&x.revision===revision);
 }
+const FLOOR_TYPED=new Set(["Wood Pallets - 4'x10'",'Shipping tube - holds vinyl floor up to 10x60','Recycling Carpet / Vinyl','Recycling Turf','Binding For Carpet (When vinyl & carpet mix)']);
 export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine): V25Parsed {
   if (!/\.xlsx$/i.test(filename)) throw new Error('Not a V2.5 workbook');
   if (bytes.byteLength>15*1024*1024) throw new Error('Workbook exceeds 15 MB');
@@ -269,7 +270,9 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   for(let r=2;r<=24;r++) {
     const desc=str('Flooring','C'+r);if(!desc||typeof val('Flooring','D'+r)!=='number')continue;
     if(/Tax/i.test(desc)) {card['flooring'].push({desc,cost: /California/.test(desc)?0.0775:0.1,mu:num('Flooring','F'+r),rate:true});w['floorX'][/California/.test(desc)?'ca':'chi']=!!val('Flooring','A'+r);continue;}
-    if(desc==="Wood Pallets - 4'x10'"&&!x.Sheets['Flooring']?.['A'+r]?.f){w['floorCx'].push({desc,qty:num('Flooring','A'+r),cost:num('Flooring','D'+r),mu:num('Flooring','F'+r),source:'Flooring!A'+r});if(num('Flooring','A'+r))track('Flooring','G'+r,desc,val('Flooring','G'+r),'floor.rows',-1);continue;}
+    // A quantity typed over a line the Hub calculates (pallets, shipping tube, recycling, binding) is the estimator's own entry:
+    // it is kept as typed, zero included, instead of being worked out again from the square footage (11182 R5, Flooring!A15 = 0).
+    if(FLOOR_TYPED.has(desc.trim())&&!x.Sheets['Flooring']?.['A'+r]?.f){w['floorCx'].push({desc,qty:num('Flooring','A'+r),cost:num('Flooring','D'+r),mu:num('Flooring','F'+r),source:'Flooring!A'+r});if(num('Flooring','A'+r))track('Flooring','G'+r,desc,val('Flooring','G'+r),'floor.rows',-1);continue;}
     card['flooring'].push({desc,cost:num('Flooring','D'+r),mu:num('Flooring','F'+r)});w['floor'][desc]=num('Flooring','A'+r);
     w['edits']['floor:'+desc]={q:num('Flooring','A'+r)};
     if(/1\/2" - Pad/.test(desc))w['padOvr']=num('Flooring','A'+r);
@@ -279,7 +282,8 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     const desc=str('AV','D'+r);if(!desc||typeof val('AV','E'+r)!=='number')continue;
     // A line with a vendor beside it is that vendor's quote, whatever it is called ("CUSTOM quote from TST", "TST Quote").
     // Delivery and service are ticks, not quantities: they count only when the workbook put a price beside them.
-    const avC=val('AV','C'+r),qty=typeof avC==='boolean'?(avC&&typeof val('AV','H'+r)==='number'?1:0):n(avC);if(/CUSTOM/i.test(desc)||str('AV','A'+r)){if(qty)w['avCx'].push({id:'av-'+r,desc,qty,cost:num('AV','E'+r),mu:num('AV','G'+r),vendor:str('AV','A'+r),quote:true});}
+    // A tick whose price is $0 charges nothing and must not switch on the Hub's own delivery fee (11182 R5: AV!C25 ticked by its formula, AV!H25 $0).
+    const avC=val('AV','C'+r),avH=val('AV','H'+r),qty=typeof avC==='boolean'?(avC&&typeof avH==='number'&&avH!==0?1:0):n(avC);if(/CUSTOM/i.test(desc)||str('AV','A'+r)){if(qty)w['avCx'].push({id:'av-'+r,desc,qty,cost:num('AV','E'+r),mu:num('AV','G'+r),vendor:str('AV','A'+r),quote:true});}
     else {card['av'].push({desc,cost:num('AV','E'+r),mu:num('AV','G'+r)});w['av'][desc]=qty;}
     if(qty)track('AV','H'+r,desc,val('AV','H'+r),'av.rows',-1);
   }

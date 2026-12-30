@@ -1,3 +1,12 @@
+# Dec 30: issued totals, past job page, edit pop-up, flat submenu, render placeholder
+- [x] Past job totals are the issued values everywhere (past jobs only); Hub recalculation apart in the Import check and in get_summary, get_project, list_past_jobs; no silent fallback (notice on the job, the version, the Import check and Archive).
+- [x] 11182's $268.23 was two misread cells (AV!C25 ticked at $0, Flooring!A15 typed 0); reader fixed, R5 re-imported into the same version by Alex's sign-in: $113,767.72, recalculation matches to the cent. 10534 untouched: Import check on the original shows +$4,392.96.
+- [x] Past job page and Edit past job pop-up per mockups; estimator list floats above pop-ups; process strip read-only and never stored on a past job.
+- [x] Flat black submenu items; neutral render placeholder everywhere; Archived left out of win rate.
+- [x] 496 tests with the real workbooks; browser as Alex at 1280 and 1440 in dual, light, dark with every save blocked.
+- [ ] Publish and confirm both addresses.
+- [ ] Not built: saving a render onto a past job (locked versions reject every change today). Not checked: phone width for the new page.
+
 # Past jobs speed, finish, details and Archive — Dec 30
 - [x] Optional outcomes, protected atomic details/history, immutable prices, API/MCP parity; isolated real SQL tests passed.
 - [x] Grouped fast import, automatic editor match, duplicate/conflict handling and finish/retry; real Flowhub/10534/11370 reads checked, finish/edit saves simulated with every live write blocked.

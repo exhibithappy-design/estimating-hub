@@ -99,7 +99,7 @@
       {
         "name": "list_past_jobs",
         "title": "List past jobs",
-        "description": "Find imported past jobs by client or job number, with locked revision ids and outcomes. Only an exact imported revision is a duplicate.",
+        "description": "Find imported past jobs by client or job number, with locked revision ids and outcomes. Only an exact imported revision is a duplicate. Each job carries its latest version's issued values (sections, subtotal, tax and total investment, incl. tax, exactly as the workbook issued them) and, apart, hub_recalculation with the difference. Jobs whose issued values were never captured are listed under issued_values_not_captured.",
         "annotations": {
           "readOnlyHint": true
         },
@@ -298,7 +298,7 @@
       {
         "name": "get_project",
         "title": "Get a project",
-        "description": "One show by project id or job number: its versions (with price and margin), job team, booth sections, timeline and a link to the design deck PDF when one is attached. Use it first when someone names a show, to find the version ids the other tools take.",
+        "description": "One show by project id or job number: its versions (with price and margin), job team, booth sections, timeline and a link to the design deck PDF when one is attached. On a past job each version carries its issued values exactly as the workbook issued them, with the Hub's recalculation and the difference apart under hub_recalculation. Use it first when someone names a show, to find the version ids the other tools take.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -383,7 +383,7 @@
       {
         "name": "get_summary",
         "title": "Get a version's price summary",
-        "description": "The money view of one version: cost, price, margin, markup and price with tax, in total, by section and by booth area. totals.price_with_tax is the total investment, the figure the client is quoted. Also the Deal step: the lowest price for the show's month, the list price before discounts (never the quoted total), the discount, the quoted price, and whether a manager's OK is needed before it goes out. Use it for \"what's the margin on Kestrel\" or \"can this go out at that price\".",
+        "description": "The money view of one version: cost, price, margin, markup and price with tax, in total, by section and by booth area. totals.price_with_tax is the total investment, the figure the client is quoted. Also the Deal step: the lowest price for the show's month, the list price before discounts (never the quoted total), the discount, the quoted price, and whether a manager's OK is needed before it goes out. For a past job every total is the issued value from the workbook (issued: sections, subtotal, tax, total investment), with the Hub's own recalculation and the difference apart under hub_recalculation; issued_values_captured false means only the recalculation exists and the job should be re-imported. Use it for \"what's the margin on Kestrel\" or \"can this go out at that price\".",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

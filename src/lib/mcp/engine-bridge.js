@@ -111,7 +111,8 @@ function __timelineOf(w) { return withW(w, () => { const pj = projOf(W), T = tlP
 function __project(ref) { const p = __findProject(ref); if (!p) return null;
   const ws = p.wbs.map(id => WBK[id]).filter(Boolean), cur = ws.length ? (__findWorkbook({project: p.id}) || ws[ws.length - 1]) : null, fl = flOf(p);
   const versions = ws.map(w => { const s = wsum(w); return {workbook_id: w.id, version_no: w.vno, label: vLabel(w), phase: PN(w.version.phase), status: __vStatus(w), concept: conceptsOf(p) ? (w.concept || 'A') : null,
-    created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), rate_card_version: __str(w.rcv), price: __cent(s.sub), margin: __num(s.margin, 4), has_design_deck: !!w.deck}; });
+    created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), rate_card_version: __str(w.rcv), price: __cent(s.sub), margin: __num(s.margin, 4), has_design_deck: !!w.deck,
+      ...(w.past ? (PI => ({past_job: true, revision: pastRevLabel(w), issued_values_captured: PI.issued_values_captured, issued: PI.issued, hub_recalculation: PI.hub_recalculation, ...(PI.note ? {note: PI.note} : {})}))(__pastIssued(w)) : {})}; });
   let sections = [];
   if (cur) sections = withW(cur, () => { let st = {}; try { st = bsStats(compute(W)).st; } catch (e) {} return secList(W).map(s => ({id: s.id, name: s.name || 'Section', lines: (st[s.id] || {}).n || 0, price: __cent((st[s.id] || {}).v || 0)})); });
   const pubs = (conceptsOf(p) || [null]).map(c => ({concept: c, published: !!pubOf(p, c)}));
@@ -154,6 +155,18 @@ function __workbook(w, steps) { return withW(w, () => { const R = compute(W), J 
   return res; }); }
 
 // ---------- summary and deal ----------
+// A past job's totals are the workbook's issued values. The Hub's own recalculation is reported apart, with the difference, and a job
+// whose issued values were never captured says so instead of passing the Hub's math off as issued (Alex, Dec 30 2026).
+function __pastIssued(w) { if (!w || !w.past) return null; const R = compute(w), M = R.main, gc = R.gc ? n0(R.gc.total) : 0;
+  if (M.notCaptured) { const hs = {}; M.rows.forEach(x => { const nm = PAST_SECTIONS[x.gr]; if (nm) hs[nm] = (hs[nm] || 0) + x.disc; });
+    return {issued_values_captured: false, note: PAST_NOT_CAPTURED + '. Re-import this workbook to capture them.', issued: null,
+      hub_recalculation: {by_section: Object.keys(hs).map(k => ({section: k, price: __cent(hs[k])})), subtotal: __cent(M.sub + gc), tax: __cent(M.tax), total_investment: __cent(M.withTax + gc), margin: __num(M.margin, 4), difference: null, difference_percent: null, matches_issued: null}}; }
+  const IS = w.issuedValues, H = M.hub;
+  return {issued_values_captured: true,
+    issued: {by_section: Object.keys(IS.sections).map(k => ({section: k, price: __cent(IS.sections[k])})), subtotal: __cent(IS.subtotal), discounts: IS.discounts != null ? __cent(IS.discounts) : null, tax: __cent(IS.tax), total_investment: __cent(IS.investment), margin: __num(M.margin, 4)},
+    hub_recalculation: H ? {by_section: H.sections.map(x => ({section: x.name, price: __cent(x.hub), difference: __cent(x.diff)})), subtotal: __cent(H.subtotal), tax: __cent(H.tax), total_investment: __cent(H.investment),
+      difference: __cent(H.diff), difference_percent: __num(H.pct * 100, 2), matches_issued: Math.abs(H.diff) < 0.005,
+      note: Math.abs(H.diff) < 0.005 ? 'Matches the workbook to the cent.' : 'The issued total is kept. The recalculation is for checking only.'} : null}; }
 function __summary(w) { return withW(w, () => { const R = compute(W), M = R.main, list = M.rows.reduce((a, x) => a + (+x.adj || 0), 0);
   let P = null; try { P = buildProposal(R); } catch (e) {}
   const res = {...__wbHead(W),
@@ -170,6 +183,7 @@ function __summary(w) { return withW(w, () => { const R = compute(W), M = R.main
   if (W.past) { res.totals.margin_floor = null; if (M.issued && W.issuedValues.discounts != null) res.totals.discount = __cent(W.issuedValues.discounts);
     res.deal = {status: pastDealStatus(W), deal_check: false, manager_ok_needed: false, priced_month: __str(W.past.pricedMonth), list_price_before_discounts: __cent(list), discount: __cent(M.issued && W.issuedValues.discounts != null ? W.issuedValues.discounts : list - M.sub), quoted_price: __cent(M.sub), quoted_margin: __num(M.margin, 4),
       discounts_percent: Object.fromEntries(Object.entries(W.disc || {}).filter(([, v]) => n0(v)).map(([k, v]) => [k, __num(v, 2)]))};
+    const PI = __pastIssued(W); res.past_job = true; res.issued_values_captured = PI.issued_values_captured; res.issued = PI.issued; res.hub_recalculation = PI.hub_recalculation; if (PI.note) res.note = PI.note;
     return res; }
   let D = null; try { D = dealWindow(R, dealQuote(R)); } catch (e) {}
   if (D) { const cost = M.cost, mg = v => v ? 1 - cost / v : 0, sub = M.sub;
@@ -724,6 +738,7 @@ return {
   needs: a => { const w = __findWorkbook(a); return w ? aiOpen(w).filter(s => aiNeed(s, w)).map(s => ({line_id: s.key, step: s.tab, needs: aiNeed(s, w), suggestions: aiSuggest(s, w).map(g => g.desc)})) : []; },
   issueBlock: a => { const w = __findWorkbook(a); return w ? withW(w, () => aiBlock()) : ''; },
   doc: id => WBK[id] || null,
+  pastIssued: doc => __pastIssued(doc),
   // Standby (for the tests; no tool calls these): who the app lists, and bringing someone in or standing them down as the app does without an account behind it.
   people: () => ({team: TEAM.map(t => ({name: t.name, active: t.active !== false, standby: t.standby})), estimators: activeTeam().map(t => t.name), pickers: qPeople(), off: oooShown().map(e => e.name)}),
   standby: (name, down) => { const t = TEAM.find(x => x.name === name); if (!t) return {ok: false}; const open = sbOpen(name); if (down && open.length) return {ok: false, shows: open.map(x => x.id)}; t.active = !down; t.standby = down; return {ok: true}; },

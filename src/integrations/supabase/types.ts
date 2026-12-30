@@ -1282,6 +1282,7 @@ export type Database = {
       is_team_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       mark_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
       may_publish_room: { Args: { _project_id: string }; Returns: boolean }
+      past_job_imports: { Args: { _project: string }; Returns: Json }
       person_delete: { Args: Record<PropertyKey, never>; Returns: boolean }
       public_capacity: { Args: { _token: string }; Returns: Json }
       public_capacity_page: { Args: Record<PropertyKey, never>; Returns: Json }

@@ -24,3 +24,20 @@ it.skipIf(!process.env['PAST_MCP_CHECK'])('all four MCP paths run as Liz, previe
  writeFileSync('/tmp/past-summary.json',JSON.stringify(sums,null,1));
  writeFileSync('/tmp/past-mcp-result.json',JSON.stringify({importPreview:imported.preview_id,startPreview:start.preview_id,nowTotal:preview.nowTotal,passed:true}));
 },60000);
+// Alex, Dec 30: Claude's tools show a past job's issued values, never the Hub's recalculation in their place. Reads only.
+it.skipIf(!process.env['PAST_MCP_CHECK'])('get_summary, get_project and list_past_jobs report issued values with hub_recalculation apart',async()=>{
+ const session=JSON.parse(readFileSync('/root/.cache/lovable-auth/session.json','utf8'));
+ const ctx={isAuthenticated:()=>true,getUserId:()=>session.user_id,getToken:()=>session.access_token} as unknown as ToolContext;
+ const hub=await openHub(ctx),out:Record<string,unknown>={};
+ const s=hub.engine.summary({workbook:'past-11182-r5'}) as any;
+ expect(s.totals.price_with_tax).toBe(113767.72);expect(s.totals.price).toBe(110937.15);expect(s.totals.tax).toBe(2830.57);expect(s.issued_values_captured).toBe(true);
+ expect(s.issued).toMatchObject({subtotal:110937.15,tax:2830.57,total_investment:113767.72});expect(s.issued.by_section.find((x:any)=>x.section==='Flooring').price).toBe(1633.4);
+ expect(s.hub_recalculation).toMatchObject({total_investment:113767.72,difference:0,matches_issued:true});expect(JSON.stringify(s)).not.toContain('114035.9');
+ const o=hub.engine.summary({workbook:'past-10534-r0'}) as any;expect(o.totals.price_with_tax).toBe(258745.08);expect(o.issued.total_investment).toBe(258745.08);expect(o.hub_recalculation).toMatchObject({total_investment:263138.04,difference:4392.96,matches_issued:false});
+ const r1=hub.engine.summary({workbook:'past-10534-r1'}) as any;expect(r1.totals.price_with_tax).toBe(281110.17);expect(r1.totals.price).toBe(271802.97);
+ const p=hub.engine.project('past-11182') as any;expect(p.versions).toHaveLength(1);expect(p.versions[0]).toMatchObject({revision:'R5',past_job:true,issued_values_captured:true});expect(p.versions[0].issued.total_investment).toBe(113767.72);expect(p.versions[0].hub_recalculation.matches_issued).toBe(true);
+ const listed=JSON.parse((await runPastList(ctx)).content[0]!.text);const j=listed.past_jobs.find((x:any)=>x.job_number==='11182'),k=listed.past_jobs.find((x:any)=>x.job_number==='10534');
+ expect(j.issued.total_investment).toBe(113767.72);expect(j.hub_recalculation.total_investment).toBe(113767.72);expect(k.issued.total_investment).toBe(281110.17);expect(listed.issued_values_not_captured).toEqual([]);
+ out['summary_11182']={totals:s.totals,issued:s.issued,hub_recalculation:s.hub_recalculation};out['summary_10534_original']={issued:o.issued.total_investment,hub_recalculation:o.hub_recalculation};out['list']=listed.past_jobs.map((x:any)=>[x.job_number,x.outcome,x.issued?.total_investment,x.hub_recalculation?.total_investment,x.hub_recalculation?.difference]);
+ writeFileSync('/tmp/past-issued-live.json',JSON.stringify(out,null,1));
+},60000);
