@@ -13,4 +13,4 @@
 - [x] Past job header: Delete, Edit details, Start new project in the card's top-right corner; phone layout.
 - [x] Browser checks with a 2.5M limit: load, save, reload, Sample data on and off, 40 extra past versions, 11182 and Salto R1 totals, header at 1280, 1440 and phone.
 - [ ] Skipped, Alex to decide: loading each past version's own rate card only when needed (more than a small change).
-- [ ] Full tests, commit and publish; confirm both app addresses.
+- [x] Full tests (510 passed, 2 optional skipped), committed and published; both app addresses serve the new script and stylesheet.
