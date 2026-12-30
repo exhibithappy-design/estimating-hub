@@ -207,7 +207,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
       read(
         "get_openings",
         "Get likely openings",
-        "When estimating could likely pick up a new show: date ranges and how many estimators have room, the same answer as the public capacity page. No openings are given when the queue is not up to date.",
+        "When estimating could likely pick up a new show: the days enough estimators have no job running and no time off, the same answer as the public capacity page. No openings are given when the queue is not up to date.",
       ),
       read(
         "list_time_off",

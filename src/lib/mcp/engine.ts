@@ -19,11 +19,19 @@ export interface HubEngine {
   openings(filter: Json): Json;
   // Openings and the public page, for the tests.
   openCalc(input: Json): {
-    cells: Record<string, Record<string, { state: string; half: boolean; spare: number }>>;
+    cells: Record<string, Record<string, { state: string; half: boolean; work: number }>>;
     team: Record<string, { state: string; held: boolean; n: number }>;
     openings: { from: string; to: string; n: number }[];
   };
-  openFocus(): number;
+  holSet(list: { d: string; name: string }[] | null): void;
+  holidays(): { d: string; name: string }[];
+  holAdd(day: string, name: string): void;
+  holDel(day: string): void;
+  holSaved(): boolean;
+  /** The signed-in queue's Gantt, for the tests. */
+  queueGantt(view?: Json): { html: string; tips: string[]; cards: string[] };
+  dueIn(day: string, workingDays: number): string;
+  settingsPage(): string;
   queueCheck(at: string): { ok: boolean; at: string; why?: string };
   openSet(key: "n" | "run", value: number): void;
   pubOpenings(copy: Json, from: string, weeks: number): { from: string; to: string; n: number }[];
@@ -33,7 +41,7 @@ export interface HubEngine {
   shut(projectId: string): boolean;
   planHrs(projectId: string, hours: number): boolean;
   halfDay(name: string, day: string): void;
-  openRows(): { id: string; est: string; state: string; client: string; show: string; plan: Json }[];
+  openRows(): { id: string; est: string; state: string; client: string; show: string; start: string; due: string; plan: Json }[];
   /**
    * The public capacity page's copy; null when no link has been made. With `sample`, the
    * sample set's page, shown with the live team's standby status.

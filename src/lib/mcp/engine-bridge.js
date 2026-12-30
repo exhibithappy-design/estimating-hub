@@ -93,19 +93,22 @@ function __capSnap(saved, sample) { saved = saved || {};
   const team = TEAM.filter(t => t.standby !== true).map(t => ({name: t.name, role: t.role || '', active: t.active !== false, avatar: face(t.name)}));
   const ooo = oooShown().map(e => ({id: e.id, name: e.name, from: e.from, to: e.to, half: !!e.half}));
   const repOrder = capRepOrder([...new Set(rows.map(r => r.p.pubRep && r.p.pubRep.name).filter(Boolean))]);
-  return {doc: {today: TODAY, names: !!c.names, weekHrs: TCFG.weekHrs, team, ooo, rows, repOrder, capOpen: capOpenCfg(), queueAt: sample ? '' : capQAt(),
+  return {doc: {today: TODAY, names: !!c.names, weekHrs: TCFG.weekHrs, team, ooo, rows, repOrder, capOpen: capOpenCfg(), holidays: capHols(), queueAt: sample ? '' : capQAt(),
     faces: Object.keys(photos).map(k => photos[k].length).join('.')}, photos}; }
 // Likely openings: the page's own calculation (capOpenings, capQueue), dates and a count only.
+// An estimator is open on a working day with no job running (start date through due date) and no time off.
 // No prices, client or show names, planned hours or time-off reasons.
 function __openings(f) { f = f || {}; const Q = capQueue(DMODE !== 'clean'), weeks = Math.max(1, Math.min(12, Math.round(+f.weeks || 8)));
   const from = f.from && f.from > TODAY ? f.from : TODAY, cfg = capOpenCfg();
-  const base = {today: TODAY, window: {from, to: isoOf(addDays(from, weeks * 7 - 1))}, rules: {estimators_needed: cfg.n, working_days_in_a_row: cfg.run},
+  const base = {today: TODAY, window: {from, to: isoOf(addDays(from, weeks * 7 - 1))}, rules: {estimators_needed: cfg.n, working_days_in_a_row: cfg.run, company_holidays: capHols().map(h => ({date: __day(h.d), name: h.name})).filter(h => h.date >= from)},
     queue_last_updated: Q.at || null, status: Q.ok ? 'ok' : 'queue_not_current'};
   if (!Q.ok) return {...base, openings: [], next_opening: null,
     note: "Estimating's queue isn't up to date, so openings can't be shown yet. Ask in the P2E channel."};
   const L = capOpenings(from, weeks).openings.map(o => ({from: __day(o.from), to: __day(o.to), estimators_with_room: o.n}));
   return {...base, openings: L, next_opening: L[0] || null,
     note: L.length ? 'A forecast, not a promise. Estimating confirms the date in the P2E channel.' : `No likely opening in the next ${weeks} weeks. Check with estimating before you promise a date.`}; }
+// For the tests: one of the app's own setters, without its save and redraw (there is no page here).
+function __quiet(fn) { const c = commit, t = toast; commit = function () {}; toast = function () {}; try { return fn(); } finally { commit = c; toast = t; } }
 // For the tests: the public page drawn from a published copy, as a visitor's browser does it (capTake), then everything put back.
 function __asPublic(D, fn) { const keep = {TEAM, TCFG, capRows, qPlan, av: {...AVATARS}, S: {pub: S.pub, pubQAt: S.pubQAt, pubReps: S.pubReps, pubAt: S.pubAt, pubSample: S.pubSample, capv: S.capv, capmode: S.capmode, capgrp: S.capgrp, qweeks: S.qweeks, qfrom: S.qfrom}};
   try { capTake(D); S.pub = true; return fn(); }
@@ -733,7 +736,9 @@ return {
   findProject: r => { const p = __findProject(r); return p ? {id: p.id} : null; }, findWorkbook: a => { const w = __findWorkbook(a); return w ? {id: w.id, pid: w.pid, deck: w.deck || ''} : null; },
   queue: __queue, capacity: __capacity, openings: __openings, capSnap: __capSnap,
   // Openings and the public page (for the tests; no tool calls these).
-  openCalc: I => capOpenCalc(I), openFocus: () => QFOCUS, queueCheck: at => capQueue(false, at), openSet: (k, v) => { TCFG.capOpen = {...capOpenCfg(), [k]: v}; },
+  openCalc: I => capOpenCalc(I), holSet: list => { if (list === null) delete TCFG.holidays; else TCFG.holidays = list; }, holidays: () => capHols(), holAdd: (d, name) => __quiet(() => { S.caphol = {d, name}; capHolAdd(); }), holDel: d => __quiet(() => capHolDel(d)), holSaved: () => Array.isArray(TCFG.holidays),
+  queueGantt: view => { const keep = {qweeks: S.qweeks, qfrom: S.qfrom}; try { Object.assign(S, {qweeks: undefined, qfrom: undefined}, view || {}); const html = qGantt(qRows()); return {html, tips: QT.filter(x => x.o).map(x => x.o), cards: QT.filter(x => x.q).map(x => qTipHtml(x))}; } finally { Object.assign(S, keep); } },
+  dueIn: (iso, n) => qBizAdd(iso, n), settingsPage: () => setCapDef(), queueCheck: at => capQueue(false, at), openSet: (k, v) => { TCFG.capOpen = {...capOpenCfg(), [k]: v}; },
   pubOpenings: (D, from, weeks) => __asPublic(D, () => capOpenings(from, weeks).openings),
   pubPage: (D, view) => __asPublic(D, () => { Object.assign(S, {capv: undefined, capmode: undefined, capgrp: undefined, qweeks: undefined, qfrom: undefined}, view || {}); const html = capView(); return {html, tips: QT.filter(x => x.o).map(x => x.o), cards: QT.filter(x => x.q).map(x => qTipHtml(x))}; }),
   queuePage: () => qList(qRows()),
@@ -741,7 +746,7 @@ return {
   shut: pid => { const p = PROJ.find(x => x.id === pid); if (p) p.status = 'cancelled'; return !!p; },
   planHrs: (pid, h) => { const p = PROJ.find(x => x.id === pid); if (p) p.planHrs = h; return !!p; },
   halfDay: (name, day) => { oooAll().push({id: 'h' + oooAll().length, name, from: day, to: day, half: true, reason: ''}); },
-  openRows: () => capRows().filter(q => qWork(q) || q.state === 'design').map(q => ({id: q.p.id, est: q.est, state: q.state, client: q.p.client, show: q.p.show, plan: qPlan(q)})), timeOff: __timeOff, project: __project,
+  openRows: () => capRows().filter(q => qWork(q) || q.state === 'design').map(q => ({id: q.p.id, est: q.est, state: q.state, client: q.p.client, show: q.p.show, start: q.start, due: q.due, plan: qPlan(q)})), timeOff: __timeOff, project: __project,
   workbook: (a, steps) => { const w = __findWorkbook(a); return w ? __workbook(w, steps) : null; },
   summary: a => { const w = __findWorkbook(a); return w ? __summary(w) : null; },
   flags: a => { const w = __findWorkbook(a); return w ? __flags(w) : null; },

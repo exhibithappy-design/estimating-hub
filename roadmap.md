@@ -40,3 +40,13 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] New tests in src/test/capacity-openings.test.ts; full suite 539 passed, 12 skipped.
 - [ ] Not done: the copy the page downloads still holds each show's planned hours (never drawn); Alex to decide whether to replace them with per-day load.
 
+
+# Openings and Projects as one Gantt (Dec 30, second pass)
+- [x] One Gantt drawing for both public views and the signed-in queue: solid bars on true dates, no "Pricing days", names left off when they do not fit.
+- [x] New openings rule (no job running and no time off; one estimator off per unassigned job), no hours in it; page and get_openings share it.
+- [x] Company holidays in Settings > Capacity defaults; New Year's Day 2027 once; due dates, turnaround and planned hours untouched.
+- [x] First-day-only sentence with Show, no percentage card, out-of-date message under the title, "By estimator" from the Gantt's days.
+- [x] Openings page holds no client, show, rep or pricing type anywhere in its HTML; bars not clickable.
+- [x] Tests from section 7 of the spec, including the five-estimator example (Tue Jan 12); browser checks of both views and the signed-in queue.
+- [ ] Not published, as asked. The published copy is remade on the first check after publishing (CAPACITY_FORMAT 3).
+- [ ] Still open from before: the copy the page downloads holds each show's planned hours (never drawn).

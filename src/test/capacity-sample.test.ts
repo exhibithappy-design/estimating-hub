@@ -90,14 +90,16 @@ describe("the sample page's address", () => {
 describe("the public capacity page's content", () => {
   const source = readFileSync("public/legacy/hub-app.js", "utf8");
   const view = source.slice(source.indexOf("function capView(){"), source.indexOf("// Rep teams:"));
-  const gantt = source.slice(source.indexOf("function qGantt(rows){"), source.indexOf("// ---- Work blocks"));
+  const gantt = source.slice(source.indexOf("function qGantt(rows, V){"), source.indexOf("// ---- Work blocks"));
   const cal = source.slice(source.indexOf("function qCal(rows){"), source.indexOf("function qEmpty(){"));
 
   it("shows no hours, no Updated line and no bar across the top", () => {
     expect(view).not.toMatch(/ hrs\b|hours/i);
     expect(view).not.toContain("Updated");
     expect(view).not.toContain("pubhd");
-    expect(view).toContain("capLvl(p)");
+    // A word per estimator, from the same days as the Gantt; never a percentage.
+    expect(view).toContain("lv = [x.room ? 'Has room' : 'Busy', 'ok']");
+    expect(view).not.toContain("pubgauge");
     expect(view).toContain("'Next due '");
   });
 

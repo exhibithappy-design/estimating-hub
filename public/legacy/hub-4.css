@@ -255,7 +255,6 @@ pre.code{font-size:14px}
 .invs{font-size:14px}
 .invf{font-size:14px}
 .invpath{font-size:14px}
-.pubgauge small{font-size:14px}
 .capsw small{font-size:14px}
 .caplink .in{font-size:14px}
 .pubsample{font-size:14px}
@@ -844,11 +843,6 @@ html.ehx:not(.pubopen) .paststart .startest{display:grid;grid-template-columns:m
 html.ehx:not(.pubopen) .paststart .startest>.pastpicktrig{min-width:0!important}
 }
 /* ===== end phone and tablet ===== */
-
-
-
-
-
 /* Historical imports use the existing Hub shell and modal conventions. */
 .pastpreview{width:min(1100px,calc(100vw - 32px))}.pastpreview details{margin:12px 0}.pastcard{max-height:320px;overflow:auto;white-space:pre-wrap;font-size:12px}
 .pastpreview{display:flex;flex-direction:column;max-height:calc(100svh - 48px)}.pastpreview>.mbody{min-height:0;overflow:auto}.pastpreview>.mhead{flex-shrink:0}
@@ -967,46 +961,47 @@ html.ehx:not(.pubopen) .seg{display:inline-flex;gap:0;border:0;border-radius:14p
 /* Shared Outcome control: shared .seg skin, only sizing is specific to this field. */
 .pastoutcome{display:flex!important;width:100%;flex-wrap:nowrap}.pastoutcome>button{flex:1;min-width:0;white-space:nowrap}.pdsigned{height:44px;display:flex;align-items:center}
 
-/* Public capacity page: Openings view, reps (Dec 30 2026). Monochrome; stripes only ever mean "Partly booked". */
+/* Public capacity page: one Gantt for Openings and Projects, reps (Dec 30 2026). Openings is monochrome; pink is the today line only. */
 .capsegl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .capgteam{margin-left:8px;font-weight:400}
 .pubqat{margin:6px 0 0!important}
-.pubgauge.pubstale{display:block;max-width:380px}
-.pubgauge.pubstale span{display:block;font-weight:600;line-height:1.4}
-.pubgauge.pubstale small{display:block;margin-top:6px}
-.pubstalec .opnext{max-width:720px}
-.opnext{margin:0 0 4px;font-size:17px;font-weight:700;line-height:1.35;color:var(--eh-ink)}
+.pubtitle>div{flex:1 1 auto;min-width:0}
+.pubstalemsg{margin:12px 0 0!important;max-width:720px!important;font-size:16px;font-weight:700;line-height:1.4;color:var(--eh-ink)}
+.opnext{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 4px;font-size:17px;font-weight:700;line-height:1.35;color:var(--eh-ink)}
 .opnote{margin:0 0 16px}
-.opcard .qgtools{margin-bottom:12px}
+.opcard .qgtools{margin-bottom:10px}
+.oplegend{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;scrollbar-width:none;min-height:20px;margin:0 0 12px}
+.oplegend span{flex:none}
 .opg{overflow-x:auto;border:1px solid var(--eh-border);border-radius:12px;scrollbar-width:thin;scrollbar-color:var(--eh-border-strong) transparent}
 .opg .qg{min-width:calc(200px + var(--n) * 20px);border:0;border-radius:0;overflow:visible}
 .opg .qgh,.opg .qgr{grid-template-columns:200px minmax(0,1fr);min-width:0}
 .opg .qglab{position:sticky;left:0;z-index:5;background:var(--eh-surface);overflow:hidden}
 .opg .qgh .qglab{background:var(--eh-surface-2)}
 .opg .opteam .qglab{background:var(--eh-surface-2)}
-.opg .opteam .qglab>span{display:flex;flex-direction:column;min-width:0}
-.opg .opteam .opbody{background:color-mix(in srgb,var(--eh-ink) 2%,transparent)}
-.opbody{min-height:50px}
-.oppast{position:absolute;top:0;bottom:0;left:0;background:color-mix(in srgb,var(--eh-ink) 4%,transparent)}
-.opb{position:absolute;top:9px;bottom:9px;z-index:1;box-sizing:border-box;margin-left:1px;border-radius:5px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-style:normal;background-clip:padding-box;border:0 solid transparent;border-right-width:2px}
-.opb:focus-visible{outline:2px solid var(--eh-ink);outline-offset:1px}
-.opb.booked{background-color:color-mix(in srgb,var(--eh-ink) 80%,var(--eh-surface))}
-.opb.part{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--eh-ink) 58%,transparent) 0 1.5px,transparent 1.5px 6px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--eh-ink) 34%,transparent)}
-.opb.out{z-index:2;background-color:color-mix(in srgb,var(--eh-ink) 10%,var(--eh-surface));color:var(--eh-muted)}
-.opb{container-type:inline-size}
-@container (max-width:34px){.opb.out span{display:none}}
-.opb.out span{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1}
-.opb.out.half{border-right-width:0;border-radius:5px 0 0 5px}
-.opb.open{background:transparent}
+.opg .opteam .qgbody{background:color-mix(in srgb,var(--eh-ink) 2%,transparent)}
+.qgwk.hol{z-index:0}
+.qgd span.hol{cursor:default}
+/* Openings: a job is a plain dark bar in the same place as in Projects. */
+i.qbarb.ow{background:color-mix(in srgb,var(--eh-ink) 58%,var(--eh-surface));cursor:default;padding:0}
+i.qbarb.ow::before{content:none}
+i.qbarb.ow:focus-visible,.opb:focus-visible{outline:2px solid var(--eh-ink);outline-offset:1px}
+.opb{position:absolute;top:6px;height:28px;z-index:1;box-sizing:border-box;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-style:normal;font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;container-type:inline-size;cursor:default}
+.opb.open{border:1px dashed color-mix(in srgb,var(--eh-ink) 46%,transparent);color:var(--eh-ink-soft);background:transparent}
+.opb.lo{top:9px;background:var(--eh-ink);color:var(--eh-surface)}
+.opb.held{top:9px;background:transparent}
+@container (max-width:44px){.opb.open span{display:none}}
+@container (max-width:104px){.opb.lo span{display:none}}
 .oplegend i.ob{width:18px;height:11px;border-radius:3px;box-sizing:border-box}
-.oplegend i.ob.booked{background:color-mix(in srgb,var(--eh-ink) 80%,var(--eh-surface))}
-.oplegend i.ob.part{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--eh-ink) 58%,transparent) 0 1.5px,transparent 1.5px 5px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--eh-ink) 34%,transparent)}
-.oplegend i.ob.out{background:color-mix(in srgb,var(--eh-ink) 10%,var(--eh-surface));box-shadow:inset 0 0 0 1px var(--eh-border)}
-.oplegend i.ob.open{background:transparent;box-shadow:inset 0 0 0 1px var(--eh-border-strong)}
+.oplegend i.ob.work{background:color-mix(in srgb,var(--eh-ink) 58%,var(--eh-surface))}
+.oplegend i.ob.open{background:transparent;border:1px dashed color-mix(in srgb,var(--eh-ink) 46%,transparent)}
+.oplegend i.ob.lo{background:var(--eh-ink)}
 .qtc-o{font-weight:600}
 .qtc-rep{display:flex;flex-direction:column;line-height:1.25;min-width:0}
 .qtc-rep .mut{font-weight:400}
 .qbarb .qav{flex:none}
 .pubtb th{text-align:left}
 .capopenset .setrow .cell{width:64px}
-@media (max-width:700px){.opg .qgh,.opg .qgr{grid-template-columns:132px minmax(0,1fr)}.opg .qg{min-width:calc(132px + var(--n) * 22px)}.opnext{font-size:16px}}
+.capholset .caphol{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.capholadd{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:12px}
+.capholadd .in{height:36px;min-width:0}
+@media (max-width:700px){.opg .qgh,.opg .qgr{grid-template-columns:132px minmax(0,1fr)}.opg .qg{min-width:calc(132px + var(--n) * 22px)}.opnext{font-size:16px}.capholadd{grid-template-columns:1fr}}

@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "exhibit-happy-estimating-hub",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "title": "Exhibit Happy | Estimating Hub"
     },
     "tools": [
@@ -497,7 +497,7 @@
       {
         "name": "get_openings",
         "title": "Get likely openings",
-        "description": "When estimating could likely pick up a new show: the likely openings as date ranges with the number of estimators who have room, the next opening, when the queue was last updated, and a status of \"ok\" or \"queue_not_current\". It is the same calculation as the public capacity page. When the status is \"queue_not_current\" no openings are returned: say the queue is not up to date and to ask in the P2E channel. A forecast, not a promise. It never returns prices, client or show names, planned hours or time-off reasons.",
+        "description": "When estimating could likely pick up a new show: each likely opening with its start date, end date and the number of estimators open (estimators_with_room), the next opening, when the queue was last updated, and a status of \"ok\" or \"queue_not_current\". An estimator is open on a working day when none of their jobs is running, from its start date through its due date (through today when it is late), and they have no time off; a half day off counts as out. An opening needs enough estimators open on the same day for enough working days in a row (both in rules), after one estimator is taken off for each job nobody is assigned to yet. Weekends and company holidays are skipped. It is the same calculation as the public capacity page. When the status is \"queue_not_current\" no openings are returned: say the queue is not up to date and to ask in the P2E channel. A forecast, not a promise: give the start date, and do not promise the whole range. It never returns prices, client or show names, planned hours or time-off reasons.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

@@ -1,5 +1,6 @@
-// The public capacity page update (Alex, Dec 30 2026): likely openings, the rep on every job,
-// no unassigned work on the page, and never an empty or out-of-date queue shown as room.
+// The public capacity page (Alex, Dec 30 2026): likely openings, the rep on every job, no unassigned
+// work on the page, and never an empty or out-of-date queue shown as room. Openings and Projects
+// are one Gantt: a bar in Projects is work in Openings, on the same days and in the same place.
 // The rule runs in the prototype's own script (capOpenCalc, capOpenings, capQueue, capView); the
 // page is drawn from its published copy the way a visitor's browser draws it (capTake).
 import { readFileSync } from "node:fs";
@@ -22,72 +23,154 @@ const page = (e: HubEngine, view?: Doc, live = false) => {
 const body = (html: string) => html.slice(html.indexOf('class="pubbody"'), html.indexOf("pubfoot"));
 const day = (n: number) => new Date(Date.UTC(2026, 10, 9 + n)).toISOString().slice(0, 10); // Mon Nov 9 + n
 
-// ---------- the rule on plain numbers ----------
+// ---------- the practice shows read as the live set ----------
+let savedLive = "";
+/** The practice shows saved as the live set, with the Client and show names switch off. */
+const liveSaved = () => {
+  if (savedLive) return savedLive;
+  const storage = new Map<string, string>();
+  const app = createContext({
+    window: { addEventListener() {}, innerWidth: 1440, location: { hash: "" } },
+    document: { readyState: "loading", addEventListener() {} },
+    localStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v) },
+    location: { hash: "" },
+    setInterval: () => 0,
+    setTimeout: () => 0,
+    clearInterval() {},
+    clearTimeout() {},
+    requestAnimationFrame() {},
+    URL,
+    Uint32Array,
+    crypto: globalThis.crypto,
+  });
+  runInContext(readFileSync("public/legacy/hub-app.js", "utf8"), app);
+  savedLive = runInContext(
+    `JSON.stringify({RCS: packRCS(RCS), PROJ, WBK, TEAM, NOTES: [], DIR: null, MARKS: null, mode: 'clean', alt: null, TCFG: {...TCFG, cap: {on: true, names: false}}})`,
+    app,
+  ) as string;
+  return savedLive;
+};
+const liveEngine = (at?: string) => {
+  const saved = liveSaved();
+  const ids = (JSON.parse(saved) as { PROJ: { id: string }[] }).PROJ.map((p) => p.id);
+  return startEngine(TODAY, {
+    [STORE_KEY]: saved,
+    [ME_KEY]: JSON.stringify({ key: "alex", name: "Alex Lancuba", email: "alexl@exhibithappy.com", role: "Admin", avatar: "" }),
+    ...(at ? { "eh-queue-at": JSON.stringify({ p: Object.fromEntries(ids.map((id) => [id, at])), w: {} }) } : {}),
+  });
+};
+
+// ---------- reading the Gantt the page draws ----------
+interface Lane { name: string; h: number; bars: [number, number, number][]; open: [number, number][]; out: [number, number][] }
+const geo = (css: string): [number, number, number] => {
+  const m = /left:calc\((\d+) \/ var\(--n\) \* 100%\);width:calc\((\d+) \/ var\(--n\) \* 100%(?: - 3px)?\)(?:;top:(\d+)px)?/.exec(css);
+  return [Number(m?.[1] ?? -1), Number(m?.[2] ?? -1), Number(m?.[3] ?? 0)];
+};
+/** Every row of a Gantt: its bars (left, width, top), "Open" blocks and time off, in days from the first column. */
+const lanesOf = (html: string): Lane[] =>
+  html
+    .split('<div class="qgr')
+    .slice(1)
+    .map((x) => ({
+      name: (/<b>([^<]*)<\/b>/.exec(x)?.[1] ?? "").replace(/&amp;/g, "&"),
+      h: Number(/class="qgcols qgbody" style="min-height:(\d+)px"/.exec(x)?.[1] ?? 0),
+      bars: [...x.matchAll(/class="qbarb[^"]*" style="([^"]*)"/g)].map((m) => geo(m[1] ?? "")),
+      open: [...x.matchAll(/class="opb open" style="([^"]*)"/g)].map((m) => geo(m[1] ?? "").slice(0, 2) as [number, number]),
+      out: [...x.matchAll(/class="qgout[^"]*" style="([^"]*)"/g)].map((m) => geo(m[1] ?? "").slice(0, 2) as [number, number]),
+    }));
+const covers = (L: [number, number, ...number[]][], i: number) => L.some(([a, w]) => i >= a && i < a + w);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const plus = (day: string, n: number) => iso(new Date(Date.parse(day + "T12:00:00Z") + n * 864e5));
+const monday = (day: string) => plus(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7));
+const weekend = (day: string) => [0, 6].includes(new Date(day + "T12:00:00Z").getUTCDay());
+const text = (html: string) => html.replace(/src="data:[^"]*"/g, "").replace(/<[^>]+>/g, " ");
+
+// ---------- a page made from jobs with known dates ----------
+const NYD = { d: "2027-01-01", name: "New Year's Day" };
+interface Job { est: string; start: string; due: string; state?: string }
+interface Off { name: string; from: string; to: string; half?: boolean }
+const REP = { name: "Dana Whitlock", role: "Brand rep", team: "Business development", avatar: "" };
+const jobRow = (j: Job, i: number) => ({
+  p: { id: `x${i}`, client: `Zephyr Client ${i}`, show: `Quartz Show ${i}`, w: 20, d: 20, city: "Las Vegas", jobno: "", efNo: "", due: j.due, est: j.est, status: "active",
+    p2e: { date: j.start, status: "done" }, pubRep: j.est === "Unassigned" ? null : REP },
+  style: "guaranteed", state: j.state ?? "queued", start: j.start, due: j.due, est: j.est, cur: null, req: null,
+  plan: { s: j.due, e: j.due, days: 1, hrs: 3 },
+});
+/** The practice page's copy with its jobs, time off and holidays replaced. */
+const scene = (e: HubEngine, names: string[], jobs: Job[], off: Off[] = [], holidays = [NYD]) => {
+  const c = copyOf(e);
+  const team = c.doc.team.filter((t) => names.includes(t.name));
+  return { doc: { ...c.doc, team, rows: jobs.map(jobRow), ooo: off.map((o, i) => ({ id: `o${i}`, half: false, ...o })), holidays, repOrder: [REP.name] }, photos: c.photos, sample: true };
+};
+
+// ---------- the rule on plain values ----------
 describe("how an opening is worked out", () => {
   let e: HubEngine;
-  let F = 0;
-  const PER = 6;
-  // Two weeks, Mon Nov 9 to Sun Nov 22. Each person: hours they have, and the hours planned on a day.
+  // Two weeks, Mon Nov 9 to Sun Nov 22.
   const days = Array.from({ length: 14 }, (_, i) => day(i));
-  const wd = days.filter((d) => ![0, 6].includes(new Date(d + "T12:00:00Z").getUTCDay()));
-  interface Who { load?: Record<string, number>; design?: Record<string, number>; off?: Record<string, number> }
-  const calc = (people: Record<string, Who>, un: Record<string, number> = {}, need = 2, run = 2) =>
+  const wd = days.filter((d) => !weekend(d));
+  interface Who { free?: number[]; off?: Record<string, number> }
+  // Everyone has a job running every working day, except on the days listed as free.
+  const calc = (people: Record<string, Who>, un: Record<string, number> = {}, need = 2, run = 2, hol: string[] = []) =>
     e.openCalc({
       days,
       people: Object.entries(people).map(([name, w]) => ({
         name,
         off: w.off ?? {},
-        cap: Object.fromEntries(wd.map((d) => [d, PER * (1 - (w.off?.[d] ?? 0))])),
-        load: Object.fromEntries(wd.map((d) => [d, (w.load?.[d] ?? PER) + (w.design?.[d] ?? 0)])),
-        design: w.design ?? {},
+        work: Object.fromEntries(wd.filter((d) => !(w.free ?? []).map(day).includes(d)).map((d) => [d, 1])),
       })),
       un,
-      focus: F,
       need,
       run,
+      hol,
     });
-  const free = (...ds: number[]) => ({ load: Object.fromEntries(ds.map((n) => [day(n), 0])) });
+  const free = (...ds: number[]) => ({ free: ds });
   beforeAll(async () => {
     e = await startEngine(TODAY, {});
-    F = e.openFocus();
   });
 
-  it("reads the hours one show takes in a day from the code", () => {
+  it("no longer measures spare hours: the rule never reads the hours one show takes in a day", () => {
     const source = readFileSync("public/legacy/hub-app.js", "utf8");
-    expect(F).toBe(Number(/const QFOCUS = (\d+(?:\.\d+)?);/.exec(source)?.[1]));
-    const rule = source.slice(source.indexOf("function capOpenCalc("), source.indexOf("function capQueue("));
-    expect(rule).toContain("focus:QFOCUS");
-    expect(rule).not.toMatch(/>=\s*3\b|\*\s*3\b/);
+    const rule = source.slice(source.indexOf("function capOpenCalc("), source.indexOf("function capTake("));
+    expect(rule).not.toMatch(/QFOCUS|focus|qPlan|weekHrs|spare/);
+    // qPlan itself still plans with it.
+    expect(source).toMatch(/const QFOCUS = \d/);
+    expect(source.slice(source.indexOf("function qPlan(q){"), source.indexOf("function qPlan(q){") + 400)).toContain("QFOCUS");
   });
 
-  it("has no opening when everyone is booked", () => {
+  it("has no opening when everyone has work", () => {
     const r = calc({ A: {}, B: {}, C: {} });
     expect(r.openings).toEqual([]);
-    expect(new Set(wd.map((d) => r.team[d]?.state))).toEqual(new Set(["booked"]));
-    expect(r.cells["A"]?.[day(0)]?.state).toBe("booked");
+    expect(new Set(wd.map((d) => r.team[d]?.state))).toEqual(new Set(["none"]));
+    expect(r.cells["A"]?.[day(0)]).toMatchObject({ state: "work", work: 1 });
   });
 
-  it("does not call one free estimator an opening", () => {
+  it("calls a person open only on a working day with no job and no time off", () => {
+    const r = calc({ A: free(1), B: {} });
+    expect(r.cells["A"]?.[day(1)]?.state).toBe("open");
+    expect(r.cells["A"]?.[day(0)]?.state).toBe("work");
+    // One job is enough: a person with a job is never open, however short the job.
+    expect(calc({ A: { free: [] }, B: {} }).cells["A"]?.[day(1)]?.state).toBe("work");
+  });
+
+  it("does not call one open estimator an opening", () => {
     const r = calc({ A: free(0, 1, 2, 3, 4), B: {}, C: {} });
     expect(r.openings).toEqual([]);
-    expect(r.cells["A"]?.[day(1)]?.state).toBe("open");
-    // Some estimators have room, but there is no likely opening: hatched, not blank.
-    expect(r.team[day(1)]).toMatchObject({ state: "part", held: false });
+    expect(r.team[day(1)]).toMatchObject({ state: "none", held: false });
   });
 
-  it("does not call two free estimators for one day an opening", () => {
+  it("does not call two open estimators for one day an opening", () => {
     const r = calc({ A: free(1), B: free(1), C: {} });
     expect(r.openings).toEqual([]);
-    expect(r.team[day(1)]?.state).toBe("part");
+    expect(r.team[day(1)]?.state).toBe("none");
   });
 
-  it("calls two free estimators for two days in a row an opening", () => {
+  it("calls two open estimators for two days in a row an opening", () => {
     const r = calc({ A: free(1, 2), B: free(1, 2, 3), C: {} });
     expect(r.openings).toEqual([{ from: day(1), to: day(2), n: 2 }]);
     expect(r.team[day(1)]?.state).toBe("open");
     expect(r.team[day(2)]?.state).toBe("open");
-    expect(r.team[day(3)]?.state).toBe("part");
-    expect(r.team[day(0)]?.state).toBe("booked");
+    expect(r.team[day(3)]?.state).toBe("none");
   });
 
   it("counts Friday and Monday as days in a row, and skips the weekend", () => {
@@ -97,65 +180,466 @@ describe("how an opening is worked out", () => {
     expect(r.team[day(6)]).toBeUndefined();
   });
 
-  it("takes half the hours off for a half day", () => {
-    const half = { [day(1)]: 0.5 };
-    // Half of 6 hours is exactly the hours one show takes: room, with half the cell out.
-    const open = calc({ A: { off: half, load: { [day(1)]: 0 } }, B: {} });
-    expect(open.cells["A"]?.[day(1)]).toMatchObject({ state: PER / 2 >= F ? "open" : "part", half: true });
-    // With an hour already planned, what is left is less than one show needs.
-    const part = calc({ A: { off: half, load: { [day(1)]: 1 } }, B: {} });
-    expect(part.cells["A"]?.[day(1)]).toMatchObject({ state: "part", half: true });
-    // A whole day off is out, and never room.
-    const out = calc({ A: { off: { [day(1)]: 1 }, load: { [day(1)]: 0 } }, B: {} });
-    expect(out.cells["A"]?.[day(1)]).toMatchObject({ state: "out", half: false, spare: 0 });
+  it("skips a company holiday the same way: it is no working day and does not break a run", () => {
+    // Open Tuesday and Thursday, Wednesday a holiday: two working days in a row.
+    const hol = calc({ A: free(1, 2, 3), B: free(1, 2, 3), C: {} }, {}, 2, 2, [day(2)]);
+    expect(hol.openings).toEqual([{ from: day(1), to: day(3), n: 2 }]);
+    expect(hol.team[day(2)]).toBeUndefined();
+    expect(hol.cells["A"]?.[day(2)]).toBeUndefined();
+    // A holiday next to one open day does not make it two.
+    expect(calc({ A: free(1, 2), B: free(1, 2), C: {} }, {}, 2, 2, [day(2)]).openings).toEqual([]);
   });
 
-  it("has no opening on days when several people are out in the same week", () => {
-    const out = { [day(1)]: 1, [day(2)]: 1, [day(3)]: 1 };
-    const all = free(0, 1, 2, 3, 4, 7, 8);
-    const r = calc({ A: { ...all, off: out }, B: { ...all, off: out }, C: { ...all, off: out }, D: all });
-    expect(r.cells["B"]?.[day(2)]?.state).toBe("out");
-    expect([1, 2, 3].map((n) => r.team[day(n)]?.state)).toEqual(["part", "part", "part"]);
-    // Monday alone is one day; Friday and the next Monday and Tuesday are three in a row.
-    expect(r.openings).toEqual([{ from: day(4), to: day(8), n: 4 }]);
+  it("counts a half day off as out", () => {
+    const r = calc({ A: { free: [1, 2], off: { [day(1)]: 0.5 } }, B: free(1, 2), C: {} });
+    expect(r.cells["A"]?.[day(1)]).toMatchObject({ state: "out", half: true });
+    // Only B is open on the first day, so one day is left: no opening.
+    expect(r.openings).toEqual([]);
+    expect(calc({ A: { free: [1], off: { [day(1)]: 1 } }, B: {} }).cells["A"]?.[day(1)]).toMatchObject({ state: "out", half: false });
   });
 
-  it("takes unassigned work off the team's room, and says the day is held for incoming work", () => {
+  it("takes one estimator off the open count for each job nobody is assigned to, and says the day is held", () => {
     const two = { A: free(1, 2), B: free(1, 2), C: {} };
-    // 12 spare hours between them; the opening needs 2 estimators at the hours one show takes.
-    const held = calc(two, { [day(1)]: 2 * PER - 2 * F + 0.5, [day(2)]: 2 * PER - 2 * F + 0.5 });
+    const held = calc(two, { [day(1)]: 1, [day(2)]: 1 });
     expect(held.openings).toEqual([]);
-    expect(held.team[day(1)]).toMatchObject({ state: "part", held: true });
-    const still = calc(two, { [day(1)]: 2 * PER - 2 * F, [day(2)]: 0 });
-    expect(still.openings).toEqual([{ from: day(1), to: day(2), n: 2 }]);
-    expect(still.team[day(1)]).toMatchObject({ state: "open", held: false });
+    expect(held.team[day(1)]).toMatchObject({ state: "none", held: true, n: 1 });
+    // With three open, one unassigned job still leaves two.
+    const three = calc({ A: free(1, 2), B: free(1, 2), C: free(1, 2) }, { [day(1)]: 1, [day(2)]: 1 });
+    expect(three.openings).toEqual([{ from: day(1), to: day(2), n: 2 }]);
+    expect(three.team[day(1)]).toMatchObject({ state: "open", held: false });
     // Unassigned work on one of the two days leaves a single day, which is not an opening.
-    const one = calc(two, { [day(2)]: 2 * PER });
+    const one = calc(two, { [day(2)]: 1 });
     expect(one.openings).toEqual([]);
     expect(one.team[day(1)]?.held).toBe(true);
+    // A day nobody is open on is not "held": the unassigned job is not what closes it.
+    expect(calc({ A: {}, B: {} }, { [day(1)]: 1 }).team[day(1)]?.held).toBe(false);
   });
 
-  it("hatches a day closed only by work still coming from design, and never counts it as room", () => {
-    const r = calc({ A: { load: { [day(1)]: 0 }, design: { [day(1)]: PER } }, B: free(1, 2), C: free(1, 2) });
-    expect(r.cells["A"]?.[day(1)]?.state).toBe("part");
-    expect(r.cells["A"]?.[day(1)]?.spare).toBe(0);
-    expect(r.openings).toEqual([{ from: day(1), to: day(2), n: 2 }]);
-  });
-
-  it("is solid with no spare hours and hatched with some, but less than one show needs", () => {
-    const r = calc({ A: { load: { [day(1)]: PER, [day(2)]: PER - F + 0.5, [day(3)]: PER - F } }, B: {} });
-    expect(r.cells["A"]?.[day(1)]?.state).toBe("booked");
-    expect(r.cells["A"]?.[day(2)]?.state).toBe("part");
-    expect(r.cells["A"]?.[day(3)]?.state).toBe("open");
-  });
-
-  it("follows the two settings", () => {
+  it("follows the two settings, which keep their values", () => {
     const people = { A: free(1), B: {}, C: {} };
     expect(calc(people, {}, 1, 1).openings).toEqual([{ from: day(1), to: day(1), n: 1 }]);
     expect(calc(people, {}, 1, 2).openings).toEqual([]);
     const source = readFileSync("public/legacy/hub-app.js", "utf8");
     expect(source).toContain("'Estimators needed for an opening'");
     expect(source).toContain("'Working days in a row'");
+    expect(source).toContain("return {n:f(o.n, 2), run:f(o.run, 2)};");
+  });
+});
+
+// ---------- one Gantt, two ways to color it ----------
+describe("Openings and Projects are the same Gantt", () => {
+  const NOW = "2026-12-30"; // a Wednesday; Fri Jan 1 is a company holiday
+  let e: HubEngine;
+  let N: string[] = [];
+  const at = (day0: string, view: Doc = {}) => (new Date(day0 + "T12:00:00Z").getTime() - new Date(monday((view["qfrom"] as string) ?? NOW) + "T12:00:00Z").getTime()) / 864e5;
+  beforeAll(async () => {
+    e = await startEngine(NOW, {});
+    N = copyOf(e).doc.team.filter((t) => (t as Doc)["active"] !== false).map((t) => t.name).slice(0, 5);
+    expect(N.length).toBe(5);
+  });
+  const lane = (html: string, name: string) => lanesOf(html).find((l) => l.name === name);
+  // Alex's example: the next likely opening must be Tue Jan 12.
+  const example = () => {
+    const [A, B, C, D, E] = N as [string, string, string, string, string];
+    return scene(
+      e,
+      N,
+      [
+        { est: A, start: "2027-01-05", due: "2027-01-13" },
+        { est: B, start: "2026-12-30", due: "2027-01-08" },
+        { est: B, start: "2026-12-30", due: "2027-01-04" },
+        { est: D, start: "2026-12-31", due: "2027-01-08" },
+        { est: D, start: "2027-01-04", due: "2027-01-11" },
+        { est: D, start: "2027-01-05", due: "2027-01-13" },
+        { est: E, start: "2026-12-30", due: "2026-12-30" },
+        { est: E, start: "2026-12-30", due: "2026-12-31" },
+        { est: E, start: "2027-01-04", due: "2027-01-11" },
+        { est: E, start: "2027-01-06", due: "2027-01-14" },
+      ],
+      [
+        { name: A, from: "2026-12-21", to: "2026-12-31" },
+        { name: B, from: "2027-01-08", to: "2027-01-11" },
+        { name: C, from: "2026-12-28", to: "2026-12-31" },
+      ],
+    );
+  };
+
+  it("names Tue Jan 12 as the next likely opening in the five-estimator example", () => {
+    const S = example();
+    const found = e.pubOpenings(S, NOW, 8);
+    expect(found[0]).toMatchObject({ from: "2027-01-12", n: 2 });
+    // Jan 4 has two people open, but for one day only: New Year's Day is a holiday, and nobody is open on Dec 31.
+    expect(found.some((o) => o.from <= "2027-01-04")).toBe(false);
+    for (const mode of ["open", "proj"]) {
+      const html = e.pubPage(S, { capmode: mode, qweeks: 4 }).html;
+      // The sentence names the first day only, never a range.
+      expect(html, mode).toMatch(/<p class="opnext">Next likely opening: from Tue Jan 12\.<\/p>/);
+      expect(html, mode).toContain("A forecast, not a promise. Estimating confirms the date in the P2E channel.");
+      expect(html, mode).toContain("<b>Team availability</b>");
+    }
+  });
+
+  it("offers Show when the next opening is outside the weeks on screen, and moves the Gantt to that week", () => {
+    const S = example();
+    // Two weeks from Mon Dec 28 end on Sun Jan 10; the opening is on Jan 12.
+    const two = e.pubPage(S, { qweeks: 2 }).html;
+    expect(two).toContain(`Next likely opening: from Tue Jan 12. <button class="btn sm opshow" onclick="S.qfrom='2027-01-11';render()">Show</button>`);
+    expect(e.pubPage(S, { qweeks: 4 }).html).not.toContain("opshow");
+    const moved = e.pubPage(S, { qweeks: 2, qfrom: "2027-01-11" });
+    expect(moved.html).not.toContain("opshow");
+    // Two estimators are open on Jan 12 and 13, four from Jan 14: one block to the end of that week.
+    expect(moved.tips).toContain("Jan 12 to Jan 15, Likely opening");
+  });
+
+  it("shows one job from Jan 4 to Jan 8 as work on all five days in Openings, and as a bar on the same five days in Projects", () => {
+    const [A, B] = N as [string, string];
+    const S = scene(e, N, [{ est: A, start: "2027-01-04", due: "2027-01-08" }]);
+    const view = { qweeks: 2, qfrom: "2027-01-04" };
+    const proj = lane(e.pubPage(S, { ...view, capmode: "proj" }).html, A);
+    const open = lane(e.pubPage(S, { ...view, capmode: "open" }).html, A);
+    expect(proj?.bars).toEqual([[0, 5, 6]]);
+    expect(open?.bars).toEqual([[0, 5, 6]]);
+    // No "Open" on any of the five days; the next week is open.
+    expect(open?.open).toEqual([[7, 5]]);
+    expect(lane(e.pubPage(S, { ...view, capmode: "open" }).html, B)?.open).toEqual([[0, 5], [7, 5]]);
+    expect(e.pubPage(S, { ...view, capmode: "open" }).tips).toContain("Jan 4 to Jan 8, Has work");
+    // Projects leaves days with no work blank.
+    expect(lane(e.pubPage(S, { ...view, capmode: "proj" }).html, B)?.open).toEqual([]);
+    expect(e.pubPage(S, { ...view, capmode: "proj" }).html).not.toContain('class="opb open"');
+  });
+
+  it("draws a one-day job as a one-day bar, on its own day", () => {
+    const [A] = N as [string];
+    const S = scene(e, N, [{ est: A, start: "2027-01-06", due: "2027-01-06" }]);
+    for (const mode of ["open", "proj"]) expect(lane(e.pubPage(S, { capmode: mode, qweeks: 4 }).html, A)?.bars, mode).toEqual([[at("2027-01-06"), 1, 6]]);
+    // No short bar is stretched back to three days any more.
+    const source = readFileSync("public/legacy/hub-app.js", "utf8");
+    expect(source.slice(source.indexOf("function qGantt("), source.indexOf("function qPlan("))).not.toMatch(/e-3\b|qPlan\(/);
+  });
+
+  it("runs a late job's bar through today, and counts it as work through today", () => {
+    const [A, B] = N as [string, string];
+    const S = scene(e, [A, B], [{ est: A, start: "2026-12-21", due: "2026-12-28" }]);
+    for (const mode of ["open", "proj"]) expect(lane(e.pubPage(S, { capmode: mode }).html, A)?.bars, mode).toEqual([[0, 3, 6]]);
+    expect(e.pubPage(S, { capmode: "proj" }).html).toMatch(/class="qbarb  late"/);
+    // Not open today (Wed Dec 30); open from Thursday.
+    expect(lane(e.pubPage(S, {}).html, A)?.open[0]).toEqual([3, 1]);
+    expect(lane(e.pubPage(S, {}).html, B)?.open[0]).toEqual([2, 2]);
+    // Thursday, then Monday (Friday is the holiday): two working days in a row.
+    expect(e.pubOpenings(S, NOW, 8)[0]).toMatchObject({ from: "2026-12-31", n: 2 });
+  });
+
+  it("counts a job coming from design as work across its whole bar, and keeps its striped style in Projects", () => {
+    const [A, B] = N as [string, string];
+    const S = scene(e, [A, B], [{ est: A, start: "2027-01-04", due: "2027-01-06", state: "design" }]);
+    const open = e.pubPage(S, { qweeks: 2 });
+    expect(lane(open.html, A)?.bars).toEqual([[7, 3, 6]]);
+    expect(lane(open.html, A)?.open).toEqual([[2, 2], [10, 2]]);
+    expect(e.pubPage(S, { capmode: "proj" }).html).toMatch(/class="qbarb fc "/);
+    expect(open.html).not.toMatch(/class="qbarb[^"]*fc/);
+    expect(e.pubOpenings(S, NOW, 8).some((o) => o.from <= "2027-01-06" && o.to >= "2027-01-04")).toBe(false);
+  });
+
+  it("keeps an unassigned job off the page, and holds the day it closes for incoming work", () => {
+    const [A, B] = N as [string, string];
+    const free = scene(e, [A, B], []);
+    expect(e.pubOpenings(free, NOW, 8)[0]).toMatchObject({ from: NOW, n: 2 });
+    const S = scene(e, [A, B], [{ est: "Unassigned", start: "2027-01-04", due: "2027-01-08" }]);
+    const found = e.pubOpenings(S, NOW, 8);
+    expect(found.some((o) => o.from <= "2027-01-08" && o.to >= "2027-01-04")).toBe(false);
+    expect(found.some((o) => o.from === "2027-01-11")).toBe(true);
+    const p = e.pubPage(S, { qweeks: 4 });
+    expect(p.tips).toContain("Jan 4 to Jan 8, Held for incoming work");
+    expect(p.html).not.toContain("Unassigned");
+    expect(p.html).not.toContain("Zephyr Client");
+    // Both estimators still read as open on those days: the job is nobody's yet.
+    expect(lane(p.html, A)?.open.some(([a, w]) => a === 7 && w === 5)).toBe(true);
+  });
+
+  it("puts every bar in the same place, at the same width and on the same row, in both views at 2, 4, 6 and 8 weeks", () => {
+    const pages: [string, Doc][] = [["example", example() as Doc], ["practice shows", (() => { const c = copyOf(e); return { doc: c.doc, photos: c.photos, sample: true }; })()]];
+    for (const [name, S] of pages)
+      for (const w of [2, 4, 6, 8]) {
+        const open = e.pubPage(S, { capmode: "open", qweeks: w }).html;
+        const proj = e.pubPage(S, { capmode: "proj", qweeks: w }).html;
+        const a = lanesOf(open);
+        const b = lanesOf(proj);
+        expect(a.length, `${name}, ${w} weeks`).toBeGreaterThan(1);
+        expect(a.map((l) => [l.name, l.h, l.bars, l.out]), `${name}, ${w} weeks`).toEqual(b.map((l) => [l.name, l.h, l.bars, l.out]));
+        expect(a.flatMap((l) => l.bars).length + (name === "example" ? 0 : 1), `${name}, ${w} weeks`).toBeGreaterThan(0);
+        // The same first row, date header, closed days and today line; only the colors and labels differ.
+        const frame = (h: string) => [
+          h.slice(h.indexOf('<div class="qgh">'), h.indexOf('<div class="qgr')),
+          [...h.matchAll(/<i class="qg(?:wk|today)[^>]*>/g)].map((m) => m[0].replace(/ data-qt="\d+"/, "")),
+          [...h.matchAll(/<button class="[^"]*"[^>]*>\d weeks<\/button>/g)].map((m) => m[0]),
+          h.includes(">This week</button>"),
+        ];
+        expect(frame(open).map((x, k) => (k === 0 ? String(x).replace(/ data-qt="\d+"/g, "") : x)), `${name}, ${w} weeks`).toEqual(
+          frame(proj).map((x, k) => (k === 0 ? String(x).replace(/ data-qt="\d+"/g, "") : x)),
+        );
+      }
+  });
+
+  it("shows Open in Openings only where Projects has no bar and no time off, for every estimator and working day from today on", async () => {
+    const check = (eng: HubEngine, S: Doc, today: string, name: string) => {
+      const view = { qweeks: 8 };
+      const open = lanesOf(eng.pubPage(S, { ...view, capmode: "open" }).html).filter((l) => l.name !== "Team availability");
+      const proj = lanesOf(eng.pubPage(S, { ...view, capmode: "proj" }).html).filter((l) => l.name !== "Team availability");
+      const hol = new Set(((S["doc"] as Doc)["holidays"] as { d: string }[]).map((h) => h.d));
+      const first = monday(today);
+      let seen = 0;
+      let opens = 0;
+      expect(open.length, name).toBeGreaterThan(0);
+      open.forEach((l, k) => {
+        for (let i = 0; i < 56; i++) {
+          const d = plus(first, i);
+          const isOpen = covers(l.open, i);
+          if (d < today || weekend(d) || hol.has(d)) {
+            expect(isOpen, `${name}: ${l.name} ${d}`).toBe(false);
+            continue;
+          }
+          const p = proj[k];
+          expect(isOpen, `${name}: ${l.name} ${d}`).toBe(!covers(p?.bars ?? [], i) && !covers(p?.out ?? [], i));
+          seen++;
+          if (isOpen) opens++;
+        }
+      });
+      expect(seen, name).toBeGreaterThan(50);
+      expect(opens, name).toBeGreaterThan(0);
+    };
+    check(e, example() as Doc, NOW, "example");
+    const c = copyOf(e);
+    check(e, { doc: c.doc, photos: c.photos, sample: true }, NOW, "practice shows");
+    // The practice shows read as the live set, with client and show names switched off.
+    const live = await liveEngine("2026-11-05T20:00:00+00:00");
+    const lc = copyOf(live, true);
+    expect(lc.doc["names"]).toBe(false);
+    check(live, { doc: lc.doc, photos: lc.photos }, TODAY, "live-shaped");
+  });
+
+  it("says Has room or Busy by estimator from the same days as the Gantt, and never a percentage", () => {
+    const [A, B, C, D, E] = N as [string, string, string, string, string];
+    const html = e.pubPage(example(), {}).html;
+    const word = (n: string) => new RegExp(`<b>${n}</b>[\\s\\S]*?<span class="caplv ok">([^<]+)</span>`).exec(html.slice(html.indexOf("pubppl"), html.indexOf("capseg")))?.[1];
+    // In the two weeks from Dec 30: A is open on Jan 4, B on Jan 12, C most days, D today; E has work every day.
+    expect([A, B, C, D, E].map(word)).toEqual(["Has room", "Has room", "Has room", "Has room", "Busy"]);
+    // E: work on every working day in the office, so a full bar. C: no work at all.
+    const bar = (n: string) => new RegExp(`<b>${n}</b>[\\s\\S]*?<span class="qbar" role="img" aria-label="([^"]+)"><i class="ok" style="width:(\\d+)%">`).exec(html)?.slice(1);
+    expect(bar(E)).toEqual(["Busy", "100"]);
+    expect(bar(C)).toEqual(["Has room", "0"]);
+    // A is out through Dec 31, then has work on 6 of the 7 days in the office.
+    expect(bar(A)).toEqual(["Has room", "86"]);
+  });
+
+  it("has no percentage card, no Room to take work and no percentage anywhere on the page", () => {
+    const c = copyOf(e);
+    const pages: Doc[] = [example() as Doc, { doc: c.doc, photos: c.photos, sample: true }];
+    for (const S of pages)
+      for (const view of [{}, { capmode: "proj" }, { capv: "list" }, { capv: "calendar" }, { qweeks: 8 }]) {
+        const p = e.pubPage(S, view);
+        expect(p.html).not.toContain("pubgauge");
+        expect(p.html).not.toContain("Room to take work");
+        expect(p.html).not.toContain("Share of the team");
+        expect(text(p.html) + p.tips.join(" ") + p.cards.map(text).join(" ")).not.toMatch(/\d\s?%|percent/i);
+        for (const word of ["Over capacity", "Near capacity", "Booked", "Partly booked", "Pricing days"]) expect(p.html, word).not.toContain(word);
+      }
+    for (const f of ["hub-2.css", "hub-3.css", "hub-4.css"]) expect(readFileSync(`public/legacy/${f}`, "utf8"), f).not.toMatch(/\.pubgauge/);
+  });
+
+  it("draws every bar in one solid color: no second shade inside it, on the public page or in the Hub", () => {
+    const css = ["hub-2.css", "hub-3.css", "hub-4.css"].map((f) => readFileSync(`public/legacy/${f}`, "utf8")).join("\n");
+    const source = readFileSync("public/legacy/hub-app.js", "utf8");
+    // The darker "pricing days" part was a ::before sized by --ws and --ww.
+    expect(css).not.toMatch(/--ws\b|--ww\b/);
+    expect(source).not.toMatch(/--ws:|--ww:/);
+    for (const rule of css.match(/\.qbarb[^{]*::before\{[^}]*\}/g) ?? []) expect(rule).not.toMatch(/background|box-shadow|border/);
+    expect(css).not.toMatch(/\.qlegend i\.pd/);
+    const hub = e.queueGantt({ qweeks: 8 });
+    const c = copyOf(e);
+    const pub = ["open", "proj"].map((m) => e.pubPage({ doc: c.doc, photos: c.photos, sample: true }, { capmode: m, qweeks: 8 }).html);
+    for (const html of [hub.html, ...pub]) {
+      expect(html).toContain('class="qbarb');
+      // A bar holds a name and a type at most, never another block.
+      for (const m of html.matchAll(/<(?:button|i) class="qbarb[^>]*>([\s\S]*?)<\/(?:button|i)>/g)) expect(m[1]).not.toMatch(/<i\b|<div\b|style=/);
+      for (const m of html.matchAll(/class="qbarb[^"]*" style="([^"]*)"/g)) expect(m[1]).toMatch(/^(--qc:#[0-9A-Fa-f]{6};)?left:calc\(\d+ \/ var\(--n\) \* 100%\);width:calc\(\d+ \/ var\(--n\) \* 100% - 3px\);top:\d+px$/);
+    }
+    for (const where of [source, css, hub.html, ...pub]) {
+      expect(where).not.toContain("Pricing days");
+      expect(where).not.toMatch(/Partly booked/i);
+    }
+  });
+
+  it("never cuts a job name off partway: a name that does not fit is left off, and stays in the hover card", () => {
+    const css = readFileSync("public/legacy/hub-2.css", "utf8");
+    const bar = css.match(/\.qbarb\{[^}]*\}/)?.[0] ?? "";
+    // Names sit on the bar's first line or drop to a line that is not shown; none is shortened with an ellipsis.
+    expect(bar).toMatch(/flex-wrap:wrap/);
+    expect(bar).toMatch(/overflow:hidden/);
+    expect(css.match(/\.qbarb b\{[^}]*\}/)?.[0]).not.toMatch(/ellipsis/);
+    const p = e.pubPage(scene(e, N, [{ est: N[0] ?? "", start: "2027-01-06", due: "2027-01-06" }]), { capmode: "proj", qweeks: 8 });
+    expect(p.cards.some((c) => c.includes("Zephyr Client 0"))).toBe(true);
+  });
+
+  it("shows no client, show, rep or pricing type anywhere in the Openings page, and no bar opens anything", () => {
+    const c = copyOf(e);
+    for (const r of e.openRows().filter((x) => x.est !== "Unassigned").slice(0, 4)) e.setRep(r.id, "Dana Whitlock", "");
+    const pages: [string, Doc][] = [["example", example() as Doc], ["practice shows", { doc: copyOf(e).doc, photos: c.photos, sample: true }]];
+    for (const [name, S] of pages)
+      for (const w of [2, 4, 8]) {
+        const p = e.pubPage(S, { capmode: "open", qweeks: w });
+        // The whole page as sent to the browser: text, aria-labels, titles, data attributes and hidden text alike.
+        const all = p.html + "\n" + p.tips.join("\n");
+        expect(p.cards, name).toEqual([]);
+        const rows = (S["doc"] as { rows: Row[] }).rows;
+        expect(rows.length, name).toBeGreaterThan(3);
+        for (const r of rows) {
+          expect(all, `${name}: ${r.p.client}`).not.toContain(r.p.client.replace(/&/g, "&amp;"));
+          expect(all, `${name}: ${r.p.show}`).not.toContain(r.p.show.replace(/&/g, "&amp;"));
+          expect(all, `${name}: ${r.p.id}`).not.toMatch(new RegExp(`['"]${r.p.id}['"]`));
+          if (r.p.pubRep) expect(all, name).not.toContain(String(r.p.pubRep["name"]));
+        }
+        expect(all, name).not.toMatch(/Fast Lane|Guaranteed|Revision|Brand rep|Account manager|--qc/);
+        expect(all, name).not.toMatch(/openWb|openProj|<button class="qbarb/);
+        // Below the page's own top bar, nothing carries a title, and every label is a control's name or a date and a state.
+        const inner = p.html.slice(p.html.indexOf('class="pubtitle"'));
+        expect(inner, name).not.toMatch(/\btitle="/);
+        // Every bar is a plain, unclickable mark that says only that there is work, and when.
+        const bars = [...p.html.matchAll(/<i class="qbarb ow"[^>]*><\/i>/g)].map((m) => m[0]);
+        expect(bars.length, name).toBe([...p.html.matchAll(/class="qbarb/g)].length);
+        expect(bars.length, name).toBeGreaterThan(0);
+        for (const b of bars) expect(b).toMatch(/^<i class="qbarb ow" style="[^"]*" data-qt="\d+" tabindex="0" role="img" aria-label="[A-Z][a-z]{2} \d{1,2}( to [A-Z][a-z]{2} \d{1,2})?, Has work"><\/i>$/);
+        for (const t of p.tips) expect(t, name).toMatch(/^[A-Z][a-z]{2} \d{1,2}( to [A-Z][a-z]{2} \d{1,2})?, (Has work|Open|Likely opening|Held for incoming work|New Year&#39;s Day)$/);
+        for (const m of inner.matchAll(/aria-label="([^"]*)"/g))
+          expect(m[1], name).toMatch(/^(View|Gantt shows|Earlier|Later|Has room|Busy|[A-Z][a-z]{2} \d{1,2}( to [A-Z][a-z]{2} \d{1,2})?, (Has work|Open|Likely opening|Held for incoming work))$/);
+      }
+    // The same jobs do show in Projects.
+    expect(e.pubPage(example(), { capmode: "proj", qweeks: 4 }).html).toContain("Zephyr Client 0");
+  });
+
+  it("uses the same legend place in both views, with the words each view needs", () => {
+    const S = example();
+    const legend = (h: string) => /<div class="qlegend oplegend">(.*?)<\/div>/.exec(h)?.[1]?.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
+    expect(legend(e.pubPage(S, { capmode: "open" }).html)).toEqual(["Has work", "Open", "Out", "Likely opening", "Today"]);
+    expect(legend(e.pubPage(S, { capmode: "proj" }).html)).toEqual(["Fast Lane ballpark", "Guaranteed proposal", "Revision", "Coming from design", "Out", "Likely opening", "Today"]);
+    for (const mode of ["open", "proj"]) {
+      const h = e.pubPage(S, { capmode: mode }).html;
+      expect(h.indexOf("oplegend"), mode).toBeGreaterThan(h.indexOf("This week"));
+      expect(h.indexOf("oplegend"), mode).toBeLessThan(h.indexOf('class="opg"'));
+      // Time off is the same striped block with the word Out.
+      expect(h, mode).toMatch(/<i class="qgout" style="[^"]*" data-tip="[^"]*"><span>Out<\/span><\/i>/);
+    }
+  });
+});
+
+// ---------- company holidays ----------
+describe("company holidays", () => {
+  const NOW = "2026-12-30";
+  it("starts with New Year's Day 2027 once, without saving anything, and stays removed once an admin removes it", async () => {
+    const e = await startEngine(NOW, {});
+    expect(e.holidays()).toEqual([NYD]);
+    expect(e.holSaved()).toBe(false);
+    e.holAdd("2027-05-31", "Memorial Day");
+    expect(e.holidays()).toEqual([NYD, { d: "2027-05-31", name: "Memorial Day" }]);
+    e.holDel("2027-01-01");
+    expect(e.holidays()).toEqual([{ d: "2027-05-31", name: "Memorial Day" }]);
+    e.holDel("2027-05-31");
+    // An empty saved list is the admin's list: New Year's Day does not come back.
+    expect(e.holSaved()).toBe(true);
+    expect(e.holidays()).toEqual([]);
+    expect((copyOf(e).doc["holidays"] as Doc[]).length).toBe(0);
+    expect(e.settingsPage()).toContain("No company holidays set.");
+  });
+
+  it("leaves due dates, turnaround and planned hours alone: the working-day helper is unchanged", async () => {
+    const e = await startEngine(NOW, {});
+    const source = readFileSync("public/legacy/hub-app.js", "utf8");
+    expect(source).toContain("const qWd = iso => { const g = new Date(iso+'T12:00:00').getDay(); return g!==0 && g!==6; };");
+    // One working day after Thu Dec 31 is still Fri Jan 1, holiday or not.
+    expect(e.dueIn("2026-12-31", 1)).toBe("2027-01-01");
+    const before = JSON.stringify(e.openRows().map((r) => r.plan));
+    e.holAdd("2027-01-04", "Extra day");
+    expect(JSON.stringify(e.openRows().map((r) => r.plan))).toBe(before);
+    // Nothing that works out a due date, a turnaround or planned hours reads the holidays.
+    const lines = source.split("\n");
+    const helpers = lines.filter((l) => /^(?:const|function) (qWd|qFwd|qBack|qBizAdd|qBizSub|qBiz|oooOn|oooDay|oooHrs|qExp|qTurn|qHrs|capAvail|capWin)\b/.test(l));
+    expect(helpers.length).toBeGreaterThan(10);
+    for (const l of [...helpers, source.slice(source.indexOf("function qPlan(q){"), source.indexOf("// A job's bar, and the days its estimator has work")), source.slice(source.indexOf("function qCal("), source.indexOf("function queueView("))])
+      expect(l).not.toMatch(/capHol|holidays/);
+  });
+
+  it("is in the published copy, shades its day like a weekend in both public views and in the Hub, and names it in the hover card", async () => {
+    const e = await startEngine(NOW, {});
+    const c = copyOf(e);
+    expect(c.doc["holidays"]).toEqual([NYD]);
+    const S = { doc: c.doc, photos: c.photos, sample: true };
+    // Fri Jan 1 is the fifth column of the week of Mon Dec 28.
+    const shaded = /<i class="qgwk hol" style="left:calc\(4 \/ var\(--n\) \* 100%\)" data-qt="\d+"><\/i>/;
+    for (const p of [e.pubPage(S, { capmode: "open" }), e.pubPage(S, { capmode: "proj" }), e.queueGantt({})]) {
+      expect(p.html).toMatch(shaded);
+      expect(p.html).toMatch(/<span class="wk " data-qt="\d+">1<\/span>/);
+      expect(p.tips).toContain("Jan 1, New Year&#39;s Day");
+    }
+    // No Open and no likely opening on the day itself.
+    const open = e.pubPage(S, { capmode: "open" });
+    for (const l of lanesOf(open.html)) expect(covers(l.open, 4), l.name).toBe(false);
+    expect(open.html).not.toMatch(/class="opb lo" style="left:calc\(4 /);
+    const without = { ...S, doc: { ...c.doc, holidays: [] } };
+    expect(e.pubPage(without, { capmode: "open" }).html).not.toContain("qgwk hol");
+  });
+
+  it("lists them in Settings with the rule in plain words", async () => {
+    const e = await startEngine(NOW, {});
+    const html = e.settingsPage();
+    expect(html).toContain("<h3>Company holidays</h3>");
+    expect(html).toContain("New Year&#39;s Day");
+    expect(html).toMatch(/Jan(uary)? 1, 2027/);
+    expect(html).toContain(">Add holiday</button>");
+    expect(html).toContain("An estimator is open on a working day when no job of theirs is running, from its start date through its due date, and they are not out. A half day off counts as out.");
+    expect(html).toContain("Each job nobody is assigned to yet takes one estimator off the count.");
+    expect(html.slice(html.indexOf("<h3>Likely openings</h3>"), html.indexOf("<h3>Company holidays</h3>"))).not.toMatch(/\broom\b|hours/);
+  });
+});
+
+// ---------- the signed-in queue's Gantt ----------
+describe("the signed-in queue's Gantt", () => {
+  const NOW = "2026-12-30";
+  let e: HubEngine;
+  beforeAll(async () => {
+    e = await startEngine(NOW, {});
+  });
+
+  it("keeps its 4 weeks, its Unassigned row and bars that open the show, and gets none of the Openings parts", () => {
+    const g = e.queueGantt();
+    expect(g.html).toContain("--n:28");
+    expect(g.html).toMatch(/<button class="on"[^>]*>4 weeks<\/button>/);
+    expect(lanesOf(g.html)[0]?.name).toBe("Unassigned");
+    expect(g.html).toMatch(/<button class="qbarb[^>]*onclick="open(Proj|Wb)\('[^']+'\)"/);
+    expect([...g.html.matchAll(/class="qbarb/g)].length).toBe([...g.html.matchAll(/<button class="qbarb[^>]*onclick="open(?:Proj|Wb)\('[^']+'\)"/g)].length);
+    for (const word of ["Team availability", "Next likely opening", "Likely opening", "Openings", "opb", "oplegend", "opshow", "A forecast, not a promise", ">Open<"]) expect(g.html, word).not.toContain(word);
+    expect(g.tips.every((t) => t.endsWith("New Year&#39;s Day"))).toBe(true);
+    const legend = /<span class="qlegend">(.*?)<\/span><\/div>/.exec(g.html)?.[1]?.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
+    expect(legend).toEqual(["Fast Lane ballpark", "Guaranteed proposal", "Revision", "Coming from design", "Out of office", "Today"]);
+  });
+
+  it("draws each bar from its start date to its due date, through today when it is late", () => {
+    const g = e.queueGantt({ qweeks: 8 });
+    const first = monday(NOW);
+    const last = plus(first, 55);
+    const col = (d: string) => Math.max(0, Math.min(56, (Date.parse(d + "T12:00:00Z") - Date.parse(first + "T12:00:00Z")) / 864e5));
+    const work = (r: { state: string }) => r.state === "queued" || r.state === "progress";
+    let n = 0;
+    for (const r of e.openRows()) {
+      const end = work(r) && r.due < NOW ? NOW : r.due;
+      if (end < first || r.start > last) continue;
+      const label = `aria-label="${r.client.replace(/&/g, "&amp;")}, ${r.show.replace(/&/g, "&amp;")}. `;
+      const at = g.html.indexOf(label);
+      expect(at, r.client).toBeGreaterThan(0);
+      const tag = g.html.slice(g.html.lastIndexOf("<button", at), at);
+      const [left, width] = geo(/style="([^"]*)"/.exec(tag)?.[1] ?? "");
+      expect([left, width], `${r.client}: ${r.start} to ${end}`).toEqual([col(r.start), Math.max(1, col(end) + 1 - col(r.start))]);
+      n++;
+    }
+    expect(n).toBeGreaterThan(5);
   });
 });
 
@@ -164,20 +648,27 @@ describe("openings from the queue", () => {
   it("leaves a standby person out, and counts them once brought in", async () => {
     const e = await startEngine(TODAY, {});
     expect(body(page(e).html)).not.toContain(ADAM);
+    expect(lanesOf(page(e).html).map((l) => l.name)).not.toContain(ADAM);
     expect(e.standby(ADAM, false).ok).toBe(true);
     const c = e.capSnap({}, { status: { [ADAM]: { active: true, standby: false } } }) as unknown as Copy;
-    expect(body(e.pubPage({ doc: c.doc, photos: c.photos, sample: true }).html)).toContain(ADAM);
+    const html = e.pubPage({ doc: c.doc, photos: c.photos, sample: true }).html;
+    expect(lanesOf(html).map((l) => l.name)).toContain(ADAM);
+    // With nothing of his own in the queue, he is open from today.
+    expect(lanesOf(html).find((l) => l.name === ADAM)?.open.length).toBeGreaterThan(0);
   });
 
   it("names an opening in week three while the page shows two weeks", async () => {
     const e = await startEngine(TODAY, {});
-    // Everyone is out through Tue Nov 17: the two weeks on screen (Nov 2 to Nov 15) have no room.
+    // Everyone is out through Tue Nov 17: the two weeks on screen (Nov 2 to Nov 15) have nobody open.
     for (const n of e.people().estimators) e.addTimeOff(n, TODAY, "2026-11-17");
+    const next = (e.openings({}) as { next_opening: { from: string; to: string } }).next_opening;
+    expect(next.from > "2026-11-17").toBe(true);
     const p = page(e);
     expect(p.html).toContain("--n:14");
     expect(p.html).toMatch(/<button class="on"[^>]*>2 weeks<\/button>/);
-    expect(p.html).toContain("Next likely opening: Wed Nov 18 to ");
-    expect(e.openings({}) as Doc).toMatchObject({ status: "ok", next_opening: { from: "2026-11-18" } });
+    expect(p.html).toMatch(/Next likely opening: from [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}\. <button class="btn sm opshow"/);
+    expect(p.html).not.toMatch(/Next likely opening: [^<]* to /);
+    expect(e.openings({}) as Doc).toMatchObject({ status: "ok" });
   });
 
   it("says so when there is no opening in the next 8 weeks", async () => {
@@ -189,70 +680,30 @@ describe("openings from the queue", () => {
     expect(e.openings({}) as Doc).toMatchObject({ status: "ok", openings: [], next_opening: null });
   });
 
-  it("holds the team's room for shows nobody is assigned to yet", async () => {
-    // Three of five estimators are out from Nov 23; the two left have room, so those days are an opening...
-    const scene = async (unassigned: boolean) => {
-      const e = await startEngine(TODAY, {});
-      const names = e.people().estimators;
-      for (const n of names.slice(0, names.length - 2)) e.addTimeOff(n, "2026-11-23", "2027-01-31");
-      if (unassigned) {
-        // ...until three shows with no estimator each need a full show's hours on those days.
-        const rows = e.openRows();
-        const un = rows.filter((r) => r.est === "Unassigned").map((r) => r.id);
-        const more = rows.find((r) => r.est !== "Unassigned" && r.state === "queued");
-        e.assign(more?.id ?? "", "");
-        for (const id of [...un, more?.id ?? ""].slice(0, 3)) e.planHrs(id, 400);
-      }
-      return e;
-    };
-    const inDec = (e: HubEngine) =>
-      (e.openings({}) as { openings: { from: string; to: string }[] }).openings.filter((o) => o.to >= "2026-12-07");
-    expect(inDec(await scene(false)).length).toBeGreaterThan(0);
-    const e = await scene(true);
-    expect(inDec(e)).toEqual([]);
-    const p = page(e, { qweeks: 8 });
-    expect(p.tips.some((t) => t.endsWith("held for incoming work"))).toBe(true);
-    expect(p.html).not.toContain("400");
-    expect(p.html).not.toContain("Unassigned");
+  it("returns each opening's start date, end date and estimator count from get_openings", async () => {
+    const e = await startEngine(TODAY, {});
+    const names = e.people().estimators;
+    // Two estimators left in the office, and nothing of theirs running after their last due date.
+    for (const n of names.slice(2)) e.addTimeOff(n, TODAY, "2027-03-31");
+    const tool = e.openings({}) as { openings: { from: string; to: string; estimators_with_room: number }[]; next_opening: Doc; rules: Doc };
+    expect(tool.openings.length).toBeGreaterThan(0);
+    for (const o of tool.openings) {
+      expect(Object.keys(o).sort()).toEqual(["estimators_with_room", "from", "to"]);
+      expect(o.from <= o.to).toBe(true);
+      expect(o.estimators_with_room).toBe(2);
+    }
+    expect(tool.next_opening).toEqual(tool.openings[0]);
+    expect(tool.rules).toMatchObject({ estimators_needed: 2, working_days_in_a_row: 2 });
   });
 });
 
 // ---------- a live queue that is empty or out of date ----------
 describe("never showing an empty queue as availability", () => {
-  let saved = "";
   const FRESH = "2026-11-05T20:00:00+00:00";
-  const stamps = (at: string) => {
-    const s = JSON.parse(saved) as { PROJ: { id: string }[] };
-    return JSON.stringify({ p: Object.fromEntries(s.PROJ.map((p) => [p.id, at])), w: {} });
-  };
-  const live = (at?: string) =>
-    startEngine(TODAY, {
-      [STORE_KEY]: saved,
-      [ME_KEY]: JSON.stringify({ key: "alex", name: "Alex Lancuba", email: "alexl@exhibithappy.com", role: "Admin", avatar: "" }),
-      ...(at ? { "eh-queue-at": stamps(at) } : {}),
-    });
+  const live = liveEngine;
+  let saved = "";
   beforeAll(() => {
-    const storage = new Map<string, string>();
-    const app = createContext({
-      window: { addEventListener() {}, innerWidth: 1440, location: { hash: "" } },
-      document: { readyState: "loading", addEventListener() {} },
-      localStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v) },
-      location: { hash: "" },
-      setInterval: () => 0,
-      setTimeout: () => 0,
-      clearInterval() {},
-      clearTimeout() {},
-      requestAnimationFrame() {},
-      URL,
-      Uint32Array,
-      crypto: globalThis.crypto,
-    });
-    runInContext(readFileSync("public/legacy/hub-app.js", "utf8"), app);
-    // The practice shows, read as the live set, with the names switch off.
-    saved = runInContext(
-      `JSON.stringify({RCS: packRCS(RCS), PROJ, WBK, TEAM, NOTES: [], DIR: null, MARKS: null, mode: 'clean', alt: null, TCFG: {...TCFG, cap: {on: true, names: false}}})`,
-      app,
-    ) as string;
+    saved = liveSaved();
   });
 
   it("counts a queue as current for 3 working days after its last change", async () => {
@@ -272,11 +723,18 @@ describe("never showing an empty queue as availability", () => {
     const p = page(e, undefined, true);
     expect(p.html).toContain("queue isn&#39;t up to date, so openings can&#39;t be shown yet. Ask in the P2E channel.");
     expect(p.html).toContain("Queue last updated Oct 20, 2026");
-    expect(p.html).not.toContain("Next likely opening");
-    expect(p.html).not.toContain("Room to take work");
-    expect(p.html).not.toContain("Has room");
-    expect(p.html).not.toMatch(/<b>\d+%<\/b>/);
-    expect(p.tips).toEqual([]);
+    // The message sits under the title, where the "Queue last updated" line is, not in a card of its own.
+    const title = p.html.slice(p.html.indexOf('class="pubtitle"'), p.html.indexOf('class="qstats'));
+    expect(title).toMatch(/<p class="pubstalemsg" role="status">Estimating&#39;s queue isn&#39;t up to date[^<]*<\/p><p class="mut sm pubqat">Queue last updated Oct 20, 2026/);
+    expect(p.html).not.toContain("pubgauge");
+    for (const mode of ["open", "proj"]) {
+      const g = page(e, { capmode: mode, qweeks: 8 }, true);
+      for (const word of ["Next likely opening", "No likely opening", "Likely opening", "Room to take work", "Has room", "Busy", ">Open<", 'class="opb', "A forecast, not a promise"]) expect(g.html, `${mode}: ${word}`).not.toContain(word);
+      expect(text(g.html), mode).not.toMatch(/\d\s?%|\broom\b|\bopen\b/i);
+      // The work itself still shows; only the openings are held back.
+      expect(g.html, mode).toContain('class="qbarb');
+      expect(g.tips.every((t) => t.endsWith(", Has work")), mode).toBe(true);
+    }
     // Projects, List and Calendar still show what is loaded.
     expect(page(e, { capmode: "proj" }, true).html).toContain('class="qbarb');
     expect(page(e, { capv: "list" }, true).html).toContain("In progress");
@@ -363,7 +821,7 @@ describe("the rep on every job", () => {
     const c = copyOf(e);
     expect(Object.keys(repOf(c, ids[0] ?? "") ?? {}).sort()).toEqual(["avatar", "name", "role", "team"]);
     expect(Object.keys(c.doc).sort()).toEqual(
-      ["capOpen", "faces", "names", "ooo", "queueAt", "repOrder", "rows", "team", "today", "weekHrs"],
+      ["capOpen", "faces", "holidays", "names", "ooo", "queueAt", "repOrder", "rows", "team", "today", "weekHrs"],
     );
     expect(Object.keys(c.doc.rows[0]?.p ?? {}).sort()).toEqual(
       ["city", "client", "d", "due", "efNo", "est", "id", "jobno", "p2e", "pubRep", "show", "status", "w"],
@@ -437,7 +895,7 @@ describe("what the public page shows", () => {
     expect(html).toContain("--n:14");
     expect(html).toContain("Team availability");
     expect(html).toContain("A forecast, not a promise. Estimating confirms the date in the P2E channel.");
-    for (const l of ["Booked", "Partly booked", "Out", "Open"]) expect(html).toContain(`</i>${l}</span>`);
+    for (const l of ["Has work", "Open", "Out", "Likely opening", "Today"]) expect(html).toContain(`</i>${l}</span>`);
   });
 
   it("keeps the 4, 6 and 8 week buttons working in both Gantt views", () => {
@@ -489,7 +947,7 @@ describe("what the public page shows", () => {
       const seen = body(p.html) + p.tips.join(" ");
       expect(p.cards).toEqual([]);
       expect(p.tips.length).toBeGreaterThan(0);
-      for (const t of p.tips) expect(t).toMatch(/^[A-Z][a-z]{2} \d{1,2}( to [A-Z][a-z]{2} \d{1,2})?, (booked|partly booked|out|open|likely opening|held for incoming work|out for half the day, (booked|partly booked|open))$/);
+      for (const t of p.tips) expect(t).toMatch(/^[A-Z][a-z]{2} \d{1,2}( to [A-Z][a-z]{2} \d{1,2})?, (Has work|Open|Likely opening|Held for incoming work)$/);
       for (const r of e.openRows()) {
         expect(seen).not.toContain(r.client.replace(/&/g, "&amp;"));
         expect(seen).not.toContain(r.show.replace(/&/g, "&amp;"));

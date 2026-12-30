@@ -100,12 +100,16 @@ def text_rules():
 def main():
     path = ROOT / "hub-4.css"
     css = path.read_text()
+    # Rules written after the section (they must win over it) are kept where they are.
+    tail = ""
     if START in css:
+        if END in css:
+            tail = css[css.index(END) + len(END) :].lstrip("\n")
         css = css[: css.index(START)].rstrip("\n") + "\n"
     elif not css.endswith("\n"):
         css += "\n"
     section = "\n".join([START, text_rules(), HAND.strip("\n"), END]) + "\n"
-    path.write_text(css + section)
+    path.write_text(css + section + tail)
     print("phone and tablet section:", len(section), "bytes")
 
 
