@@ -4,7 +4,7 @@
 - [x] Past job page and Edit past job pop-up per mockups; estimator list floats above pop-ups; process strip read-only and never stored on a past job.
 - [x] Flat black submenu items; neutral render placeholder everywhere; Archived left out of win rate.
 - [x] 496 tests with the real workbooks; browser as Alex at 1280 and 1440 in dual, light, dark with every save blocked.
-- [ ] Publish and confirm both addresses.
+- [x] Published and confirmed on both app addresses (Dec 30): HTTP 200, app script and stylesheet match this release byte for byte. No emails.
 - [ ] Not built: saving a render onto a past job (locked versions reject every change today). Not checked: phone width for the new page.
 
 # Past jobs speed, finish, details and Archive — Dec 30
