@@ -61,6 +61,9 @@ import {
   type RateCardRow,
   type SetData,
   type Tracked,
+  loadFailureNotice,
+  loadFailureOf,
+  type LoadFailure,
 } from "./storage-rules";
 import { todayIn } from "./today";
 
@@ -166,6 +169,9 @@ interface Bridge {
 
 interface LegacyWindow {
   __ehStore?: Bridge;
+  // The state load() takes in while signed in, and the mark that saveNow() keeps no browser copy.
+  __ehState?: string;
+  __ehCloud?: boolean;
   saveNow: () => void;
   scheduleSave: () => void;
   paintSave: () => void;
@@ -232,7 +238,13 @@ let leaving = false;
 const RESET_KEY = "eh-hub-reset";
 
 let ctx: Ctx | null = null;
-let failed = false;
+let failed: LoadFailure | null = null;
+
+class LoadTimeout extends Error {
+  constructor() {
+    super("Loading from Lovable Cloud timed out");
+  }
+}
 // The stored sample set reads as of SAMPLE_DAY; it is shown moved forward to today, and moved
 // back by the same days when an admin saves it. The stored rows never change because of it.
 let sampleDays = 0;
@@ -348,15 +360,29 @@ function restoreLocal(): void {
   });
 }
 
+/**
+ * Signed in: the browser-only copy is set aside under the owner marker, and nothing from the
+ * database is kept in the browser's storage. A copy an earlier signed-in page left is removed.
+ * None of this may stop the page loading; storage can be full or blocked.
+ */
 function setAsideLocal(userId: string): void {
-  if (read(OWNER_KEY) === null) {
-    const local = read(STORE_KEY);
-    quiet(() => localStorage.removeItem(LOCAL_KEY));
-    // If it does not fit beside the database copy, the browser-only copy is dropped.
-    if (local !== null) quiet(() => localStorage.setItem(LOCAL_KEY, local));
+  if (read(OWNER_KEY) !== null) {
+    // The marker says the entry held a database copy: it goes, and the marker follows the person.
+    quiet(() => localStorage.removeItem(STORE_KEY));
+    quiet(() => localStorage.setItem(OWNER_KEY, userId));
+    return;
   }
-  // The database copy must never be left readable without this marker.
-  localStorage.setItem(OWNER_KEY, userId);
+  // Marker first. Without it the browser-only copy stays where it is, untouched.
+  let marked = false;
+  quiet(() => {
+    localStorage.setItem(OWNER_KEY, userId);
+    marked = true;
+  });
+  if (!marked) return;
+  const local = read(STORE_KEY);
+  quiet(() => localStorage.removeItem(LOCAL_KEY));
+  quiet(() => localStorage.removeItem(STORE_KEY));
+  if (local !== null) quiet(() => localStorage.setItem(LOCAL_KEY, local));
 }
 
 interface Rows<T> {
@@ -455,25 +481,22 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   const contactRows = rows<SharedRow & { id: string }>(contacts);
   const feedbackRows = rows<{ id: string; doc: Doc; updated_at: string }>(feedback);
   const settingRows = rows<SharedRow & { key: string }>(settings);
-  localStorage.removeItem(INVENTORY_KEY);
+  // Small browser copies the prototype reads. One that does not fit is gone without.
+  quiet(() => localStorage.removeItem(INVENTORY_KEY));
   const stateRows = rows<{ key: string; doc: Doc | null }>(states);
   const ef = stateRows.find((r) => r.key === "exhibitforce")?.doc ?? null;
-  localStorage.setItem(EF_KEY, JSON.stringify(ef ?? {}));
-  localStorage.setItem(
-    CAP_KEY,
-    JSON.stringify({
-      live: stateRows.find((r) => r.key === "capacity")?.doc?.["at"] ?? null,
-      sample: stateRows.find((r) => r.key === "capacity_sample")?.doc?.["at"] ?? null,
-    }),
+  quiet(() => localStorage.setItem(EF_KEY, JSON.stringify(ef ?? {})));
+  const capAt = JSON.stringify({
+    live: stateRows.find((r) => r.key === "capacity")?.doc?.["at"] ?? null,
+    sample: stateRows.find((r) => r.key === "capacity_sample")?.doc?.["at"] ?? null,
+  });
+  quiet(() => localStorage.setItem(CAP_KEY, capAt));
+  const nameDocs = JSON.stringify(
+    Object.fromEntries(rows<{ id: string; doc: Doc }>(names).map((r) => [r.id, r.doc])),
   );
-  localStorage.setItem(
-    NAMES_KEY,
-    JSON.stringify(
-      Object.fromEntries(rows<{ id: string; doc: Doc }>(names).map((r) => [r.id, r.doc])),
-    ),
-  );
+  quiet(() => localStorage.setItem(NAMES_KEY, nameDocs));
   sharedHub = hubDoc(settingRows.find((r) => r.dataset === "live" && r.key === HUB_KEY)?.doc);
-  localStorage.setItem(HUB_KEY, JSON.stringify(sharedHub));
+  quiet(() => localStorage.setItem(HUB_KEY, JSON.stringify(sharedHub)));
   const offRows = rows<{ id: string; doc: Doc | null }>(off);
   const reasonRows = rows<{ time_off_id: string; reason: string }>(reasons);
   const viewRows = rows<{ workbook_id: string; user_id: string; entries: unknown }>(viewed);
@@ -651,15 +674,19 @@ export async function prepareStorage(
     const blob = await Promise.race([
       fetchState(state, userId),
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Loading from Lovable Cloud timed out")), LOAD_TIMEOUT),
+        setTimeout(() => reject(new LoadTimeout()), LOAD_TIMEOUT),
       ),
     ]);
     setAsideLocal(userId);
-    localStorage.setItem(STORE_KEY, blob);
+    // Handed to load() in memory: the whole state is too large for a phone's storage, and
+    // saveNow() keeps no browser copy while this mark is set.
+    const w = window as unknown as LegacyWindow;
+    w.__ehState = blob;
+    w.__ehCloud = true;
   } catch (error) {
     console.error(error);
     ctx = null;
-    failed = true;
+    failed = loadFailureOf(error instanceof LoadTimeout);
     restoreLocal();
   }
 }
@@ -2365,7 +2392,8 @@ function makeShared(d: Dataset, feedback: Doc[]): Shared {
  * was loaded. Nothing is saved from this page, in the database or in the browser, and the
  * page says so until a reload succeeds.
  */
-function blockApp(): void {
+function blockApp(kind: LoadFailure): void {
+  const notice = loadFailureNotice(kind);
   const w = legacy();
   ctx = null;
   w.saveNow = () => undefined;
@@ -2385,15 +2413,17 @@ function blockApp(): void {
   title.textContent = "Your work could not be loaded";
   title.style.cssText = "margin:0 0 8px;font-size:20px";
   const text = document.createElement("p");
-  text.textContent =
-    "The Estimating Hub could not load from Lovable Cloud, so nothing can be saved right now. Check your connection, then reload.";
-  text.style.cssText = "margin:0 0 20px";
+  text.textContent = notice.text;
+  text.style.cssText = "margin:0 0 8px";
+  const code = document.createElement("p");
+  code.textContent = "Code: " + notice.code;
+  code.style.cssText = "margin:0 0 20px;font-size:13px;opacity:.65";
   const again = document.createElement("button");
   again.type = "button";
   again.className = "btn ink";
   again.textContent = "Reload";
   again.addEventListener("click", () => location.reload());
-  card.append(title, text, again);
+  card.append(title, text, code, again);
   cover.append(card);
   document.body.append(cover);
   again.focus();
@@ -2403,7 +2433,7 @@ function blockApp(): void {
 export function installStorage(): void {
   const w = legacy();
   if (!ctx) {
-    if (failed) blockApp();
+    if (failed) blockApp(failed);
     return;
   }
   const b = bridge();
@@ -2411,7 +2441,7 @@ export function installStorage(): void {
   // What load() took in must be what was written; otherwise nothing is sent.
   if (st.DMODE !== ctx.mode || st.PROJ.map((p) => String(p["id"])).join(",") !== writtenIds) {
     console.error("Legacy state does not match the database copy; saving is off.");
-    blockApp();
+    blockApp("mismatch");
     return;
   }
   // Until an admin has saved the sample set, it is the prototype's own generated data; the
@@ -2613,7 +2643,7 @@ export function installStorage(): void {
         )
       ) {
         sharedHub = doc;
-        localStorage.setItem(HUB_KEY, JSON.stringify(doc));
+        quiet(() => localStorage.setItem(HUB_KEY, JSON.stringify(doc)));
         hubCfgSet(patch);
       }
     });
@@ -2632,7 +2662,7 @@ export function installStorage(): void {
       if (!hubChanged) return;
       {
         sharedHub = hub;
-        localStorage.setItem(HUB_KEY, JSON.stringify(hub));
+        quiet(() => localStorage.setItem(HUB_KEY, JSON.stringify(hub)));
         // Sample data hidden by an admin while this browser shows it: back to the live set.
         if (hideSampleNow(hub, bridge().get().DMODE, document.documentElement.dataset["ehTourBack"]))
           w.setDataMode("clean");

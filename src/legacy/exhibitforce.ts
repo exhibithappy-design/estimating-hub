@@ -30,11 +30,15 @@ async function loadStates(): Promise<void> {
   if (found.error) return;
   const doc = (key: string): Doc | null =>
     ((found.data ?? []) as { key: string; doc: Doc | null }[]).find((r) => r.key === key)?.doc ?? null;
-  localStorage.setItem(EF_KEY, JSON.stringify(doc("exhibitforce") ?? {}));
-  localStorage.setItem(
-    CAP_KEY,
-    JSON.stringify({ live: doc("capacity")?.["at"] ?? null, sample: doc("capacity_sample")?.["at"] ?? null }),
-  );
+  try {
+    localStorage.setItem(EF_KEY, JSON.stringify(doc("exhibitforce") ?? {}));
+    localStorage.setItem(
+      CAP_KEY,
+      JSON.stringify({ live: doc("capacity")?.["at"] ?? null, sample: doc("capacity_sample")?.["at"] ?? null }),
+    );
+  } catch {
+    // Storage can be full or blocked; the screens then show the dates they already had.
+  }
 }
 
 export function installExhibitForce(): void {
@@ -71,7 +75,11 @@ export function installExhibitForce(): void {
     },
     refresh: async (sample: boolean): Promise<boolean> => {
       const out = await refreshCapacityNow({ data: { sample } });
-      localStorage.setItem(CAP_KEY, JSON.stringify({ live: out.live, sample: out.sample }));
+      try {
+        localStorage.setItem(CAP_KEY, JSON.stringify({ live: out.live, sample: out.sample }));
+      } catch {
+        // Storage can be full or blocked.
+      }
       return out.ok;
     },
   };

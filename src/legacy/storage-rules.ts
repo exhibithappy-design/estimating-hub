@@ -702,3 +702,26 @@ export function visibleProject(p:Record<string,unknown>,versions:Record<string,u
 
 /** Confirmed deletion wins over unsaved edits; ordinary remote-edit conflict handling stays unchanged. */
 export const keepDirtyOnRemoval=(dirty:boolean,confirmedDeleted:boolean)=>dirty&&!confirmedDeleted;
+
+/** Why a signed-in page could not take its data from Lovable Cloud. */
+export type LoadFailure = "timeout" | "request" | "mismatch";
+
+export const loadFailureOf = (timedOut: boolean): LoadFailure => (timedOut ? "timeout" : "request");
+
+/** What the covering notice says for each cause, with a short code to quote. */
+export function loadFailureNotice(kind: LoadFailure): { code: string; text: string } {
+  if (kind === "timeout")
+    return {
+      code: "EH-TIMEOUT",
+      text: "Lovable Cloud took too long to answer, so nothing can be saved right now. Check your connection, then reload.",
+    };
+  if (kind === "mismatch")
+    return {
+      code: "EH-MISMATCH",
+      text: "What this page read is not what Lovable Cloud sent, so saving is off to protect your work. Reload to try again.",
+    };
+  return {
+    code: "EH-REQUEST",
+    text: "A request to Lovable Cloud failed, so nothing can be saved right now. Check your connection, then reload.",
+  };
+}
