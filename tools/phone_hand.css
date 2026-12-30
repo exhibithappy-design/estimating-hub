@@ -129,7 +129,7 @@ html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport)>:is(.mhead,.past
 html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport)>.mbody{flex:1;min-height:0;overflow:auto;padding-left:16px;padding-right:16px}
 html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .pastfoot{display:flex;flex-wrap:wrap;gap:12px}
 html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .pastfoot :is(.row-a,.pastprimary){width:100%;flex-wrap:wrap;justify-content:center}
-html.ehx:not(.pubopen) .pastdetails .pastoutcome{flex-wrap:nowrap}.pastdetails .pastoutcome>button{padding:6px 2px;font-size:13px}
+html.ehx:not(.pubopen) .pastdetails .pastoutcome{flex-wrap:nowrap}.pastdetails .pastoutcome>button{padding:6px 2px}
 html.ehx:not(.pubopen) .pastimport :is(.pasttools,.pasttools>div){flex-wrap:wrap;min-width:0}
 html.ehx:not(.pubopen) .pastimport .pasttable{overflow:visible}
 html.ehx:not(.pubopen) .pastreview.pastspeed{display:block;min-width:0}.pastreview.pastspeed :is(thead,colgroup){display:none}.pastreview.pastspeed tbody{display:grid;gap:12px}

@@ -805,7 +805,7 @@ html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport)>:is(.mhead,.past
 html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport)>.mbody{flex:1;min-height:0;overflow:auto;padding-left:16px;padding-right:16px}
 html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .pastfoot{display:flex;flex-wrap:wrap;gap:12px}
 html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .pastfoot :is(.row-a,.pastprimary){width:100%;flex-wrap:wrap;justify-content:center}
-html.ehx:not(.pubopen) .pastdetails .pastoutcome{flex-wrap:nowrap}.pastdetails .pastoutcome>button{padding:6px 2px;font-size:13px}
+html.ehx:not(.pubopen) .pastdetails .pastoutcome{flex-wrap:nowrap}.pastdetails .pastoutcome>button{padding:6px 2px}
 html.ehx:not(.pubopen) .pastimport :is(.pasttools,.pasttools>div){flex-wrap:wrap;min-width:0}
 html.ehx:not(.pubopen) .pastimport .pasttable{overflow:visible}
 html.ehx:not(.pubopen) .pastreview.pastspeed{display:block;min-width:0}.pastreview.pastspeed :is(thead,colgroup){display:none}.pastreview.pastspeed tbody{display:grid;gap:12px}
@@ -819,6 +819,7 @@ html.ehx:not(.pubopen) .paststart .startest{display:grid;grid-template-columns:m
 html.ehx:not(.pubopen) .paststart .startest>.pastpicktrig{min-width:0!important}
 }
 /* ===== end phone and tablet ===== */
+
 
 
 
@@ -937,4 +938,4 @@ html.ehx:not(.pubopen) .seg{display:flex;gap:0;border:0;border-radius:14px;paddi
 @media(max-width:700px){.pjhead{grid-template-columns:1fr}}
 
 /* Shared Outcome control: shared .seg skin, only sizing is specific to this field. */
-.pastoutcome{width:100%;flex-wrap:nowrap}.pastoutcome>button{flex:1;min-width:0;white-space:nowrap}.pastdetails .pastoutcome>button{font-size:14px;padding:6px}.pdsigned{height:44px;display:flex;align-items:center}
+.pastoutcome{width:100%;flex-wrap:nowrap}.pastoutcome>button{flex:1;min-width:0;white-space:nowrap}.pdsigned{height:44px;display:flex;align-items:center}
