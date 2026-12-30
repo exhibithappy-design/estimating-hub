@@ -699,3 +699,6 @@ export function visibleProject(p:Record<string,unknown>,versions:Record<string,u
  if(signed['wid']&&!versions[String(signed['wid'])])shownSigned=p['past']&&p['outcome']==='signed'&&ids.length?{...signed,wid:ids[ids.length-1]}:null;
  return {...p,wbs:ids,signed:shownSigned};
 }
+
+/** Confirmed deletion wins over unsaved edits; ordinary remote-edit conflict handling stays unchanged. */
+export const keepDirtyOnRemoval=(dirty:boolean,confirmedDeleted:boolean)=>dirty&&!confirmedDeleted;

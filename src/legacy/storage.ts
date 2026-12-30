@@ -35,6 +35,7 @@ import {
   maySave,
   oneList,
   notePersonEdits,
+  keepDirtyOnRemoval,
   onRemoteSave,
   otherDataset,
   ownViewTime,
@@ -1890,7 +1891,7 @@ function isDirty(table: Table, d: Dataset, id: string, local: Doc | undefined, s
 const REMOVED = "Someone else removed what you had open.";
 const retries = new Map<string, number>();
 
-async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
+async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promise<void> {
   if (!ctx || leaving) return;
   const b = bridge();
   const st = b.get();
@@ -1950,7 +1951,7 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
     for (const { id } of bell.rows) {
       const local = find(id);
       if (!local || !base[table][d].has(id)) continue;
-      if (isDirty(table, d, id, local, st)) {
+      if (keepDirtyOnRemoval(isDirty(table, d, id, local, st),confirmedDeleted)) {
         refuse(table, d, id, NEWER);
         continue;
       }
@@ -1981,7 +1982,7 @@ async function takeRemote(d: Dataset, bell: Bell): Promise<void> {
     const arrived = rows<{ id: string; doc: Doc; updated_at: string }>(res);
     if(res.error)throw res.error;
     const absent=wanted.filter(id=>!arrived.some(r=>r.id===id));
-    if(absent.length){const tomb=await db.rpc('hub_deleted_ids',{_dataset:d});if(tomb.error)throw tomb.error;const hidden=asDoc(tomb.data);const deleted=Array.isArray(hidden[table])?hidden[table] as string[]:[];const ids=absent.filter(id=>deleted.includes(id));if(ids.length)await takeRemote(d,{table,op:'remove',rows:ids.map(id=>({id}))});}
+    if(absent.length){const tomb=await db.rpc('hub_deleted_ids',{_dataset:d});if(tomb.error)throw tomb.error;const hidden=asDoc(tomb.data);const deleted=Array.isArray(hidden[table])?hidden[table] as string[]:[];const ids=absent.filter(id=>deleted.includes(id));if(ids.length)await takeRemote(d,{table,op:'remove',rows:ids.map(id=>({id}))},true);}
 
     for (const row of arrived.map((r) => ({ ...r, doc: outOf(d, r.doc) }))) {
       const local = find(row.id);

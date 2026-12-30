@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { createContext,runInContext } from 'node:vm';
 import {describe,it,expect} from 'vitest';
-import {visibleProject} from '../legacy/storage-rules';
+import {visibleProject,keepDirtyOnRemoval} from '../legacy/storage-rules';
 function hub(){const store=new Map<string,string>();const node=()=>({style:{},classList:{add(){},remove(){},toggle(){}},setAttribute(){},appendChild(){},addEventListener(){},querySelectorAll:()=>[],querySelector:()=>null,insertAdjacentHTML(){}});const ctx=createContext({console,setTimeout,clearTimeout,setInterval(){return 0;},clearInterval(){},navigator:{userAgent:''},location:{hash:'',href:'',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),localStorage:{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v),removeItem:(k:string)=>void store.delete(k)},document:{readyState:'loading',addEventListener(){},removeEventListener(){},getElementById:node,querySelector:node,querySelectorAll:()=>[],createElement:node,body:node(),documentElement:node()},addEventListener(){},removeEventListener(){}});(ctx as Record<string,unknown>)['window']=ctx;runInContext(readFileSync('public/legacy/hub-app.js','utf8'),ctx);return (s:string)=>runInContext(s,ctx);}
 describe('deleted-version visibility and restore',()=>{
+ it('confirmed deletion hides the row even when another window has unsaved edits',()=>{expect(keepDirtyOnRemoval(true,true)).toBe(false);expect(keepDirtyOnRemoval(false,true)).toBe(false);expect(keepDirtyOnRemoval(true,false)).toBe(true);});
  it('hides missing versions without editing stored IDs',()=>{const p={id:'p',wbs:['a','b'],signed:null};expect(visibleProject(p,{a:{}})['wbs']).toEqual(['a']);expect(p.wbs).toEqual(['a','b']);});
  it('deleted signed live versions no longer contribute signed value',()=>{expect(visibleProject({wbs:['a','b'],signed:{wid:'b',date:'2026-01-01'}},{a:{}})['signed']).toBeNull();});
  it('signed past jobs retain the remaining issued version and regain restored IDs',()=>{const p={past:{},outcome:'signed',wbs:['a','b'],signed:{wid:'b',date:'2026-01-01'}};expect(visibleProject(p,{a:{}})['signed']).toEqual({wid:'a',date:'2026-01-01'});expect(visibleProject(p,{a:{},b:{}})['wbs']).toEqual(['a','b']);});
