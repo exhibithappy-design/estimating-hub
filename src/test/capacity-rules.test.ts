@@ -21,6 +21,10 @@ describe("public capacity page refresh", () => {
   it("refreshes once when the copy was made before it carried reps and the openings settings", () => {
     expect(capacityDue({ at: state.at, day: state.day }, null, "2026-12-12")).toBe(true);
   });
+  it("refreshes once when the copy was made while it still held planned hours", () => {
+    expect(CAPACITY_FORMAT).toBe(4);
+    expect(capacityDue({ ...state, v: 3 }, null, "2026-12-12")).toBe(true);
+  });
   it("refreshes when the day has turned", () => {
     expect(capacityDue(state, null, "2026-12-13")).toBe(true);
   });

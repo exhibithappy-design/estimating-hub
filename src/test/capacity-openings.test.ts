@@ -94,7 +94,6 @@ const jobRow = (j: Job, i: number) => ({
   p: { id: `x${i}`, client: `Zephyr Client ${i}`, show: `Quartz Show ${i}`, w: 20, d: 20, city: "Las Vegas", jobno: "", efNo: "", due: j.due, est: j.est, status: "active",
     p2e: { date: j.start, status: "done" }, pubRep: j.est === "Unassigned" ? null : REP },
   style: "guaranteed", state: j.state ?? "queued", start: j.start, due: j.due, est: j.est, cur: null, req: null,
-  plan: { s: j.due, e: j.due, days: 1, hrs: 3 },
 });
 /** The practice page's copy with its jobs, time off and holidays replaced. */
 const scene = (e: HubEngine, names: string[], jobs: Job[], off: Off[] = [], holidays = [NYD]) => {
@@ -563,8 +562,12 @@ describe("company holidays", () => {
     const lines = source.split("\n");
     const helpers = lines.filter((l) => /^(?:const|function) (qWd|qFwd|qBack|qBizAdd|qBizSub|qBiz|oooOn|oooDay|oooHrs|qExp|qTurn|qHrs|capAvail|capWin)\b/.test(l));
     expect(helpers.length).toBeGreaterThan(10);
-    for (const l of [...helpers, source.slice(source.indexOf("function qPlan(q){"), source.indexOf("// A job's bar, and the days its estimator has work")), source.slice(source.indexOf("function qCal("), source.indexOf("function queueView("))])
+    for (const l of [...helpers, source.slice(source.indexOf("function qPlan(q){"), source.indexOf("// A job's bar, and the days its estimator has work"))])
       expect(l).not.toMatch(/capHol|holidays/);
+    // The calendar reads them for one thing: which days to shade. Its hours never do.
+    const cal = source.slice(source.indexOf("function qCal("), source.indexOf("function queueView("));
+    expect(cal.match(/capHol|holidays/g)).toEqual(["capHol"]);
+    expect(cal).toContain("hol = dt.getDay()%6 ? capHol(iso) : ''");
   });
 
   it("is in the published copy, shades its day like a weekend in both public views and in the Hub, and names it in the hover card", async () => {
@@ -972,5 +975,208 @@ describe("what the public page shows", () => {
     const html = page(e, { capv: "list" }).html;
     expect(html).toMatch(/Team capacity [a-z ]+: \d of \d estimators in the office\./);
     expect(html).not.toContain("estimators available");
+  });
+});
+
+// ---------- the calendar: the same days as the Gantt (Alex, Dec 30 2026) ----------
+type Drawn = { html: string; jobs: ({ id: string; kind: string } | null)[] };
+/** The calendar a page draws: its days, each show's block days, each day's planned hours, and the days with a "+N more". */
+const calOf = (g: Drawn) => {
+  const days: string[] = [];
+  const blocks = new Map<string, Set<string>>();
+  const late = new Set<string>();
+  const hours = new Map<string, { tip: string; shown: number }>();
+  const more = new Set<string>();
+  const shaded = new Map<string, string>();
+  for (const wk of g.html.split('<div class="qwk"').slice(1)) {
+    const col = new Map<number, string>();
+    for (const m of wk.matchAll(/<div class="qbg ([^"]*)" style="grid-column:(\d+);grid-row:1 \/ -1" onclick="S\.qday='([\d-]+)'/g)) {
+      col.set(Number(m[2]), m[3] ?? "");
+      days.push(m[3] ?? "");
+      if (/(^| )wk( |$)/.test(m[1] ?? "")) shaded.set(m[3] ?? "", /(^| )hol( |$)/.test(m[1] ?? "") ? "hol" : "wk");
+    }
+    for (const m of wk.matchAll(/<button class="qcb work ([^"]*)" style="[^"]*grid-column:(\d+) \/ (\d+);[^"]*"[^>]*data-qt="(\d+)"/g)) {
+      const id = g.jobs[Number(m[4])]?.id ?? "?";
+      const set = blocks.get(id) ?? new Set<string>();
+      for (let c = Number(m[2]); c < Number(m[3]); c++) set.add(col.get(c) ?? "?");
+      blocks.set(id, set);
+      if (/(^| )late( |$)/.test(m[1] ?? "")) late.add(id);
+    }
+    for (const m of wk.matchAll(/<span class="qld [^"]*" style="grid-column:(\d+);grid-row:1" data-tip="([\d.]+) hrs of planned pricing[^"]*">(\d+)h<\/span>/g))
+      hours.set(col.get(Number(m[1])) ?? "?", { tip: m[2] ?? "", shown: Number(m[3]) });
+    for (const m of wk.matchAll(/<button class="qmore" style="grid-column:(\d+);/g)) more.add(col.get(Number(m[1])) ?? "?");
+  }
+  return { days, blocks, late, hours, more, shaded };
+};
+/** The Gantt a page draws, from `first`: each show's bar days, and which bars are late. */
+const ganttOf = (g: Drawn, first: string) => {
+  const bars = new Map<string, Set<string>>();
+  const late = new Set<string>();
+  for (const m of g.html.matchAll(/<button class="qbarb([^"]*)" style="([^"]*)" data-qt="(\d+)"/g)) {
+    const id = g.jobs[Number(m[3])]?.id ?? "?";
+    const [left, width] = geo(m[2] ?? "");
+    bars.set(id, new Set(Array.from({ length: width }, (_, i) => plus(first, left + i))));
+    if (/(^| )late( |$)/.test(m[1] ?? "")) late.add(id);
+  }
+  return { bars, late };
+};
+const sorted = (x?: Set<string>) => [...(x ?? [])].sort();
+
+describe("the calendar shows each job on the same days as the Gantt", () => {
+  const NOW = "2026-12-30"; // a Wednesday
+  let e: HubEngine;
+  let early: HubEngine;
+  let N: string[] = [];
+  beforeAll(async () => {
+    e = await startEngine(NOW, {});
+    early = await startEngine(TODAY, {});
+    N = copyOf(e).doc.team.filter((t) => (t as Doc)["active"] !== false).map((t) => t.name).slice(0, 4);
+  });
+
+  it("on the public page: start date through due date, through today when late, one day for a one-day job", () => {
+    const [A, B, C, D] = N as [string, string, string, string];
+    const S = scene(e, N, [
+      { est: A, start: "2027-01-04", due: "2027-01-15" }, // two weeks, across a weekend
+      { est: B, start: "2027-01-06", due: "2027-01-06" }, // one day
+      { est: C, start: "2026-12-21", due: "2026-12-28" }, // late: runs through today
+      { est: D, start: "2027-01-11", due: "2027-01-20", state: "design" }, // coming from design
+    ]);
+    for (const qm of ["2026-12", "2027-01"]) {
+      const cal = calOf(e.pubPage(S, { capv: "calendar", qm }));
+      expect(cal.days.length).toBe(42);
+      const first = cal.days[0] ?? "";
+      const gantt = ganttOf(e.pubPage(S, { capv: "gantt", capmode: "proj", qfrom: first, qweeks: 6 }), first);
+      expect([...cal.blocks.keys()].sort(), qm).toEqual([...gantt.bars.keys()].sort());
+      for (const [id, days] of gantt.bars) expect(sorted(cal.blocks.get(id)), `${qm} ${id}`).toEqual(sorted(days));
+      // Late is the Gantt's rule: past due and still being worked.
+      expect([...cal.late], qm).toEqual([...gantt.late]);
+    }
+    const jan = calOf(e.pubPage(S, { capv: "calendar", qm: "2027-01" }));
+    expect(sorted(jan.blocks.get("x1"))).toEqual(["2027-01-06"]);
+    expect(sorted(jan.blocks.get("x0"))).toEqual(Array.from({ length: 12 }, (_, i) => plus("2027-01-04", i)));
+    expect(sorted(jan.blocks.get("x2"))).toEqual(["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]);
+    expect([...jan.late]).toEqual(["x2"]);
+    // No hours on the public calendar, and the note says what a block is.
+    const html = e.pubPage(S, { capv: "calendar", qm: "2027-01" }).html;
+    expect(html).not.toMatch(/class="qld|\bhrs\b|planned pricing/);
+    expect(html).toContain("Each block runs from the start date to the due date, and through today when the show is late.");
+    expect(html).not.toContain("counted back from its due date");
+  });
+
+  it("in the signed-in queue: every block drawn is its Gantt bar's days, and P2E tiles, colors and clicks stay", () => {
+    let whole = 0;
+    // The practice shows as of Nov 6 (most running, some to come), and as of Dec 30 (every one late, so through today).
+    for (const [eng, qm] of [[early, "2026-10"], [early, "2026-11"], [early, "2026-12"], [e, "2026-11"], [e, "2026-12"], [e, "2027-01"]] as const) {
+      const drawn = eng.queueCal({ qm });
+      const cal = calOf(drawn);
+      const first = cal.days[0] ?? "";
+      const gantt = ganttOf(eng.queueGantt({ qfrom: first, qweeks: 6 }), first);
+      expect(gantt.bars.size, qm).toBeGreaterThan(0);
+      for (const [id, days] of gantt.bars) {
+        const got = cal.blocks.get(id) ?? new Set<string>();
+        // A block is never on a day its bar is not; a day it misses is one the calendar folds into "+N more".
+        for (const d of got) expect(days.has(d), `${qm} ${id} ${d}`).toBe(true);
+        const missing = [...days].filter((d) => !got.has(d));
+        for (const d of missing) expect(cal.more.has(d), `${qm} ${id} ${d}`).toBe(true);
+        if (!missing.length) whole++;
+      }
+      for (const id of cal.blocks.keys()) expect(gantt.bars.has(id), `${qm} ${id}`).toBe(true);
+      expect([...cal.late].filter((id) => !gantt.late.has(id)), qm).toEqual([]);
+      // Every block still opens its show or its version.
+      expect([...drawn.html.matchAll(/<button class="qcb /g)].length).toBe([...drawn.html.matchAll(/<button class="qcb [^>]*onclick="open(?:Proj|Wb)\('[^']+'\)"/g)].length);
+    }
+    expect(whole).toBeGreaterThan(5);
+    const html = early.queueCal({ qm: "2026-11" }).html;
+    expect(html).toContain("The number in each day is the planned pricing hours, which are still planned back from the due date, so a block can cover days with no hours.");
+    expect(html).toContain("Each block runs from the start date to the due date, and through today when the show is late.");
+    // The type filters are as they were.
+    expect([...html.matchAll(/<button class="qchip on"/g)].length).toBe(3);
+  });
+
+  it("keeps each day's planned hours exactly as they were: counted on the plan's own days, not the block's", async () => {
+    const NOW = TODAY;
+    const eng = await startEngine(NOW, {});
+    const rows = eng.openRows() as unknown as { id: string; state: string; start: string; due: string; plan: { s: string; e: string; hrs: number; days: number; rdays?: number } }[];
+    // A job whose start-to-due span is longer than its pricing days: queued a week before it is due, with one pricing day, on the due date.
+    const long = rows.filter((r) => r.state === "queued" && r.plan.days === 1 && r.plan.s === r.due && (Date.parse(r.due) - Date.parse(r.start)) / 864e5 >= 6)[0];
+    expect(long).toBeDefined();
+    if (!long) return;
+    // Its block covers working days from today on that hold none of its hours.
+    const idle = Array.from({ length: 30 }, (_, i) => plus(NOW, i)).filter((d) => !weekend(d) && d >= long.start && d < long.plan.s);
+    expect(idle.length).toBeGreaterThan(2);
+    // Before this change a day's hours were each show's hours spread over its pricing days. Worked out here the same way.
+    const was = (d: string, skip = "") => (weekend(d) || d < NOW ? 0 : rows.filter((r) => r.id !== skip && r.plan.s <= d && r.plan.e >= d).reduce((a, r) => a + r.plan.hrs / (r.plan.rdays || r.plan.days), 0));
+    let checked = 0;
+    let quiet = 0;
+    for (const qm of ["2026-10", "2026-11", "2026-12"]) {
+      const cal = calOf(eng.queueCal({ qm }));
+      for (const d of cal.days) {
+        const h = was(d);
+        const got = cal.hours.get(d);
+        if (h > 0.05) {
+          expect(got, d).toEqual({ tip: h.toFixed(1), shown: Math.round(h) });
+          checked++;
+        } else expect(got, d).toBeUndefined();
+        // Inside a job's block but off its pricing days: the block is there, its hours are not.
+        if (d >= NOW && !weekend(d))
+          for (const r of rows.filter((x) => cal.blocks.get(x.id)?.has(d) && (d < x.plan.s || d > x.plan.e))) {
+            expect(Number(got?.tip ?? 0), `${d} ${r.id}`).toBeCloseTo(was(d, r.id), 1);
+            quiet++;
+          }
+      }
+    }
+    expect(checked).toBeGreaterThan(3);
+    expect(quiet).toBeGreaterThan(2);
+    // And a company holiday changes no day's hours.
+    const before = JSON.stringify([...calOf(eng.queueCal({ qm: "2026-11" })).hours]);
+    expect(before.length).toBeGreaterThan(50);
+    eng.holAdd("2026-11-10", "Extra day");
+    expect(calOf(eng.queueCal({ qm: "2026-11" })).shaded.get("2026-11-10")).toBe("hol");
+    expect(JSON.stringify([...calOf(eng.queueCal({ qm: "2026-11" })).hours])).toBe(before);
+  });
+
+  it("shades a company holiday like a weekend, in the queue and on the public page, with its name on the day", () => {
+    const c = copyOf(e);
+    for (const g of [e.queueCal({ qm: "2027-01" }), e.pubPage({ doc: c.doc, photos: c.photos, sample: true }, { capv: "calendar", qm: "2027-01" })]) {
+      const cal = calOf(g);
+      expect(cal.shaded.get("2027-01-01")).toBe("hol");
+      expect(cal.shaded.get("2027-01-02")).toBe("wk");
+      expect(cal.shaded.has("2027-01-04")).toBe(false);
+      expect(g.html).toMatch(/<button class="qdn [^"]*" style="grid-column:6;grid-row:1" data-tip="New Year&#39;s Day" onclick="S\.qday='2027-01-01'/);
+    }
+  });
+});
+
+// ---------- the published copy holds no planned hours ----------
+describe("the copy the public page downloads", () => {
+  const keysOf = (doc: unknown) => {
+    const keys = new Set<string>();
+    JSON.stringify(doc, (k, v: unknown) => {
+      keys.add(k);
+      return v;
+    });
+    return keys;
+  };
+  it("has no planned hours and nothing of a show's plan, in the practice copy or the live one", async () => {
+    const sample = await startEngine(TODAY, {});
+    const live = await liveEngine(TODAY + "T12:00:00.000Z");
+    for (const [name, c] of [["sample", copyOf(sample)], ["live", copyOf(live, true)]] as const) {
+      expect(c.doc.rows.length, name).toBeGreaterThan(5);
+      for (const r of c.doc.rows) expect(Object.keys(r).sort(), name).toEqual(["cur", "due", "est", "p", "req", "start", "state", "style"]);
+      const keys = keysOf(c.doc.rows);
+      for (const k of ["plan", "hrs", "hours", "planHrs", "rdays", "days", "time"]) expect(keys.has(k), `${name} ${k}`).toBe(false);
+      // The only hours in the copy: the team's weekly setting, which is not a show's.
+      expect([...keysOf(c.doc)].filter((k) => /hrs|hour|plan/i.test(k)), name).toEqual(["weekHrs"]);
+    }
+  });
+
+  it("still draws every view without them, and a visitor's page works no plan out", async () => {
+    const e = await startEngine(TODAY, {});
+    for (const capv of ["gantt", "list", "calendar"]) for (const capmode of ["open", "proj"]) expect(page(e, { capv, capmode }).html.length, capv).toBeGreaterThan(2000);
+    const source = readFileSync("public/legacy/hub-app.js", "utf8");
+    expect(source).toContain("capRows = function(){ return rows; }; qPlan = function(){ return null; };");
+    expect(readFileSync("src/lib/mcp/engine-bridge.js", "utf8").split("function __capSnap(")[1]?.split("function __openings(")[0]).not.toMatch(/qPlan|plan:/);
+    // The signed-in Hub keeps them.
+    expect(e.openRows()[0]?.plan).toMatchObject({ hrs: expect.any(Number) as number });
   });
 });

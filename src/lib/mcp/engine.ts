@@ -6,6 +6,8 @@ export const STORE_KEY = "eh-pw-v3-state-11";
 export const ME_KEY = "eh-pw-me";
 
 type Json = Record<string, unknown>;
+/** The show behind a hover card on a page the tests draw; null for a card with no show. */
+type HoverJob = { id: string; kind: string } | null;
 export interface HubEngine {
   today: string;
   me(): { name: string; email: string; role: string };
@@ -29,13 +31,15 @@ export interface HubEngine {
   holDel(day: string): void;
   holSaved(): boolean;
   /** The signed-in queue's Gantt, for the tests. */
-  queueGantt(view?: Json): { html: string; tips: string[]; cards: string[] };
+  queueGantt(view?: Json): { html: string; tips: string[]; cards: string[]; jobs: HoverJob[] };
+  /** The signed-in queue's calendar, for the tests. */
+  queueCal(view?: Json): { html: string; cards: string[]; jobs: HoverJob[] };
   dueIn(day: string, workingDays: number): string;
   settingsPage(): string;
   queueCheck(at: string): { ok: boolean; at: string; why?: string };
   openSet(key: "n" | "run", value: number): void;
   pubOpenings(copy: Json, from: string, weeks: number): { from: string; to: string; n: number }[];
-  pubPage(copy: Json, view?: Json): { html: string; tips: string[]; cards: string[] };
+  pubPage(copy: Json, view?: Json): { html: string; tips: string[]; cards: string[]; jobs: HoverJob[] };
   queuePage(): string;
   setRep(projectId: string, brandRep: string, accountManager: string): boolean;
   shut(projectId: string): boolean;

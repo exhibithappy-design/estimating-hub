@@ -23,8 +23,11 @@ export interface CapacityState {
   v?: number;
 }
 
-/** Raised when the published copy gains fields, so the first check after a publish remakes it. */
-export const CAPACITY_FORMAT = 3;
+/**
+ * Raised when the published copy gains or loses fields, so the first check after a publish
+ * remakes it. 4: the copy no longer holds each show's planned hours.
+ */
+export const CAPACITY_FORMAT = 4;
 
 /**
  * A refresh is due when there never was one, when the day has changed since, or when live data

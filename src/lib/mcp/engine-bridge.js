@@ -72,7 +72,8 @@ function __capacity() { const lim = isoOf(addDays(TODAY, 13)), all = qRows();
   return {today: TODAY, window: {from: TODAY, to: lim}, hours_per_week: TCFG.weekHrs, estimators: people,
     team: {active_shows: people.reduce((a, x) => a + x.active_shows, 0), planned_hours: __num(hrs, 1), capacity_hours: cap, percent_booked: cap ? Math.round(hrs / cap * 100) : null,
       unassigned_shows: all.filter(q => q.est === 'Unassigned' && (qWork(q) || q.state === 'design')).length}}; }
-// The public capacity page's published copy: named fields only, no prices and no time-off
+// The public capacity page's published copy: named fields only, no prices, no planned hours
+// (no qPlan data at all: the page draws from each job's start and due dates) and no time-off
 // reasons. `saved` is everyone's saved profile photo by name, shown in place of a team photo.
 // `sample` (the sample set's page) carries the live team's standby status by name, as the app
 // shows it; its made-up names always show. Nothing here is saved.
@@ -89,7 +90,7 @@ function __capSnap(saved, sample) { saved = saved || {};
       pubRep: (r => r ? {name: r.name, role: r.role, team: r.team, avatar: face(r.name)} : null)(capRep(p))},
     style: q.style, state: q.state, start: q.start, due: q.due, est: q.est,
     cur: v ? {id: v.id, vno: v.vno, created: v.created || '', issuedAt: v.issuedAt || null, version: {status: v.version.status, phase: v.version.phase}} : null,
-    req: r ? {style: r.style, n: r.n, at: r.at} : null, plan: qPlan(q)}; });
+    req: r ? {style: r.style, n: r.n, at: r.at} : null}; });
   const team = TEAM.filter(t => t.standby !== true).map(t => ({name: t.name, role: t.role || '', active: t.active !== false, avatar: face(t.name)}));
   const ooo = oooShown().map(e => ({id: e.id, name: e.name, from: e.from, to: e.to, half: !!e.half}));
   const repOrder = capRepOrder([...new Set(rows.map(r => r.p.pubRep && r.p.pubRep.name).filter(Boolean))]);
@@ -107,10 +108,12 @@ function __openings(f) { f = f || {}; const Q = capQueue(DMODE !== 'clean'), wee
   const L = capOpenings(from, weeks).openings.map(o => ({from: __day(o.from), to: __day(o.to), estimators_with_room: o.n}));
   return {...base, openings: L, next_opening: L[0] || null,
     note: L.length ? 'A forecast, not a promise. Estimating confirms the date in the P2E channel.' : `No likely opening in the next ${weeks} weeks. Check with estimating before you promise a date.`}; }
+// For the tests: which show each hover card on the page just drawn belongs to (null for a card with no show).
+const __qtJobs = () => QT.map(x => x.q ? {id: x.q.p.id, kind: x.kind || 'work'} : null);
 // For the tests: one of the app's own setters, without its save and redraw (there is no page here).
 function __quiet(fn) { const c = commit, t = toast; commit = function () {}; toast = function () {}; try { return fn(); } finally { commit = c; toast = t; } }
 // For the tests: the public page drawn from a published copy, as a visitor's browser does it (capTake), then everything put back.
-function __asPublic(D, fn) { const keep = {TEAM, TCFG, capRows, qPlan, av: {...AVATARS}, S: {pub: S.pub, pubQAt: S.pubQAt, pubReps: S.pubReps, pubAt: S.pubAt, pubSample: S.pubSample, capv: S.capv, capmode: S.capmode, capgrp: S.capgrp, qweeks: S.qweeks, qfrom: S.qfrom}};
+function __asPublic(D, fn) { const keep = {TEAM, TCFG, capRows, qPlan, av: {...AVATARS}, S: {pub: S.pub, pubQAt: S.pubQAt, pubReps: S.pubReps, pubAt: S.pubAt, pubSample: S.pubSample, capv: S.capv, capmode: S.capmode, capgrp: S.capgrp, qweeks: S.qweeks, qfrom: S.qfrom, qm: S.qm, qday: S.qday, qstyles: S.qstyles}};
   try { capTake(D); S.pub = true; return fn(); }
   finally { TEAM = keep.TEAM; TCFG = keep.TCFG; capRows = keep.capRows; qPlan = keep.qPlan; Object.keys(AVATARS).forEach(k => { if (!(k in keep.av)) delete AVATARS[k]; }); Object.assign(S, keep.S); } }
 function __timeOff(f) { f = f || {}; const from = f.from || TODAY, to = f.to || isoOf(addDays(from, 60));
@@ -737,10 +740,12 @@ return {
   queue: __queue, capacity: __capacity, openings: __openings, capSnap: __capSnap,
   // Openings and the public page (for the tests; no tool calls these).
   openCalc: I => capOpenCalc(I), holSet: list => { if (list === null) delete TCFG.holidays; else TCFG.holidays = list; }, holidays: () => capHols(), holAdd: (d, name) => __quiet(() => { S.caphol = {d, name}; capHolAdd(); }), holDel: d => __quiet(() => capHolDel(d)), holSaved: () => Array.isArray(TCFG.holidays),
-  queueGantt: view => { const keep = {qweeks: S.qweeks, qfrom: S.qfrom}; try { Object.assign(S, {qweeks: undefined, qfrom: undefined}, view || {}); const html = qGantt(qRows()); return {html, tips: QT.filter(x => x.o).map(x => x.o), cards: QT.filter(x => x.q).map(x => qTipHtml(x))}; } finally { Object.assign(S, keep); } },
+  queueGantt: view => { const keep = {qweeks: S.qweeks, qfrom: S.qfrom}; try { Object.assign(S, {qweeks: undefined, qfrom: undefined}, view || {}); const html = qGantt(qRows()); return {html, tips: QT.filter(x => x.o).map(x => x.o), cards: QT.filter(x => x.q).map(x => qTipHtml(x)), jobs: __qtJobs()}; } finally { Object.assign(S, keep); } },
+  // The signed-in queue's calendar, for the tests. `jobs` names the show behind each hover card, in data-qt order.
+  queueCal: view => { const keep = {qm: S.qm, qday: S.qday, qstyles: S.qstyles}; try { Object.assign(S, {qm: undefined, qday: undefined, qstyles: undefined}, view || {}); const html = qCal(qRows()); return {html, cards: QT.filter(x => x.q).map(x => qTipHtml(x)), jobs: __qtJobs()}; } finally { Object.assign(S, keep); } },
   dueIn: (iso, n) => qBizAdd(iso, n), settingsPage: () => setCapDef(), queueCheck: at => capQueue(false, at), openSet: (k, v) => { TCFG.capOpen = {...capOpenCfg(), [k]: v}; },
   pubOpenings: (D, from, weeks) => __asPublic(D, () => capOpenings(from, weeks).openings),
-  pubPage: (D, view) => __asPublic(D, () => { Object.assign(S, {capv: undefined, capmode: undefined, capgrp: undefined, qweeks: undefined, qfrom: undefined}, view || {}); const html = capView(); return {html, tips: QT.filter(x => x.o).map(x => x.o), cards: QT.filter(x => x.q).map(x => qTipHtml(x))}; }),
+  pubPage: (D, view) => __asPublic(D, () => { Object.assign(S, {capv: undefined, capmode: undefined, capgrp: undefined, qweeks: undefined, qfrom: undefined, qm: undefined, qday: undefined, qstyles: undefined}, view || {}); const html = capView(); return {html, tips: QT.filter(x => x.o).map(x => x.o), cards: QT.filter(x => x.q).map(x => qTipHtml(x)), jobs: __qtJobs()}; }),
   queuePage: () => qList(qRows()),
   setRep: (pid, brandRep, am) => { const p = PROJ.find(x => x.id === pid); if (p) { p.brandRep = brandRep || ''; p.am = am || ''; } return !!p; },
   shut: pid => { const p = PROJ.find(x => x.id === pid); if (p) p.status = 'cancelled'; return !!p; },

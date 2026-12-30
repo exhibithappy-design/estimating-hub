@@ -38,7 +38,7 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] Openings grid, next-opening sentence (always 8 weeks), settings for the two numbers, stale-queue message, "in the office" wording.
 - [x] get_openings MCP tool on the same calculation; manifest regenerated.
 - [x] New tests in src/test/capacity-openings.test.ts; full suite 539 passed, 12 skipped.
-- [ ] Not done: the copy the page downloads still holds each show's planned hours (never drawn); Alex to decide whether to replace them with per-day load.
+- [x] Planned hours removed from the copy the page downloads (Dec 30, third pass).
 
 
 # Openings and Projects as one Gantt (Dec 30, second pass)
@@ -49,4 +49,12 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] Openings page holds no client, show, rep or pricing type anywhere in its HTML; bars not clickable.
 - [x] Tests from section 7 of the spec, including the five-estimator example (Tue Jan 12); browser checks of both views and the signed-in queue.
 - [ ] Not published, as asked. The published copy is remade on the first check after publishing (CAPACITY_FORMAT 3).
-- [ ] Still open from before: the copy the page downloads holds each show's planned hours (never drawn).
+- [x] The copy the page downloads no longer holds planned hours (see below).
+
+# Calendar on the Gantt's dates, no planned hours in the published copy (Dec 30, third pass)
+- [x] Calendar blocks on qSpan in the queue and on the public page; late by the Gantt's rule; holidays shaded like weekends.
+- [x] Signed-in daily hours counted from each job's own plan dates; identical before and after (compared across six months on two dates).
+- [x] Both calendar notes reworded.
+- [x] Planned hours and qPlan data removed from the published copy; CAPACITY_FORMAT 4.
+- [x] Tests: same days on Calendar and Gantt, hours unchanged, no planned hours in the copy.
+- [ ] Not published, as asked. The saved copy is remade on the first check after publishing.

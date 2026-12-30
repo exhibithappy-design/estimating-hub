@@ -42,8 +42,8 @@ const DRAW =
 
 // ---------- capacity ----------
 
-// The published copy holds the rows the prototype's public view lists (dates, status, load),
-// the planned hours for each, the team's names and time off without reasons. With no copy,
+// The published copy holds the rows the prototype's public view lists (dates and status, no
+// planned hours), the team's names and time off without reasons. With no copy,
 // or the page switched off, the prototype's own "This page is switched off" page shows.
 const CAPACITY =
   "(function () { var D = window.__ehPublic;" +
