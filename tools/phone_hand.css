@@ -53,6 +53,31 @@ html.ehx:not(.pubopen) .shell .sumbar:not(.static),html.ehx:not(.pubopen) .shell
 html.ehx:not(.pubopen) #sumdock{top:var(--eh-mobile-sticky)!important}
 html.ehx:not(.pubopen) .shell [id]{scroll-margin-top:var(--eh-mobile-sticky)}
 }
+/* Open phone menu: identical whether the desktop rail was collapsed or expanded. */
+@media(max-width:900px){
+html.ehx:not(.pubopen) .shell.mopen>.side{gap:0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+html.ehx:not(.pubopen) .shell.mopen>.side .brand{flex:none}
+html.ehx:not(.pubopen) .shell.mopen>.side .navscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:12px}
+html.ehx:not(.pubopen) .shell.mopen>.side .side-bottom{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:44px 44px;gap:8px;flex:none;width:100%;min-width:0;margin:10px 0 0;padding:0;align-items:stretch;justify-content:stretch}
+html.ehx:not(.pubopen) .shell.mopen>.side .theme-pill{display:flex;flex-direction:row;grid-row:1;width:100%;min-width:0;height:44px;margin:0;padding:0;box-sizing:border-box}
+html.ehx:not(.pubopen) .shell.mopen>.side .theme-pill>button{flex:1 1 0%;min-width:0!important;width:auto;height:44px;min-height:44px;display:grid;place-items:center;padding:0}
+html.ehx:not(.pubopen) .shell.mopen>.side .trayic{display:flex;flex-direction:row;grid-row:2;gap:8px;justify-content:flex-start;align-items:center}
+html.ehx:not(.pubopen) .shell.mopen>.side .trayic>button{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center}
+html.ehx:not(.pubopen) .shell.mopen>.side .ucard{display:block;flex:none;width:100%;min-width:0;margin-top:12px;padding:0}
+html.ehx:not(.pubopen) .shell.mopen>.side .ubtn{width:100%;justify-content:flex-start;padding:8px}
+html.ehx:not(.pubopen) .shell.mopen>.side .ut{display:grid}
+html.ehx:not(.pubopen) .shell.mopen>.side .ubtn>svg{display:block}
+html.ehx:not(.pubopen) .shell.mopen>.side .nav-label{text-align:left;font-size:14px;letter-spacing:.1em;padding:14px 8px 6px}
+html.ehx:not(.pubopen) .shell.mopen>.side .nav .t{display:block}
+html.ehx:not(.pubopen) .shell.mopen>.side .nav .c{display:block;margin-left:auto;flex:none}
+html.ehx:not(.pubopen) .shell.mopen>.side .nav .dot{display:none}
+html.ehx:not(.pubopen) .shell.mopen>.side .projectchev{display:block}
+html.ehx:not(.pubopen) .shell.mopen>.side .projectsubs{display:none;position:static;margin:0;min-width:0;background:transparent;border:0;border-radius:0;padding:2px 0;box-shadow:none}
+html.ehx:not(.pubopen) .shell.mopen>.side .projectsubs.opened{display:block}
+html.ehx:not(.pubopen) .shell.mopen>.side .nav .projectsubs>button{margin:2px 0 0 27px;width:calc(100% - 27px)}
+html.ehx:not(.pubopen) .shell.mopen>.side .nav-label:has(+.nav button[aria-label="Clients"]){font-size:0}
+html.ehx:not(.pubopen) .shell.mopen>.side .nav-label:has(+.nav button[aria-label="Clients"])::after{content:"Directory";font-size:14px}
+}
 /* Layout-only phone views; line-item workbook layouts deliberately keep their existing rules. */
 @media(max-width:600px){
 html.ehx:not(.pubopen) .shell:not(.inwb)>.mainwrap{padding-left:16px;padding-right:16px;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}

@@ -24,4 +24,9 @@
 - [x] Full tests: 514 passed, 3 skipped (two optional MCP checks and missing 11182 XLSX fixture); build OK, no emails/live writes.
 - [x] Committed and published; estimatinghub.lovable.app and estimating.exhibithappy.com serve the exact final script and stylesheet (802c403).
 
+# Phone menu footer and saved collapsed sidebar
+- [x] CSS-only open-menu footer: two rows, equal appearance segments, aligned counts and user card, safe-area bottom clearance.
+- [x] Verify 360/390/430/900px in four themes, both saved sidebar states, scrolling and unchanged desktop/closed header; 32 open-menu checks and six pre-change comparisons passed.
+- [ ] Update legacy checksums, commit and publish.
+
 Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items (880px), Flooring/AV/freight (940px), I&D schedule (1177px), GC (820px) retain wide tables inside their scrolling containers and compact keyboard-oriented fields. Only top-sticky offsets changed on these steps. No requested home screen needed more than layout changes. Browser proofs are in /tmp/browser/mobile-layout: all target screens at 360/390/430, header in four themes at 390/900 before/after scroll and menu layering, 44px Signed date/four-outcome height parity, future/running/finished show process visibility, $113,767.72 and $281,110.17 unchanged, 1280px desktop geometry identical to previous release outside approved Archive/Edit changes.
