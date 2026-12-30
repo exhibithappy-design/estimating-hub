@@ -14,3 +14,14 @@
 - [x] Browser checks with a 2.5M limit: load, save, reload, Sample data on and off, 40 extra past versions, 11182 and Salto R1 totals, header at 1280, 1440 and phone.
 - [ ] Skipped, Alex to decide: loading each past version's own rate card only when needed (more than a small change).
 - [x] Full tests (510 passed, 2 optional skipped), committed and published; both app addresses serve the new script and stylesheet.
+
+# Approved mobile and Archive layout corrections
+- [x] Hide Archive process cards after current workbook show end date; keep active unchanged.
+- [x] Shared Outcome toggle and stable 44px Signed date area.
+- [x] Floating internal mobile header and safe-area-aware sticky offsets; public pages unchanged.
+- [x] Layout-only phone cards, filters, stats, button groups and modals; no Queue prices.
+- [x] Check 360/390/430 and desktop 1280, outcomes/dates, issued totals; document workbook limits.
+- [x] Full tests: 514 passed, 3 skipped (two optional MCP checks and missing 11182 XLSX fixture); build OK, no emails/live writes.
+- [ ] Commit and publish both app addresses.
+
+Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items (880px), Flooring/AV/freight (940px), I&D schedule (1177px), GC (820px) retain wide tables inside their scrolling containers and compact keyboard-oriented fields. Only top-sticky offsets changed on these steps. No requested home screen needed more than layout changes. Browser proofs are in /tmp/browser/mobile-layout: all target screens at 360/390/430, header in four themes at 390/900 before/after scroll and menu layering, 44px Signed date/four-outcome height parity, future/running/finished show process visibility, $113,767.72 and $281,110.17 unchanged, 1280px desktop geometry identical to previous release outside approved Archive/Edit changes.

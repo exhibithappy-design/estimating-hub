@@ -37,3 +37,108 @@ table.fixt{min-width:940px} table.gfxtb{min-width:1040px}
 /* Chip labor rules check on I&D: 40 px tap targets */
 .idckb{min-height:40px;padding:0 14px} .idckx{width:40px;height:40px} .idckl li{grid-template-columns:1fr}
 }
+/* Dec 30: internal floating header. Public capacity and proposal headers are independent. */
+@media(max-width:900px){
+html.ehx:not(.pubopen){--eh-mobile-top:calc(12px + env(safe-area-inset-top,0px));--eh-mobile-sticky:calc(76px + env(safe-area-inset-top,0px));scroll-padding-top:var(--eh-mobile-sticky)}
+html.ehx:not(.pubopen) .shell:not(.mopen)>.side{position:fixed;top:var(--eh-mobile-top);left:12px;right:12px;width:auto;height:56px;min-height:56px;border:1px solid var(--eh-sidebar-border);border-radius:20px;padding:6px 8px;z-index:35;gap:8px;background:var(--vx-glass,var(--eh-sidebar));box-shadow:var(--vx-panel-shadow)}
+html.ehx:not(.pubopen) .shell:not(.mopen)>.side .mnavbtn{order:-1;margin:0;width:44px;height:44px;min-width:44px;min-height:44px;flex:none}
+html.ehx:not(.pubopen) .shell:not(.mopen)>.side .brand{flex:0 1 auto;border:0;gap:8px;min-width:0}
+html.ehx:not(.pubopen) .shell:not(.mopen)>.side .brand img{height:22px;max-width:115px;object-fit:contain}
+html.ehx:not(.pubopen) .shell:not(.mopen)>.side .brand .product{display:block;font-size:12px;overflow:visible;margin:0;padding-left:8px;border-left:1px solid var(--eh-sidebar-border)}
+html.ehx:not(.pubopen) .shell:not(.mopen)>.side .brand .ic{display:none}
+html.ehx:not(.pubopen) .shell.collapsed:not(.mopen)>.side .brand .lg-d{display:var(--logo-dark-sb)}
+html.ehx:not(.pubopen) .shell.collapsed:not(.mopen)>.side .brand .lg-l{display:var(--logo-light-sb)}
+html.ehx:not(.pubopen) .shell>.mainwrap{padding-top:calc(84px + env(safe-area-inset-top,0px))}
+html.ehx:not(.pubopen) .shell .sumbar:not(.static),html.ehx:not(.pubopen) .shell :is(.rc-nav,.setnav,.nside,.invside,.psrail,.tcside,.proprail,.crail,.fbform,.verail){top:var(--eh-mobile-sticky)}
+html.ehx:not(.pubopen) #sumdock{top:var(--eh-mobile-sticky)!important}
+html.ehx:not(.pubopen) .shell [id]{scroll-margin-top:var(--eh-mobile-sticky)}
+}
+/* Layout-only phone views; line-item workbook layouts deliberately keep their existing rules. */
+@media(max-width:600px){
+html.ehx:not(.pubopen) .shell:not(.inwb)>.mainwrap{padding-left:16px;padding-right:16px;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(#main,.card,.filters,.dcol,.drt,.wbtext,.qpt,.pjmain,.client,.cshows){min-width:0;max-width:100%}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(button,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),summary),html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) :is(button,select,input:not([type=hidden])){min-height:44px!important;min-width:44px!important}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(input,select,textarea),html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) :is(input,select,textarea){font-size:16px!important}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.qstats,.sumbar.static,.dgrid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qstats .qscope{grid-column:1/-1;flex-wrap:wrap}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.fgrid,.fgrid.f6,.archivefilters){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.fsearch,.archivefilters>label:first-child){grid-column:1/-1}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.fgrid,.archivefilters) label{min-width:0}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.fgrid,.archivefilters) :is(.sel,.in){width:100%;min-width:0!important}
+html.ehx:not(.pubopen) .shell:not(.inwb) .page-head{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+html.ehx:not(.pubopen) .shell:not(.inwb) .page-head .act{display:flex;flex-wrap:wrap;width:100%;gap:8px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .page-head .act>.btn{flex:1;justify-content:center}
+html.ehx:not(.pubopen) .shell:not(.inwb) .page-head .act>:is(.primary,.pastprimary){flex-basis:100%;width:100%}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dgrid2{grid-template-columns:minmax(0,1fr)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .drow{grid-template-columns:auto minmax(0,1fr)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dract{grid-column:2;justify-self:start}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.qbar2,.qctl){display:flex;flex-wrap:wrap;min-width:0;gap:12px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qbar2>div,html.ehx:not(.pubopen) .shell:not(.inwb) .qctl{width:100%}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qsearch{width:100%;min-width:0;flex-basis:100%}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qctl .inline{display:grid;min-width:0;max-width:100%}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qctl .seg{flex-wrap:wrap;max-width:100%}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.archivetable,.tw:has(>.qtable),.tw.dir){overflow:visible;max-height:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.archivetb,.qtable,.dir table){display:block;min-width:0;width:100%;table-layout:auto}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.archivetb,.qtable,.dir table) :is(thead,colgroup){display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.archivetb,.qtable,.dir table) tbody{display:grid;gap:12px}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.archivetb,.qtable,.dir table) tbody tr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:16px;border:1px solid var(--eh-border);border-radius:16px;background:var(--eh-surface)}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.archivetb,.qtable,.dir table) td{display:block;padding:0;border:0;min-width:0;white-space:normal;overflow-wrap:anywhere;background:transparent;text-align:left}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivecheck{display:grid;place-items:center;min-width:44px;min-height:44px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(1){grid-column:2;grid-row:2;justify-self:end}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(2){grid-column:1;grid-row:1;padding-right:80px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(9){grid-column:1;grid-row:2;font-weight:700}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(10){position:absolute;right:8px;top:8px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb .archiveactions .icon-btn{width:44px;min-width:44px;height:44px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(3){grid-column:1/-1;font-weight:700}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(4){grid-column:1/-1}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(5)::before{content:'Show: ';color:var(--eh-muted)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(6)::before{content:'Priced: ';color:var(--eh-muted)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(8){grid-column:1/-1}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:is(:nth-child(2),:nth-child(4),:nth-child(5),:nth-child(7)){display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(1){grid-column:1/-1;padding-right:44px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable .qproj{gap:0}.qtable .qmobilejob{display:block;font-weight:700}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable :is(.pthumb,.qpt>div:last-child){display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(3){position:absolute;right:8px;top:8px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(6){grid-column:1/-1}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(8){display:flex;flex-wrap:wrap;grid-column:1/-1;gap:8px;align-items:center}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable .qmobiledue{display:block;flex:1;min-width:0}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qtable .qmobileest{display:block;flex-basis:100%;color:var(--eh-muted)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:first-child{grid-column:1/-1;padding-right:44px;font-weight:700}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:last-child{position:absolute;right:8px;top:8px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(8),:nth-child(9)){display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:nth-child(2)::before{content:'Shows: '}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:nth-child(3)::before{content:'Active: '}
+html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:nth-child(7){grid-column:1/-1}
+html.ehx:not(.pubopen) .shell:not(.inwb) .prow{grid-template-columns:minmax(0,1fr);padding:16px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .prow :is(.wbnums,.wbtags,.wbact){grid-column:1;min-width:0;flex-wrap:wrap}
+html.ehx:not(.pubopen) .shell:not(.inwb) .prow>.pthumb{display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.pjhead,.pjcols,.clpage){grid-template-columns:minmax(0,1fr)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjfigs{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjfig{padding:0 12px;border:0}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjv{font-size:20px;flex-wrap:wrap}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjest{font-size:16px;gap:6px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjacts{display:grid;grid-template-columns:44px minmax(0,1fr);width:100%;gap:8px;position:static}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjacts>.pastprimary{grid-column:1/-1;width:100%;justify-content:center}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjacts>.pjdel{grid-column:1;width:44px}.pjacts .pjdel:focus-visible{max-width:44px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjacts>.btn:not(.pjdel){justify-content:center}
+html.ehx:not(.pubopen) .shell:not(.inwb) .pjbtns{flex-wrap:wrap}.pjbtns>.btn{width:100%}
+html.ehx:not(.pubopen) .shell:not(.inwb) :is(.pjch,.pjhrow){flex-wrap:wrap;overflow-wrap:anywhere}
+html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport){width:calc(100vw - 24px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;overflow:hidden}
+html.ehx:not(.pubopen) .mscrim:has(>:is(.pastdetails,.paststart,.pastimport)){padding:12px;overflow:hidden}
+html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport)>:is(.mhead,.pastfoot){flex:none;padding-left:16px;padding-right:16px}
+html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport)>.mbody{flex:1;min-height:0;overflow:auto;padding-left:16px;padding-right:16px}
+html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .pastfoot{display:flex;flex-wrap:wrap;gap:12px}
+html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .pastfoot :is(.row-a,.pastprimary){width:100%;flex-wrap:wrap;justify-content:center}
+html.ehx:not(.pubopen) .pastdetails .pastoutcome{flex-wrap:nowrap}.pastdetails .pastoutcome>button{padding:6px 2px;font-size:13px}
+html.ehx:not(.pubopen) .pastimport :is(.pasttools,.pasttools>div){flex-wrap:wrap;min-width:0}
+html.ehx:not(.pubopen) .pastimport .pasttable{overflow:visible}
+html.ehx:not(.pubopen) .pastreview.pastspeed{display:block;min-width:0}.pastreview.pastspeed :is(thead,colgroup){display:none}.pastreview.pastspeed tbody{display:grid;gap:12px}
+html.ehx:not(.pubopen) .pastreview.pastspeed tr{display:grid;grid-template-columns:minmax(0,1fr);padding:12px;border:1px solid var(--eh-border);border-radius:16px;position:relative}
+html.ehx:not(.pubopen) .pastreview.pastspeed td{display:block;white-space:normal;overflow-wrap:anywhere;padding:8px 0;min-width:0;max-width:100%;border:0}
+html.ehx:not(.pubopen) .pastreview.pastspeed td:first-child{padding-right:44px}.pastreview.pastspeed td:last-child{position:absolute;top:8px;right:8px}
+html.ehx:not(.pubopen) .pastimport :is(.pastoutcome,.pastpicktrig){width:100%;min-width:0}
+html.ehx:not(.pubopen) .paststart :is(.startjob,.startdates){grid-template-columns:minmax(0,1fr)}
+html.ehx:not(.pubopen) .paststart .startcarry{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:12px}
+html.ehx:not(.pubopen) .paststart .startest{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+html.ehx:not(.pubopen) .paststart .startest>.pastpicktrig{min-width:0!important}
+}

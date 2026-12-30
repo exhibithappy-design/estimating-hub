@@ -16,3 +16,13 @@ describe('version management rules',()=>{
  it('calendar Escape closes only the calendar, leaving the parent modal open',()=>{const run=hub();run("render=()=>{};S.past={kind:'details'};S.dp={k:'date'};hubEscape({key:'Escape',preventDefault(){},stopImmediatePropagation(){}})");expect(run('S.dp')).toBeNull();expect(run('S.past.kind')).toBe('details');});
  it('a future show cannot choose Signed but may remain Not set',()=>{const run=hub();run("render=()=>{};S.past={kind:'details',fields:{},values:{outcome:''}};PROJ=[{id:'p',showOpen:'2099-01-01'}];S.past.ids=['p'];S.past.fields.outcome='Signed'");expect(run('pastEditPlan(S.past)[0].skip')).toBe(true);run("S.past.fields.outcome=''");expect(run('pastEditPlan(S.past)[0].skip')).toBe(false);});
 });
+
+// Display eligibility only: no stored project or workbook changes.
+describe('Archive process card show dates',()=>{
+ const setup=(run:ReturnType<typeof hub>,job:Record<string,string>,open='2026-01-01',status='archived')=>run(`PROJ=[{id:'p',status:'${status}',showOpen:'${open}',showClose:'2099-01-01',wbs:['old','current']}];WBK={old:{job:{showClose:'2099-01-01'}},current:{job:${JSON.stringify(job)}}}`);
+ it('keeps a running show through the current workbook last day, not the project end date',()=>{const run=hub();setup(run,{});run('WBK.current.job.showClose=TODAY');expect(run('archiveProcessVisible(PROJ[0])')).toBe(true);run("WBK.current.job.showClose='2000-01-01'");expect(run('archiveProcessVisible(PROJ[0])')).toBe(false);});
+ it('shows a future end date even when the show opened in the past',()=>{const run=hub();setup(run,{showClose:'2099-01-01',showOpen:'2000-01-01'});expect(run('archiveProcessVisible(PROJ[0])')).toBe(true);});
+ it('falls back to workbook show open, then project show open when no end is recorded',()=>{const run=hub();setup(run,{showOpen:'2099-01-01'});expect(run('archiveProcessVisible(PROJ[0])')).toBe(true);setup(run,{},'2099-01-01');expect(run('archiveProcessVisible(PROJ[0])')).toBe(true);});
+ it('hides unknown and completed Archive shows',()=>{const run=hub();setup(run,{},'');expect(run('archiveProcessVisible(PROJ[0])')).toBe(false);setup(run,{showOpen:'2000-01-01'});expect(run('archiveProcessVisible(PROJ[0])')).toBe(false);});
+ it('does not change Active project display',()=>{const run=hub();setup(run,{},'','active');expect(run('archiveProcessVisible(PROJ[0])')).toBe(true);});
+});
