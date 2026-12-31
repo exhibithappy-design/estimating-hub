@@ -1066,7 +1066,7 @@ html[data-eh=dark] .ip-note.act{background:#2b1020;color:#ff86ab}html[data-eh=da
 .ar-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ar-answers .btn{width:100%;min-width:0;height:auto;min-height:44px;padding:8px 10px;white-space:normal;justify-content:center;text-align:center}
 .ar-pair label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0}
-.ar-pair label input[type=radio]{box-sizing:border-box;width:20px;height:20px;min-width:20px!important;min-height:20px!important;max-width:20px;max-height:20px;flex:none;margin:0;padding:0}
+html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .ar-pair label input[type=radio]{box-sizing:border-box;width:20px;height:20px;min-width:20px!important;min-height:20px!important;max-width:20px;max-height:20px;flex:none;margin:0;padding:0}
 .ar-job.ar-flat{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:6px 10px;align-items:center}
 .ar-flat>.archivecheck{grid-column:1;grid-row:1}
 .ar-flat>.archivecheck+.linkbtn{grid-column:2/4;grid-row:1}
@@ -1080,3 +1080,5 @@ html[data-eh=dark] .ip-note.act{background:#2b1020;color:#ff86ab}html[data-eh=da
 .ar-job:not(.ar-flat)>span:nth-of-type(odd){grid-column:1}
 .ar-job:not(.ar-flat)>span:nth-of-type(even){grid-column:2/4}
 }
+/* Phones: the public page's narrow estimator column holds the longest surname whole, so a name wraps between words only. */
+@media (max-width:700px){.opg .qgh,.opg .qgr{grid-template-columns:148px minmax(0,1fr)}.opg .qg{min-width:calc(148px + var(--n) * 22px)}}
