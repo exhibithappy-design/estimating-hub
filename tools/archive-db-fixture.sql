@@ -1,0 +1,16 @@
+do $$begin create role authenticated;exception when duplicate_object then null;end$$;do $$begin create role anon;exception when duplicate_object then null;end$$;do $$begin create role service_role;exception when duplicate_object then null;end$$;
+create schema auth;
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.user',true),'')::uuid$$;
+create function auth.role() returns text language sql stable as $$select current_setting('request.role',true)$$;
+create function public.is_staff() returns boolean language sql stable as $$select current_setting('request.role',true) in ('admin','estimator','staff','service_role')$$;
+create function public.is_admin() returns boolean language sql stable as $$select current_setting('request.role',true) in ('admin','service_role')$$;
+create function public.has_role(uuid,text) returns boolean language sql stable as $$select current_setting('request.role',true)=$2$$;
+create function public.current_profile_name() returns text language sql stable as $$select 'Isolated test user'$$;
+create function public.hub_internal_edit() returns boolean language sql stable as $$select current_setting('eh.hub_internal',true)='yes'$$;
+create table public.clients(id uuid primary key default gen_random_uuid(),name text not null unique,hub_client_id text unique,source text,synced_at timestamptz,doc json);
+create table public.projects(dataset text not null,id text not null,client text,client_id uuid,show text,doc json not null,status text,updated_at timestamptz default now(),primary key(dataset,id));
+create table public.workbooks(dataset text not null,id text not null,project_id text,vno integer,phase text,round integer,status text,rate_card_version text,concept text,doc json not null,updated_at timestamptz default now(),deleted_at timestamptz,primary key(dataset,id));
+create table public.audit_log(id bigserial primary key,actor uuid,actor_name text,tool text,table_name text,record_id text,action text,after json,before json,batch_id text);
+insert into public.clients(name) values('Salto Systems'),('Alpha Genesis'),('ISC company');
+insert into public.projects(dataset,id,client,show,doc) values('live','old','Salto Systems','ISC West','{"past":{},"prices":[203784.25]}');
+select set_config('request.role','admin',false),set_config('request.user','00000000-0000-4000-8000-000000000001',false);

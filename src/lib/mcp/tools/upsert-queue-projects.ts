@@ -7,6 +7,7 @@ import { runWrite } from "../write";
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const project = z
   .object({
+    name_answers: z.record(z.string(),z.unknown()).optional().describe('Only explicit person-selected client/show {id} or {separate:true}; never choose a match yourself.'),
     project_id: z
       .string()
       .optional()

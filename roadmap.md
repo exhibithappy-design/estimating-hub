@@ -70,3 +70,11 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] Derived-only sign count/area carry and review flag, standard markups, unchanged deal preview.
 - [x] Outcome menus, inline Optional, text-based source-note display and GC heading detection.
 - [x] Full suite: 591 passed, 3 skipped; build OK. Requested screenshots checked at 1440/1280/390 in light/dark, editable signs and both flags exercised, zero writes. Commit normally; do not publish.
+
+# Approved Archive rebuild (Dec 31)
+- [x] Capture baseline client totals, win rates, Comparables and issued totals; inventory all past-summary consumers.
+- [x] Stored summaries, paging, browser/MCP lazy details and save protections; 2,000-version opening/search benchmark.
+- [x] Canonical filing, incremental name decisions, safe client trigger/sync, admin combine/undo and database tests.
+- [x] Approved Archive Clients/All jobs, unfolding, filters, preserved actions, import/name filing states.
+- [x] Derived-only Needs a price, source names/copy/show date/booth integrity.
+- [x] Full section F suite: 599 passed, 3 skipped; numeric parity, all six screen sizes/themes, isolated database checks and 2,000-version benchmark passed. Commit only; no publish.

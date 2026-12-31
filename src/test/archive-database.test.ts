@@ -1,0 +1,11 @@
+import {it,expect} from 'vitest';
+import {execFileSync,spawn} from 'node:child_process';
+const enabled=process.env['ARCHIVE_DB_TEST']==='1';
+// Refuse any host except the throwaway local database, regardless of shell PG variables.
+const env={...process.env,PGHOST:'/tmp/archive-pg',PGPORT:'55432',PGUSER:'nobody',PGDATABASE:'archive_test_'+process.pid};
+const sql=(query:string,database=env.PGDATABASE)=>execFileSync('psql',['-v','ON_ERROR_STOP=1','-At','-c',query],{env:{...env,PGDATABASE:database},encoding:'utf8'});
+it.skipIf(!enabled)('actual PostgreSQL migrations enforce aliases, distinct pairs, link trigger, sync, combine/undo, staff roles, summary writes and concurrent identity',async()=>{
+ sql('create database '+env.PGDATABASE,'postgres');try{execFileSync('psql',['-v','ON_ERROR_STOP=1','-f','tools/archive-db-fixture.sql','-f','tools/archive-summary.sql','-f','tools/archive-filing.sql','-f','tools/archive-filing-fixes.sql','-f','tools/archive-price-guard.sql','-f','tools/archive-db-checks.sql'],{env,encoding:'utf8'});expect(+sql('select count(*) from past_workbook_summaries')).toBe(2000);sql("insert into workbooks(dataset,id,project_id,status,doc) values('live','price-check','move','draft','{\"items\":[{\"sku\":\"Pergola\",\"qty\":1,\"uc\":8000,\"ur\":0}],\"pastPriceChecks\":[{\"sku\":\"Pergola\"}]}');");expect(()=>sql("update workbooks set status='issued' where id='price-check'")).toThrow();sql("update workbooks set doc=jsonb_set(doc::jsonb,'{items,0,ur}','100')::json,status='issued' where id='price-check'");expect(sql("select status from workbooks where id='price-check'").trim()).toBe('issued');
+ const race=()=>new Promise<string>((resolve,reject)=>{const p=spawn('psql',['-v','ON_ERROR_STOP=1','-At','-c',"begin;select set_config('request.role','estimator',true),set_config('request.user','00000000-0000-4000-8000-000000000001',true);select hub_answer_name('client','Concurrent new client',null,false);select pg_sleep(0.1);commit;"],{env});let out='';p.stdout.on('data',d=>out+=d);p.stderr.on('data',d=>out+=d);p.on('exit',code=>code?reject(new Error(out)):resolve(out));});await Promise.all([race(),race()]);expect(+sql("select count(*) from clients where name='Concurrent new client'")).toBe(1);
+ }finally{sql('drop database '+env.PGDATABASE,'postgres');}
+},30000);

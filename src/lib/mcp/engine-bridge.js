@@ -5,6 +5,7 @@
 // work email. Nothing in it saves: the write half (Step 9, below) only plans a change.
 /* eslint-disable */
 const __emails = {};
+window.EH_clients=JSON.parse(localStorage.getItem('eh-canonical-clients')||'[]');window.EH_filing=JSON.parse(localStorage.getItem('eh-filing')||'{}');
 window.EH_pastReviewed = JSON.parse(localStorage.getItem('eh-past-reviews')||'[]');
 const __cent = v => (v == null || v === '' || !isFinite(+v)) ? null : Math.round(+v * 100) / 100;
 const __num = (v, d = 2) => (v == null || !isFinite(+v)) ? null : +(+v).toFixed(d);
@@ -139,7 +140,7 @@ function __project(ref) { const p = __findProject(ref); if (!p) return null;
     created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), rate_card_version: __str(w.rcv), price: __cent(s.sub), margin: __num(s.margin, 4), has_design_deck: !!w.deck,
       ...(w.past ? (PI => ({past_job: true, revision: pastRevLabel(w), issued_values_captured: PI.issued_values_captured, issued: PI.issued, hub_recalculation: PI.hub_recalculation, ...(PI.note ? {note: PI.note} : {})}))(__pastIssued(w)) : {})}; });
   let sections = [];
-  if (cur) sections = withW(cur, () => { let st = {}; try { st = bsStats(compute(W)).st; } catch (e) {} return secList(W).map(s => ({id: s.id, name: s.name || 'Section', lines: (st[s.id] || {}).n || 0, price: __cent((st[s.id] || {}).v || 0)})); });
+  if (cur && !cur._summary) sections = withW(cur, () => { let st = {}; try { st = bsStats(compute(W)).st; } catch (e) {} return secList(W).map(s => ({id: s.id, name: s.name || 'Section', lines: (st[s.id] || {}).n || 0, price: __cent((st[s.id] || {}).v || 0)})); });
   const pubs = (conceptsOf(p) || [null]).map(c => ({concept: c, published: !!pubOf(p, c)}));
   return {project_id: p.id, job_no: __str(p.jobno), exhibitforce_no: __str(p.efNo), client: __str(p.client), show: __str(p.show), city: __str(p.city), venue: __str(p.venue),
     booth: {width: p.w, depth: p.d, sq_ft: p.w * p.d}, show_open: __day(p.showOpen), status: __status(p), status_note: __str(p.statusNote), due: __day(p.due),
@@ -148,7 +149,7 @@ function __project(ref) { const p = __findProject(ref); if (!p) return null;
     concepts: conceptsOf(p), picked_concept: pickedOf(p),
     job_team: {estimator: __person(p.est), designer: __person(p.designer), brand_rep: __person(p.brandRep), account_manager: __person(p.am), client_contact: __str(p.contact)},
     versions, current_workbook_id: cur ? cur.id : null, booth_sections: sections,
-    timeline: cur ? __timelineOf(cur) : null,
+    timeline: cur && !cur._summary ? __timelineOf(cur) : null,
     design_deck: cur && cur.deck ? {workbook_id: cur.id, file_name: __str(cur.deck)} : null,
     proposal_room: pubs, signed: p.signed ? {workbook_id: p.signed.wid, on: __day(p.signed.at || p.signed.date)} : null}; }
 
@@ -182,7 +183,7 @@ function __workbook(w, steps) { return withW(w, () => { const R = compute(W), J 
 // ---------- summary and deal ----------
 // A past job's totals are the workbook's issued values. The Hub's own recalculation is reported apart, with the difference, and a job
 // whose issued values were never captured says so instead of passing the Hub's math off as issued (Alex, Dec 30 2026).
-function __pastIssued(w) { if (!w || !w.past) return null; const R = compute(w), M = R.main, gc = R.gc ? n0(R.gc.total) : 0;
+function __pastIssued(w) { if (!w || !w.past) return null; const R = pastResult(w), M = R.main, gc = R.gc ? n0(R.gc.total) : 0;
   if (M.notCaptured) { const hs = {}; M.rows.forEach(x => { const nm = PAST_SECTIONS[x.gr]; if (nm) hs[nm] = (hs[nm] || 0) + x.disc; });
     return {issued_values_captured: false, note: PAST_NOT_CAPTURED + '. Re-import this workbook to capture them.', issued: null,
       hub_recalculation: {by_section: Object.keys(hs).map(k => ({section: k, price: __cent(hs[k])})), subtotal: __cent(M.sub + gc), tax: __cent(M.tax), total_investment: __cent(M.withTax + gc), margin: __num(M.margin, 4), difference: null, difference_percent: null, matches_issued: null}}; }
@@ -263,7 +264,7 @@ function __comparables(f) { f = f || {}; const sq = +f.sq_ft || 0, tol = f.toler
   const past = PROJ.filter(p => (p.past ? pastWon(p) : (p.signed || p.status === 'signed')) && p.wbs.length).map(p => { const w = WBK[(p.signed && p.signed.wid) || p.wbs[p.wbs.length - 1]]; return w && !pastRatesPending(w) ? {p, w} : null; }).filter(Boolean)
     .filter(({p}) => (!sq || Math.abs(p.w * p.d - sq) <= sq * tol) && (!city || String(p.city || '').toLowerCase().includes(city)));
   past.sort((a, b) => Math.abs(a.p.w * a.p.d - sq) - Math.abs(b.p.w * b.p.d - sq));
-  return {count: past.length, type_filter_applied: false, jobs: past.slice(0, lim).map(({p, w}) => withW(w, () => { const R = compute(W), area = p.w * p.d, days = (W.idd && W.idd.days) || [];
+  return {count: past.length, type_filter_applied: false, jobs: past.slice(0, lim).map(({p, w}) => withW(w, () => { const R = pastResult(W), area = p.w * p.d, days = (W.idd && W.idd.days) || [];
     const crew = k => days.filter(d => d.kind === k).map(d => ({date: __day(d.date), straight_time_people: n0(d.stP), straight_time_hours: n0(d.stH), overtime_people: n0(d.otP), overtime_hours: n0(d.otH), ...(d.dt ? {double_time_hours_not_priced: n0(d.dtH)} : {})}));
     return {project_id: p.id, job_no: __str(p.jobno), client: __str(p.client), show: __str(p.show), city: __str(p.city), show_open: __day(p.showOpen), booth: `${p.w}x${p.d}`, sq_ft: area, past_job: !!p.past,
       price: __cent(R.main.sub), price_per_sq_ft: area ? __cent(R.main.sub / area) : null, install_hours: __num(R.id.inst, 2), dismantle_hours: __num(R.id.dm, 2), install_crew: crew('Install'), dismantle_crew: crew('Dismantle')}; }))}; }

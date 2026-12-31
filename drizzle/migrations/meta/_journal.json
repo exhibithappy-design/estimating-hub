@@ -281,6 +281,34 @@
       "when": 1798675562088,
       "tag": "0039_past_rates_review_clearance",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798679530464,
+      "tag": "0040_stored_past_workbook_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798679716315,
+      "tag": "0041_archive_filing_and_name_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798679974569,
+      "tag": "0042_preserve_combined_client_sync_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798680608050,
+      "tag": "0043_derived_history_price_issue_guard",
+      "breakpoints": true
     }
   ]
 }

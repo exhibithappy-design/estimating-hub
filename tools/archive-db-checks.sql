@@ -1,0 +1,31 @@
+select set_config('request.role','admin',false),set_config('request.user','00000000-0000-4000-8000-000000000001',false);
+create or replace trigger projects_link_client before insert or update on projects for each row execute function link_project_client();
+do $$declare salto uuid;alpha uuid;isc uuid;c json;b uuid;before_doc text;after_doc text;removed integer;begin
+ select id into salto from clients where name='Salto Systems';
+ c:=hub_name_check('client','Salto');if c->>'status'<>'question' or json_array_length(c->'candidates')<>1 then raise exception 'Salto must ask once';end if;
+ perform hub_answer_name('client','Salto',salto,false);if hub_known_name('client','Salto')<>salto then raise exception 'Alias missing';end if;
+ if hub_known_name('client','Salto Systems, Inc.')<>salto then raise exception 'Suffix should match exactly';end if;
+ c:=hub_name_check('client','Alpha');if c->>'status'<>'question' then raise exception 'Alpha must ask';end if;
+ alpha:=hub_answer_name('client','Alpha',null,true);if exists(select 1 from name_checks where a='Alpha' and status='open') then raise exception 'Distinct pair should not ask again';end if;
+ if hub_known_name('client','Alpha')=hub_known_name('client','Alpha Genesis') then raise exception 'Distinct clients combined';end if;
+ select id into isc from shows where name='ISC West';c:=hub_name_check('show','ISC West 2025');if c->>'status'<>'question' then raise exception 'Show year must ask once';end if;
+ perform hub_answer_name('show','ISC West 2025',isc,false);if hub_known_name('show','ISC West 2027')<>isc then raise exception 'Year alias not remembered';end if;
+ if hub_close_name('ISC West','ISC East','show') then raise exception 'East/west must never be suggested';end if;
+ insert into projects(dataset,id,client,show,doc) values('live','unknown','Never confirmed','ISC West','{}');if exists(select 1 from clients where name='Never confirmed') then raise exception 'Trigger created unknown client';end if;
+ insert into clients(name,hub_client_id) values('Old Salto','hub-old') returning id into alpha;
+ insert into projects(dataset,id,client,client_id,show,doc) values('live','move','Old Salto',alpha,'ISC West','{"past":{},"prices":[203784.25]}');
+ select doc::text into before_doc from projects where id='move';b:=hub_combine_names('client',alpha,salto);
+ if (select client_id from projects where id='move')<>salto then raise exception 'Client link trigger undid combine';end if;
+ if upsert_hub_client('hub-old','Old Salto',null)<>salto then raise exception 'Sync recreated combined client';end if;
+ insert into projects(dataset,id,client,show,doc) values('live','later','Salto Systems','ISC West','{}');
+ removed:=hub_undo_names(b);if (select client_id from projects where id='move')<>alpha or (select client_id from projects where id='later')<>salto then raise exception 'Undo must move only exact old ids';end if;
+ select doc::text into after_doc from projects where id='move';if before_doc<>after_doc then raise exception 'History changed';end if;
+ perform set_config('request.role','estimator',false);begin perform hub_combine_names('client',alpha,salto);raise exception 'Should reject estimator combine';exception when raise_exception then if sqlerrm='Should reject estimator combine' then raise;end if;end;
+ perform set_config('request.role','staff',false);begin perform hub_answer_name('client','Staff should not answer',null,true);raise exception 'Should reject staff answer';exception when raise_exception then if sqlerrm='Should reject staff answer' then raise;end if;end;
+ perform set_config('request.role','admin',false);
+ begin insert into workbooks(dataset,id,project_id,doc) values('live','bad','move','{"_summary":true}');raise exception 'Should reject summary document';exception when raise_exception then if sqlerrm='Should reject summary document' then raise;end if;end;
+end $$;
+-- This is the isolated local database, never the project's live database.
+insert into workbooks(dataset,id,project_id,vno,phase,round,status,doc) select 'live','synthetic-'||i,'move',i,'C&C',1,'issued',json_build_object('id','synthetic-'||i,'pid','move','past',json_build_object('revision',i),'pastSummary',json_build_object('format',1,'figures',json_build_object('total',100+i),'sum',json_build_object('sub',100+i),'booth',json_build_object('w',20,'d',20))) from generate_series(1,2000) i;
+do $$begin if (select count(*) from past_workbook_summaries)<>2000 then raise exception 'Missing summary';end if;end $$;
+select 'PASS: aliases, distinct pairs, suffixes, show years, geography, trigger, combine, undo, sync, roles, summary guard, 2000 stored summaries' as result;

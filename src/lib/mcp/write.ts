@@ -126,6 +126,7 @@ export async function runWrite(ctx: ToolContext, call: WriteCall) {
   const hub = await openHub(ctx, call.dataset);
   const userId = ctx.getUserId();
   if (!userId) return problem("Sign in to the Estimating Hub first.");
+  if(call.tool==='upsert_queue_projects'&&hub.dataset==='live'){const projects=(call.args['projects']||[]) as Record<string,any>[];const questions=[];for(const p of projects){for(const [kind,key] of [['client','client'],['show','show_name']]){const r=await hub.db.rpc('hub_name_check',{k:kind,n:p[key!]});if(r.error)return problem(r.error.message);const result=r.data as Record<string,any>;const answer=p['name_answers']?.[kind!];if(result['status']==='question'&&!answer)questions.push({client:p['client'],show:p['show_name'],kind,...result});if(!dry&&answer){const save=await hub.db.rpc('hub_answer_name',{k:kind,n:p[key!],target:answer.id||null,separate:answer.separate===true});if(save.error)return problem(save.error.message);}else if(!dry&&result['status']==='new'){const save=await hub.db.rpc('hub_answer_name',{k:kind,n:p[key!],target:null,separate:false});if(save.error)return problem(save.error.message);}}}if(questions.length)return reply(hub.dataset,{dry_run:true,saved:false,preview_id:null,name_questions:questions,note:'Show possible matches to the person and resend only their explicit answers. No matches were chosen.'});}
   const hash = await argsHash(call.tool, hub.dataset, call.args);
 
   if (dry) {

@@ -1,3 +1,4 @@
+import {allPages,loadLightWorkbooks,pagedQuery} from '@/lib/past-summary';
 // Storage for the legacy screens, on Lovable Cloud.
 // The prototype keeps everything in one browser entry (eh-pw-v3-state-11) that load() reads
 // and saveNow() writes. Before its scripts run, that entry is written from the database in
@@ -307,6 +308,7 @@ function quiet(action: () => void): void {
 }
 
 function trackLock(d: Dataset, id: string, serverDoc: Doc): void {
+  if(serverDoc["_summary"])return;
   if (workbookStatus(serverDoc) === "draft") lockedDocs[d].delete(id);
   else lockedDocs[d].set(id, serverDoc);
 }
@@ -343,6 +345,7 @@ const timeOf = (doc: Doc): string => JSON.stringify(doc["time"] ?? null);
  * Null when there is nothing to send.
  */
 function toSend(table: Table, d: Dataset, id: string, local: Doc): Doc | null {
+  if(local["_summary"])return null;
   const server = table === "workbooks" ? lockedDocs[d].get(id) : undefined;
   if (!server || workbookStatus(local) !== workbookStatus(server)) return local;
   return timeOf(local) === timeOf(server) ? null : { ...server, time: local["time"] };
@@ -426,36 +429,36 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     states,
     names,
   ] = await Promise.all([
-    db.from("projects").select("dataset,id,doc,updated_at").is("deleted_at",null).in("dataset", sets).order("seq"),
-    db.from("workbooks").select("dataset,id,doc,updated_at").is("deleted_at",null).in("dataset", sets).order("seq"),
-    db
+    allPages(o=>db.from("projects").select("dataset,id,doc,updated_at").is("deleted_at",null).in("dataset",sets).order("dataset").order("id").range(o,o+199)),
+    loadLightWorkbooks(db,sets),
+    pagedQuery<any>(db
       .from("rate_cards")
       .select("id,version,status,published_at,published_by,note,doc,meta")
-      .order("updated_at"),
-    db.from("team").select("dataset,id,doc,sort_order,updated_at").order("sort_order"),
-    db.from("contacts").select("dataset,id,doc,updated_at").order("seq"),
-    db
+      .order("updated_at")),
+    pagedQuery<any>(db.from("team").select("dataset,id,doc,sort_order,updated_at").order("sort_order")),
+    pagedQuery<any>(db.from("contacts").select("dataset,id,doc,updated_at").order("seq")),
+    pagedQuery<any>(db
       .from("feedback")
       .select("id,doc,updated_at")
       .order("created_at", { ascending: false })
-      .order("seq", { ascending: false }),
-    db
+      .order("seq", { ascending: false })),
+    pagedQuery<any>(db
       .from("notifications")
       .select("dataset,id,doc")
       .in("dataset", sets)
       .order("created_at", { ascending: false })
       .order("seq")
-      .limit(400),
-    db.from("user_marks").select("dataset,doc,read_notes").eq("user_id", userId),
-    db.from("settings").select("dataset,key,doc,updated_at").order("seq"),
-    db.from("time_off").select("id,doc").order("created_at").order("id"),
-    db.from("time_off_reasons").select("time_off_id,reason"),
-    db.from("view_time").select("workbook_id,user_id,entries").eq("dataset", "live"),
-    db
+      .limit(400)),
+    pagedQuery<any>(db.from("user_marks").select("dataset,doc,read_notes").eq("user_id", userId)),
+    pagedQuery<any>(db.from("settings").select("dataset,key,doc,updated_at").order("seq")),
+    pagedQuery<any>(db.from("time_off").select("id,doc").order("created_at").order("id")),
+    pagedQuery<any>(db.from("time_off_reasons").select("time_off_id,reason")),
+    pagedQuery<any>(db.from("view_time").select("workbook_id,user_id,entries").eq("dataset", "live")),
+    pagedQuery<any>(db
       .from("rooms")
-      .select("slug,concept,project_id,confirmed,at:body->pub->>at,version_id:body->pub->>wbId"),
-    db.from("sync_state").select("key,doc").in("key", ["exhibitforce", "capacity", "capacity_sample"]),
-    db.from("proposal_names").select("id,doc"),
+      .select("slug,concept,project_id,confirmed,at:body->pub->>at,version_id:body->pub->>wbId")),
+    pagedQuery<any>(db.from("sync_state").select("key,doc").in("key", ["exhibitforce", "capacity", "capacity_sample"])),
+    pagedQuery<any>(db.from("proposal_names").select("id,doc")),
   ]);
   sampleDays = sampleShift("sample", todayIn(new Date()));
   const shown = <T extends { dataset: Dataset; doc: Doc }>(r: T): T => ({
@@ -616,7 +619,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
   for (const r of workbookRows) {
     known.workbooks[r.dataset].set(r.id, r.updated_at);
     // r.doc is not the object the prototype gets: load() parses its own copy from the entry.
-    trackLock(r.dataset, r.id, r.doc);
+    if(!r.doc["_summary"])trackLock(r.dataset, r.id, r.doc);
     if (r.dataset === "live") serverTime.set(r.id, timeKeys(r.doc));
   }
   for (const r of noteRows) base.notes[r.dataset].add(r.id);
@@ -906,7 +909,7 @@ async function syncRecords(d: Dataset, set: DataSet): Promise<void> {
     const open = (id: string): boolean => !blocked.has(blockKey(table, d, id));
     const item = (id: string) => {
       const x = now.get(id);
-      return x ? [{ id, doc: x.doc, json: x.json }] : [];
+      return x && !x.doc["_summary"] ? [{ id, doc: x.doc, json: x.json }] : [];
     };
     const edited = (id: string) =>
       item(id).flatMap((x) => {
@@ -1956,7 +1959,7 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
   const versionOpen = (id: string): boolean =>
     onScreen && st.S["layer"] === "wb" && st.S["wbId"] === id;
   const placeVersion = (row: { id: string; doc: Doc; updated_at: string }): void => {
-    trackLock(d, row.id, structuredClone(row.doc));
+    if(!row.doc["_summary"])trackLock(d, row.id, structuredClone(row.doc));
     if (d === "live") {
       const keys = timeKeys(row.doc);
       serverTime.set(row.id, keys);
@@ -1965,7 +1968,7 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
       const mine = before && ctx ? ownViewTime(before, keys, ctx.self.name) : [];
       row.doc = withViewTime(row.doc, [...(viewExtras.get(row.id) ?? []), ...mine]);
     }
-    legacy().normW(row.doc);
+    if(!row.doc["_summary"])legacy().normW(row.doc);
     set.WBK[row.id] = row.doc;
     seenIds.workbooks[d].set(row.id, String(row.doc["pid"]));
     if (onScreen && st.W && st.W["id"] === row.id) b.setW(row.doc);
@@ -2000,12 +2003,7 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
       .filter((r) => onRemoteSave(known[table][d].get(r.id), r.at ?? "", false) !== "ignore")
       .map((r) => r.id);
     if (wanted.length === 0) return;
-    const res = await db
-      .from(table)
-      .select("id,doc,updated_at")
-      .eq("dataset", d)
-      .in("id", wanted)
-      .order("seq");
+    const res = table === 'workbooks' ? await loadLightWorkbooks(db,[d],wanted) : await db.from(table).select('id,doc,updated_at').eq('dataset',d).in('id',wanted).order('id');
     const arrived = rows<{ id: string; doc: Doc; updated_at: string }>(res);
     if(res.error)throw res.error;
     const absent=wanted.filter(id=>!arrived.some(r=>r.id===id));
@@ -2024,6 +2022,7 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
         continue;
       }
       if (table === "workbooks") {
+        if(row.doc['_summary']&&versionOpen(row.id)){const full=await db.from('workbooks').select('doc').eq('dataset',d).eq('id',row.id).is('deleted_at',null).single();if(full.error)throw full.error;row.doc=full.data.doc;}
         placeVersion(row);
         continue;
       }
@@ -2033,12 +2032,7 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
       const listed = Array.isArray(row.doc["wbs"]) ? (row.doc["wbs"] as string[]) : [];
       const missing = listed.filter((id) => !set.WBK[id]);
       if (missing.length) {
-        const more = await db
-          .from("workbooks")
-          .select("id,doc,updated_at")
-          .eq("dataset", d)
-          .in("id", missing)
-          .order("seq");
+        const more = await loadLightWorkbooks(db,[d],missing);
         const found = rows<{ id: string; doc: Doc; updated_at: string }>(more).map((r) => ({
           ...r,
           doc: outOf(d, r.doc),
@@ -2700,4 +2694,8 @@ export function installStorage(): void {
   // Sends the generated sample set on an admin's first visit to it; otherwise nothing to send.
   st.SAVE.status = "saving";
   queueSync();
+}
+/** Full history was explicitly opened: adopt its exact server copy, never the summary as a save baseline. */
+export function adoptPastWorkbook(id:string,doc:Doc):void {
+ if(!ctx||doc['_summary'])return;const b=bridge(),st=b.get(),d=datasetOf(st.DMODE);trackLock(d,id,structuredClone(doc));legacy().normW(doc);st.WBK[id]=doc;base.workbooks[d].set(id,JSON.stringify(doc));if(st.S['wbId']===id)b.setW(doc);st.PC.clear();
 }

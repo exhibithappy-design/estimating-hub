@@ -212,7 +212,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     if(qty&&sku&&sku!=='0')continue;
     const typed=(typeof cost==='number'&&!x.Sheets[ps]?.['G'+r]?.f)||(typeof price==='number'&&!x.Sheets[ps]?.['H'+r]?.f);
     if(!typed||!n(cost)&&!n(price))continue;
-    const name=sku&&sku!=='0'?sku:`Rental item [${ps}!G${r}]`;
+    const name=str(ps,'I'+r)|| (sku&&sku!=='0'?sku:`Rental item [${ps}!G${r}]`);
     w['items'].push({sku:name,qty:1,uc:n(cost),ur:n(price),uh:0,manualHours:true,src:'v25',rateSource:{manualCost:true,manualRetail:true,manualTotal:true},sourceInput:{totalCost:n(cost),totalPrice:n(price),qty}});
     track(ps,'H'+r,name,price,'items.lines',w['items'].length-1);
   }

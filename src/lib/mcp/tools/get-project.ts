@@ -15,7 +15,7 @@ export default defineTool({
   },
   annotations: READ_ONLY,
   handler: async ({ project, dataset }, ctx) => {
-    const hub = await openHub(ctx, dataset);
+    const hub = await openHub(ctx, dataset,[{project}]);
     const found = hub.engine.project(project);
     if (!found) return problem(NO_PROJECT);
     const deck = found["design_deck"] as { workbook_id: string; file_name: string | null } | null;

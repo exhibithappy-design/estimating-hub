@@ -1,3 +1,4 @@
+import {allPages,loadLightWorkbooks,pagedQuery} from './past-summary';
 // The public capacity page's published copy, made on the server from live data by the
 // prototype's own functions. Run after every BambooHR sync and, within a minute, after any
 // change to a live show, version, team member, setting or time-off entry. Nobody needs to
@@ -53,18 +54,18 @@ interface Opened {
 async function openSet(dataset: Dataset, today: string): Promise<Opened> {
   const live = dataset === "live";
   const [projects, workbooks, rates, team, liveTeam, contacts, settings, off] = await Promise.all([
-    admin.from("projects").select("id,doc,updated_at").is("deleted_at",null).eq("dataset", dataset).order("seq"),
-    admin.from("workbooks").select("id,doc,updated_at").is("deleted_at",null).eq("dataset", dataset).order("seq"),
+    allPages(o=>admin.from("projects").select("id,doc,updated_at").is("deleted_at",null).eq("dataset",dataset).order("id").range(o,o+199)),
+    loadLightWorkbooks(admin,[dataset]),
     admin
       .from("rate_cards")
       .select("version,status,published_at,published_by,note,doc,meta")
       .order("updated_at"),
     admin.from("team").select("name,doc").eq("dataset", dataset).order("sort_order"),
     admin.from("team").select("name,doc").eq("dataset", "live").order("sort_order"),
-    admin.from("contacts").select("id,doc").eq("dataset", "live").order("seq"),
+    pagedQuery<any>(admin.from("contacts").select("id,doc").eq("dataset", "live").order("seq")),
     admin.from("settings").select("key,doc").eq("dataset", dataset).eq("key", "TCFG"),
     // Dates only: the reasons are never read here.
-    admin.from("time_off").select("id,doc").order("created_at").order("id"),
+    pagedQuery<any>(admin.from("time_off").select("id,doc").order("created_at").order("id")),
   ]);
   const failed = [projects, workbooks, rates, team, liveTeam, contacts, settings, off].find(
     (r) => r.error,

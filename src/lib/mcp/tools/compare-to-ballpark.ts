@@ -19,7 +19,7 @@ export default defineTool({
   inputSchema: { ...workbookArgs, ...datasetArg },
   annotations: READ_ONLY,
   handler: async ({ dataset, ...ref }, ctx) => {
-    const hub = await openHub(ctx, dataset);
+    const hub = await openHub(ctx, dataset, [workbookRef(ref)]);
     const out = hub.engine.vsBallpark(workbookRef(ref));
     return out ? reply(hub.dataset, out) : problem(NO_VERSION);
   },

@@ -16,7 +16,7 @@ export default defineTool({
   },
   annotations: READ_ONLY,
   handler: async ({ dataset, version_a, version_b }, ctx) => {
-    const hub = await openHub(ctx, dataset);
+    const hub = await openHub(ctx, dataset, [{workbook:version_a},{workbook:version_b}]);
     const out = hub.engine.diff({ workbook: version_a }, { workbook: version_b });
     return out ? reply(hub.dataset, out) : problem(NO_VERSION);
   },

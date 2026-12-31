@@ -237,6 +237,7 @@ export type Database = {
       }
       clients: {
         Row: {
+          combined_into: string | null
           created_at: string
           doc: Json | null
           exhibitforce_customer_no: string | null
@@ -250,6 +251,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          combined_into?: string | null
           created_at?: string
           doc?: Json | null
           exhibitforce_customer_no?: string | null
@@ -262,6 +264,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          combined_into?: string | null
           created_at?: string
           doc?: Json | null
           exhibitforce_customer_no?: string | null
@@ -273,7 +276,15 @@ export type Database = {
           synced_at?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "clients_combined_into_fkey"
+            columns: ["combined_into"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       contacts: {
         Row: {
@@ -527,6 +538,108 @@ export type Database = {
         }
         Relationships: []
       }
+      name_aliases: {
+        Row: {
+          confirmed_at: string
+          confirmed_by: string | null
+          kind: string
+          name: string
+          name_key: string
+          target_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string
+          confirmed_by?: string | null
+          kind: string
+          name: string
+          name_key: string
+          target_id: string
+        }
+        Update: {
+          confirmed_at?: string
+          confirmed_by?: string | null
+          kind?: string
+          name?: string
+          name_key?: string
+          target_id?: string
+        }
+        Relationships: []
+      }
+      name_checks: {
+        Row: {
+          a: string
+          a_id: string | null
+          b: string
+          b_id: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          id: string
+          kind: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          a: string
+          a_id?: string | null
+          b: string
+          b_id?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          id?: string
+          kind: string
+          status?: string
+        }
+        Update: {
+          a?: string
+          a_id?: string | null
+          b?: string
+          b_id?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          id?: string
+          kind?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      name_combinations: {
+        Row: {
+          actor: string
+          alias_before: Json | null
+          created_at: string
+          from_id: string
+          id: string
+          kind: string
+          moved: NonNullable<Json>
+          to_id: string
+          undone_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          alias_before?: Json | null
+          created_at?: string
+          from_id: string
+          id?: string
+          kind: string
+          moved: NonNullable<Json>
+          to_id: string
+          undone_at?: string | null
+        }
+        Update: {
+          actor?: string
+          alias_before?: Json | null
+          created_at?: string
+          from_id?: string
+          id?: string
+          kind?: string
+          moved?: NonNullable<Json>
+          to_id?: string
+          undone_at?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           created_at: string
@@ -588,6 +701,72 @@ export type Database = {
           },
         ]
       }
+      past_workbook_summaries: {
+        Row: {
+          concept: string | null
+          created: string | null
+          dataset: string
+          deleted_at: string | null
+          id: string
+          issued_at: string | null
+          past_meta: Json | null
+          past_summary: NonNullable<Json>
+          phase: string | null
+          project_id: string
+          rate_card_version: string | null
+          round: number | null
+          signed_at: string | null
+          status: string | null
+          updated_at: string
+          vno: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          concept?: string | null
+          created?: string | null
+          dataset: string
+          deleted_at?: string | null
+          id: string
+          issued_at?: string | null
+          past_meta?: Json | null
+          past_summary: NonNullable<Json>
+          phase?: string | null
+          project_id: string
+          rate_card_version?: string | null
+          round?: number | null
+          signed_at?: string | null
+          status?: string | null
+          updated_at: string
+          vno?: number | null
+        }
+        Update: {
+          concept?: string | null
+          created?: string | null
+          dataset?: string
+          deleted_at?: string | null
+          id?: string
+          issued_at?: string | null
+          past_meta?: Json | null
+          past_summary?: NonNullable<Json>
+          phase?: string | null
+          project_id?: string
+          rate_card_version?: string | null
+          round?: number | null
+          signed_at?: string | null
+          status?: string | null
+          updated_at?: string
+          vno?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "past_workbook_summaries_dataset_id_fkey"
+            columns: ["dataset", "id"]
+            isOneToOne: true
+            referencedRelation: "workbooks"
+            referencedColumns: ["dataset", "id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_path: string | null
@@ -630,10 +809,12 @@ export type Database = {
           doc: NonNullable<Json>
           due: string | null
           estimator: string | null
+          filing_year: number | null
           id: string
           job_no: string | null
           seq: number
           show: string | null
+          show_id: string | null
           show_open: string | null
           status: string | null
           updated_at: string
@@ -650,10 +831,12 @@ export type Database = {
           doc: NonNullable<Json>
           due?: string | null
           estimator?: string | null
+          filing_year?: number | null
           id: string
           job_no?: string | null
           seq?: number
           show?: string | null
+          show_id?: string | null
           show_open?: string | null
           status?: string | null
           updated_at?: string
@@ -669,10 +852,12 @@ export type Database = {
           doc?: NonNullable<Json>
           due?: string | null
           estimator?: string | null
+          filing_year?: number | null
           id?: string
           job_no?: string | null
           seq?: number
           show?: string | null
+          show_id?: string | null
           show_open?: string | null
           status?: string | null
           updated_at?: string
@@ -684,6 +869,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_show_id_fkey"
+            columns: ["show_id"]
+            isOneToOne: false
+            referencedRelation: "shows"
             referencedColumns: ["id"]
           },
         ]
@@ -956,6 +1148,36 @@ export type Database = {
         }
         Relationships: []
       }
+      shows: {
+        Row: {
+          combined_into: string | null
+          id: string
+          name: string
+          name_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          combined_into?: string | null
+          id?: string
+          name: string
+          name_key: string
+        }
+        Update: {
+          combined_into?: string | null
+          id?: string
+          name?: string
+          name_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shows_combined_into_fkey"
+            columns: ["combined_into"]
+            isOneToOne: false
+            referencedRelation: "shows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sync_state: {
         Row: {
           doc: NonNullable<Json>
@@ -1189,6 +1411,7 @@ export type Database = {
           deleted_data: Json | null
           doc: NonNullable<Json>
           id: string
+          is_past: boolean | null
           phase: string | null
           project_id: string
           rate_card_version: string | null
@@ -1208,6 +1431,7 @@ export type Database = {
           deleted_data?: Json | null
           doc: NonNullable<Json>
           id: string
+          is_past?: never
           phase?: string | null
           project_id: string
           rate_card_version?: string | null
@@ -1226,6 +1450,7 @@ export type Database = {
           deleted_data?: Json | null
           doc?: NonNullable<Json>
           id?: string
+          is_past?: never
           phase?: string | null
           project_id?: string
           rate_card_version?: string | null
@@ -1297,11 +1522,29 @@ export type Database = {
         }
         Returns: boolean
       }
+      hub_answer_name: {
+        Args: { k: string; n: string; separate?: boolean; target?: string }
+        Returns: string
+      }
+      hub_canonical: { Args: { i: string; k: string }; Returns: string }
+      hub_close_name: {
+        Args: { a: string; b: string; k: string }
+        Returns: boolean
+      }
+      hub_combine_names: {
+        Args: { from_id: string; k: string; to_id: string }
+        Returns: string
+      }
       hub_delete_restore: { Args: { _request: Json }; Returns: Json }
       hub_deleted_ids: { Args: { _dataset: string }; Returns: Json }
       hub_expired_versions: { Args: Record<PropertyKey, never>; Returns: Json }
       hub_internal_edit: { Args: Record<PropertyKey, never>; Returns: boolean }
+      hub_known_name: { Args: { k: string; n: string }; Returns: string }
+      hub_name_check: { Args: { k: string; n: string }; Returns: Json }
+      hub_name_distance: { Args: { a: string; b: string }; Returns: number }
+      hub_name_key: { Args: { n: string }; Returns: string }
       hub_purge_expired_version: { Args: { _id: string }; Returns: boolean }
+      hub_undo_names: { Args: { batch: string }; Returns: number }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_name_reviewer: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }

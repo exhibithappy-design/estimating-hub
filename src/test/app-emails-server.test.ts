@@ -16,6 +16,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       is: (col:string,value:unknown)=>{rows=rows.filter(r=>(r[col]??null)===value);return q;},
       order: () => q,
       limit: () => q,
+      range: (a:number,b:number) => Promise.resolve({data:rows.slice(a,b+1),error:null}),
       eq: (col: string, value: unknown) => {
         rows = rows.filter((r) => r[col] === value);
         return q;

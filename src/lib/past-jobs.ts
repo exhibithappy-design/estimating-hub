@@ -1,3 +1,4 @@
+import {buildPastSummary} from './past-summary';
 // One historical import/reprice model shared by browser and MCP. Pricing stays in the Hub engine.
 import { parseV25, reconcileV25, V25_BLOCKED, V25_FUTURE_SHOW, v25IsFutureShow, type V25Engine, type V25Parsed } from './v25';
 export { V25_FUTURE_SHOW };
@@ -35,7 +36,7 @@ export function issuedV25(p:V25Parsed,engine:V25Engine,today?:string) {
 export function pastTotals(report:ReturnType<typeof issuedV25>['report']){const pick=(list:{category:string;workbook:number;hub:number;difference:number}[])=>list.find(c=>c.category==='Investment');const t=pick(report.hubMath);return {workbookTotal:t?.workbook,hubTotal:t?.hub,difference:t?.difference};}
 export function parsePastFile(bytes:Uint8Array,filename:string,engine:V25Engine,today?:string) {
   const parsed=parseV25(bytes,filename,engine);const issued=issuedV25(parsed,engine,today);
-  return {parsed,...issued};
+  return {parsed,...issued,engine};
 }
 export function historicalProject(p:V25Parsed,id:string,estimator='',month=''):PastDoc {
   const d=p.details; const date=month?month+'-01':d['pricedDate'];
@@ -56,7 +57,7 @@ export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,w
   Object.assign(w['past'],{outcome,pricedMonth,pricedDate:pricedDate.startsWith(pricedMonth)?pricedDate:'',signedDate:signed});
   w['version']['status']='Issued';delete w['signedAt'];if(signed)w['signedAt']=signed;if(outcome==='Signed')p['signed']={wid,date:signed||null};
   w['importDifferences']=[...(file.report.formulaFlag?[{key:'formula',reason:file.report.formulaFlag,reviewed:false}]:[]),...file.report.unmapped.map((x,i)=>({...x,key:'unmapped-'+i,reviewed:false})),...file.report.lineDifferences.map((x,i)=>({...x,key:'line-'+i,reason:`${x['name']}: issued ${x['workbook']}, Hub ${x['hub']}`,reviewed:false}))];
-  w['importNotes']=structuredClone(file.report.notes);
+  w['importNotes']=structuredClone(file.report.notes);w['pastSummary']=buildPastSummary(w,file.engine);
   return {project:p,workbook:w};
 }
 export function repriceWorkbook(source:PastDoc,card:PastDoc,version:string,engine:V25Engine) {
@@ -114,10 +115,11 @@ export function pastStartCarry(source:PastDoc) {
     if(area<=0)row['typedSqft']=typed;
     return [row];
   });
-  return {hanging,lowered};
+  const needsPrice=(source['items']||[]).filter((r:PastDoc)=>Number(r['uc'])>0&&!(Number(r['ur'])>0)).map((r:PastDoc)=>({name:r['sku'],cost:Number(r['uc'])*Number(r['qty']||1)}));return {hanging,lowered,needsPrice};
 }
 export function derivedProject(source:PastDoc,old:PastDoc,details:PastDoc,card:PastDoc,version:string,engine:V25Engine,id:string,wid:string,today:string) {
   for(const k of ['jobno','show','showOpen','installStart','est'])if(!details[k])throw new Error('Enter the new job number, show, dates and estimator.');
+  details={...details,w:details['w']??old['w']??source['job']?.['w'],d:details['d']??old['d']??source['job']?.['d']};
   const p:PastDoc={...historicalProject({details:old,workbook:source} as V25Parsed,id),...details,id,status:'active',outcome:null,signed:null,wbs:[wid],p2e:{status:'done',date:today},basedOn:{project:old['id'],workbook:source['id'],jobno:old['jobno'],pricedMonth:source['past']?.['pricedMonth']||source['created']?.slice(0,7)}};delete (p as PastDoc)['past'];
-  const w=repriceWorkbook(source,card,version,engine),carry=pastStartCarry(source);w['hanging']=carry.hanging;w['lowmu']={};w['muVal']={};delete w['v25Source'];Object.assign(w,{id:wid,pid:id,vno:1,created:today,basedOn:p['basedOn'],meetings:[],deck:'',reviewed:{}});Object.assign(w['job'],{client:p['client'],show:p['show'],showOpen:p['showOpen'],installStart:p['installStart'],city:p['city'],venue:p['venue'],w:p['w'],d:p['d'],jobno:p['jobno']});return {project:p,workbook:w};
+  const w=repriceWorkbook(source,card,version,engine),carry=pastStartCarry(source);w['hanging']=carry.hanging;w['pastPriceChecks']=(w['items']||[]).filter((r:PastDoc)=>Number(r['uc'])>0&&!(Number(r['ur'])>0)).map((r:PastDoc)=>({sku:r['sku'],cost:r['uc'],quantity:r['qty']}));w['lowmu']={};w['muVal']={};delete w['v25Source'];delete w['pastSummary'];delete w['_summary'];Object.assign(w,{id:wid,pid:id,vno:1,created:today,basedOn:p['basedOn'],meetings:[],deck:'',reviewed:{}});Object.assign(w['job'],{client:p['client'],show:p['show'],showOpen:p['showOpen'],installStart:p['installStart'],city:p['city'],venue:p['venue'],w:p['w'],d:p['d'],jobno:p['jobno']});return {project:p,workbook:w};
 }

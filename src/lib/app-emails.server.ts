@@ -1,3 +1,4 @@
+import {pagedQuery} from './past-summary';
 // The app's five internal emails: who is told, with what, and that each event is told once.
 // Everything an email says and everyone it goes to is read here from the database; the
 // browser only names the show, version or room an event is about. Live data only: the sample
@@ -54,7 +55,7 @@ async function directory(): Promise<Directory> {
   const [profiles, roles, contacts] = await Promise.all([
     supabaseAdmin.from("profiles").select("user_id,name,email,notify"),
     supabaseAdmin.from("user_roles").select("user_id,role"),
-    supabaseAdmin.from("contacts").select("id,name,doc").eq("dataset", "live"),
+    pagedQuery<any>(supabaseAdmin.from("contacts").select("id,name,doc").eq("dataset", "live").order("id")),
   ]);
   if (profiles.error) throw profiles.error;
   if (roles.error) throw roles.error;
@@ -279,7 +280,7 @@ async function rooms(filter: {
   if (filter.projectId) query = query.eq("project_id", filter.projectId);
   if (filter.slug) query = query.eq("slug", filter.slug);
   if (filter.validUntil) query = query.eq("valid_until", filter.validUntil);
-  const found = await query.order("slug").order("concept");
+  const found = await pagedQuery<any>(query.order("slug").order("concept"));
   if (found.error) throw found.error;
   return found.data.map((r) => ({
     slug: r.slug,

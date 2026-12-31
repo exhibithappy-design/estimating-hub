@@ -24,7 +24,7 @@ export default defineTool({
   },
   annotations: READ_ONLY,
   handler: async ({ dataset, line_id, ...ref }, ctx) => {
-    const hub = await openHub(ctx, dataset);
+    const hub = await openHub(ctx, dataset, [workbookRef(ref)]);
     const out = hub.engine.trace(workbookRef(ref), line_id);
     if (!out) return problem(NO_VERSION);
     return typeof out["error"] === "string" ? problem(out["error"]) : reply(hub.dataset, out);

@@ -29,7 +29,7 @@ export default defineTool({
   },
   annotations: READ_ONLY,
   handler: async ({ dataset, steps, ...ref }, ctx) => {
-    const hub = await openHub(ctx, dataset);
+    const hub = await openHub(ctx, dataset, [workbookRef(ref)]);
     const found = hub.engine.workbook(workbookRef(ref), steps ?? []);
     return found ? reply(hub.dataset, found) : problem(NO_VERSION);
   },

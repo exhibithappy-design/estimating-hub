@@ -19,7 +19,7 @@ export default defineTool({
   inputSchema: { ...workbookArgs, ...datasetArg },
   annotations: READ_ONLY,
   handler: async ({ dataset, ...ref }, ctx) => {
-    const hub = await openHub(ctx, dataset);
+    const hub = await openHub(ctx, dataset, [workbookRef(ref)]);
     const found = hub.engine.timeline(workbookRef(ref));
     return found ? reply(hub.dataset, found) : problem(NO_VERSION);
   },

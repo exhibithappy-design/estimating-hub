@@ -40,6 +40,14 @@
                     "format": "ends_with",
                     "pattern": ".*\\.xlsx$"
                   },
+                  "filing": {
+                    "description": "Only the person’s explicit answers: client/show as {id} or {separate:true}, year as YYYY. Never choose a match yourself.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
                   "base64": {
                     "type": "string",
                     "maxLength": 21000000
@@ -1845,6 +1853,14 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "name_answers": {
+                    "description": "Only explicit person-selected client/show {id} or {separate:true}; never choose a match yourself.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
                   "project_id": {
                     "description": "Only after a dry run returned a conflict for this row: the project_id of the candidate the person picked.",
                     "type": "string"

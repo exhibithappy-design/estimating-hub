@@ -245,3 +245,7 @@
 - Openings hover cards (`QT` entries with `o`) carry dates and a state only ("Jan 4 to Jan 8, Open"), one per block drawn. The next-opening sentence names the first day only, with a Show button when that day is off screen.
 
 - Import review follows the approved HTML: latest revision per job, per-file sources and notes, independent answerable details, neutral controls and undo. Rates to review is an immutable past-version flag cleared only by a separate `past_job_reviews` row (`rates-to-review`); the server and database verify admin/estimator and audit clearance, never update the version. Browser and MCP exclude uncleared versions from Comparables and repricing. Why: issued history must never unlock.
+
+## Archive stored summaries and filing
+- Boot and list-only MCP calls load `past_workbook_summaries` through `past-summary.ts`; only explicit detail calls fetch full past documents. Summaries never enter normalization, calculation or save baselines. Why: frozen cards must not slow boot or overwrite history.
+- Filing uses confirmed client/show ids and protected name RPCs, retaining original job text. Why: imports, sync, combine and undo must resolve the same identity without guessing.
