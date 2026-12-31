@@ -150,7 +150,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   for(let r=1;r<=max('Main');r++)for(let c=0;c<26;c++) {
     const a=XLSX.utils.encode_cell({r:r-1,c}); const v=str('Main',a);
     if(/expo|convention center|convention centre/i.test(v)&&!x.Sheets['Main']?.[a]?.f) venue=v;
-    if(r>=15&&r<=23&&v&&!x.Sheets['Main']?.[a]?.f&&c!==19&&c!==21)notes.push({sheet:'Main',cell:a,text:v});
+    if(r>=15&&v&&!x.Sheets['Main']?.[a]?.f)notes.push({sheet:'Main',cell:a,text:v});
   }
   const showOpen=template?'':v25ShowDate(field('Show Start Date')??val(info,'B7'),field('Show Date'));
   const details:Doc={jobNumber,client:v25Detail(field('Client'))||title?.[2]||'',show:v25Detail(field('Show Name'))||title?.[3]||'',city:text(field('Show Location')),venue,
@@ -403,7 +403,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   track('Rental Misc','F'+odcRow,'Rental ODC',val('Rental Misc','F'+odcRow),'misc.odc',0);
   track('Rental Labor','G14','Onsite subtotal',val('Rental Labor','G14'),'labor.onsiteSubtotal',0);
   const targets:Record<string,number>={};
-  const sections:Record<string,number>={Rental:pdfRow(/rental package.*subtotal/i,0),'Client Purchase':pdfRow(/rental package.*subtotal/i,1),Graphics:pdfRow(/^graphics production subtotal/i),AV:pdfRow(/^audio\/visual.*subtotal/i),Flooring:pdfRow(/^flooring subtotal/i),Furniture:pdfRow(/^furniture subtotal/i),Transportation:pdfRow(/^transportation subtotal/i),'I&D':pdfRow(/^installation & dismantle subtotal/i),GC:pdfLabels.find(([r,t])=>/^gc services subtotal$/i.test(t)||/^subtotal$/i.test(t)&&/\b(?:gc|general (?:contractor|conditions))\b/i.test(pdfLabels.filter(([h,v])=>h<r&&/^\d+(?:\.\d+)?\)|^(?:gc|general (?:contractor|conditions))\b/i.test(v)).at(-1)?.[1]||''))?.[0]||0};
+  const sections:Record<string,number>={Rental:pdfRow(/rental package.*subtotal/i,0),'Client Purchase':pdfRow(/rental package.*subtotal/i,1),Graphics:pdfRow(/^graphics production subtotal/i),AV:pdfRow(/^audio\/visual.*subtotal/i),Flooring:pdfRow(/^flooring subtotal/i),Furniture:pdfRow(/^furniture subtotal/i),Transportation:pdfRow(/^transportation subtotal/i),'I&D':pdfRow(/^installation & dismantle subtotal/i),GC:pdfLabels.find(([r,t])=>/^gc services subtotal$/i.test(t)||/^subtotal$/i.test(t)&&/\b(?:gc|general (?:contractor|conditions))\b/i.test(pdfLabels.filter(([h,v])=>h<r&&/^\d+(?:\.\d+)?(?:\)|\s)|^(?:gc|general (?:contractor|conditions))\b/i.test(v)).at(-1)?.[1]||''))?.[0]||0};
   for(const [cat,row] of Object.entries(sections)){targets[cat]=row?num(pdf,'F'+row):0;if(!row&&cat!=='GC')moved.push({sheet:pdf,what:cat+' subtotal line'});}
   const pdfSub=pdfRow(/^subtotal \(all sections\)/i);if(!pdfSub)moved.push({sheet:pdf,what:'Subtotal (All Sections) line'});
   const mainDisc=rowOf('Main','T',/^total dis\w*ount applied/i,10,1,40),mainTax=rowOf('Main','T',/^total est\. taxes/i,11,1,40);

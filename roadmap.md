@@ -65,3 +65,8 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] Approved dialog: empty, reading, bulk mixed/ready/details, single ready/missing/refused, imported; neutral controls and undo.
 - [x] Real-workbook and regression tests: 585 passed, 3 skipped; build OK. All states in light/dark at 1280/1440 and phone; isolated Import, month/year, outcome, missing details and Undo exercised, zero live writes. Stored 11182 and 11200 issued totals unchanged; original XLSX files unavailable for those two.
 - [x] Ready to commit only; do not publish.
+
+# Approved importer punchlist (Dec 31)
+- [x] Derived-only sign count/area carry and review flag, standard markups, unchanged deal preview.
+- [x] Outcome menus, inline Optional, text-based source-note display and GC heading detection.
+- [x] Full suite: 591 passed, 3 skipped; build OK. Requested screenshots checked at 1440/1280/390 in light/dark, editable signs and both flags exercised, zero writes. Commit normally; do not publish.

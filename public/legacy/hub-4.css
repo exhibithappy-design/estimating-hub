@@ -1025,3 +1025,5 @@ html[data-eh=dark] .ip-note.act{background:#2b1020;color:#ff86ab}html[data-eh=da
 @media(prefers-reduced-motion:reduce){.ip-row.new{animation:none}}
 .ip-win .hubselect{position:relative}.ip-note.act{color:#a91749}.ip-win .ip-pan>h4{font-family:var(--head)}
 .ip-win .ip-file-toggle{color:var(--eh-ink);margin-top:12px}
+
+.outcomechoices .floatlist button.on{background:#111!important;color:#fff!important}.outcomechoices .floatlist button{height:40px;min-height:40px;border-radius:8px}.ip-win .hubselect>svg,.ip-win .hubselect:hover>svg,.ip-win .hubselect:focus>svg{color:var(--eh-muted)}.ip-f>span>small{font-size:inherit;font-weight:400}

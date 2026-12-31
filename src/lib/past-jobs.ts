@@ -100,8 +100,24 @@ export function pastPreview(source:PastDoc,card:PastDoc,version:string,engine:V2
   for(const name of ['avCx','floorCx','miscCustom','rand','furn'])for(const row of source[name]||[]){if(row['qty']||row['cost'])handEntered.push({name:row['desc']||name,quantity:row['qty'],cost:row['cost'],markup:row['mu']});}
   return {thenTotal,nowTotal,difference:roundMoney(nowTotal-thenTotal),percent:thenTotal?roundMoney((nowTotal/thenTotal-1)*100):0,thenCard:source['rcv'],nowCard:version,categories:[...new Set([...Object.keys(a),...Object.keys(b)])].map(category=>({category,then:roundMoney(a[category]||0),now:roundMoney(b[category]||0),difference:roundMoney((b[category]||0)-(a[category]||0))})).sort((x,y)=>Math.abs(y.difference)-Math.abs(x.difference)),lines,noLonger,needsPrice,handEntered,workbook:nowWorkbook};
 }
+/** New-work carry only; repricing keeps the historical deal's parameters. */
+export function pastStartCarry(source:PastDoc) {
+  const lowered=Object.keys(source['lowmu']||{}).filter(k=>source['lowmu'][k]).map(category=>({category,value:source['muVal']?.[category]}));
+  const hanging=(source['hanging']||[]).flatMap((original:PastDoc)=>{
+    const row=structuredClone(original),l=Number(row['l'])||0,w=Number(row['w'])||0,h=Number(row['hgt'])||0;
+    const area=row['sides']===4?2*(l+w)*h:(l+w)*h,typed=Number(row['sourceSqft']);
+    delete row['sourceSqft'];
+    if(!Number.isFinite(typed)||typed<=0)return [row];
+    const count=area>0?typed/area:0;
+    if(count>=1&&Math.abs(count-Math.round(count))<1e-8)return Array.from({length:Math.round(count)},()=>structuredClone(row));
+    row['signReview']={typed,area};
+    if(area<=0)row['typedSqft']=typed;
+    return [row];
+  });
+  return {hanging,lowered};
+}
 export function derivedProject(source:PastDoc,old:PastDoc,details:PastDoc,card:PastDoc,version:string,engine:V25Engine,id:string,wid:string,today:string) {
   for(const k of ['jobno','show','showOpen','installStart','est'])if(!details[k])throw new Error('Enter the new job number, show, dates and estimator.');
   const p:PastDoc={...historicalProject({details:old,workbook:source} as V25Parsed,id),...details,id,status:'active',outcome:null,signed:null,wbs:[wid],p2e:{status:'done',date:today},basedOn:{project:old['id'],workbook:source['id'],jobno:old['jobno'],pricedMonth:source['past']?.['pricedMonth']||source['created']?.slice(0,7)}};delete (p as PastDoc)['past'];
-  const w=repriceWorkbook(source,card,version,engine);Object.assign(w,{id:wid,pid:id,vno:1,created:today,basedOn:p['basedOn'],meetings:[],deck:'',reviewed:{}});Object.assign(w['job'],{client:p['client'],show:p['show'],showOpen:p['showOpen'],installStart:p['installStart'],city:p['city'],venue:p['venue'],w:p['w'],d:p['d'],jobno:p['jobno']});return {project:p,workbook:w};
+  const w=repriceWorkbook(source,card,version,engine),carry=pastStartCarry(source);w['hanging']=carry.hanging;w['lowmu']={};w['muVal']={};delete w['v25Source'];Object.assign(w,{id:wid,pid:id,vno:1,created:today,basedOn:p['basedOn'],meetings:[],deck:'',reviewed:{}});Object.assign(w['job'],{client:p['client'],show:p['show'],showOpen:p['showOpen'],installStart:p['installStart'],city:p['city'],venue:p['venue'],w:p['w'],d:p['d'],jobno:p['jobno']});return {project:p,workbook:w};
 }
