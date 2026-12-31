@@ -92,3 +92,10 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 # Public capacity availability-judgment removal (Dec 31)
 - [x] Remove estimator meter and labels, forecast, team row, open boxes and legends; rename Schedule, keep work bars and all other content.
 - [x] Public page checked at 1440 and 390 with all refreshes/writes blocked; Schedule and Projects checked. Existing removal-specific tests updated. Full suite once: 606 passed, 1 obsolete expectation failed, 14 skipped; corrected expectation and reran its file: 10 passed. Build OK; commit only, no publish.
+
+# Five past-job fixes (Dec 31)
+- [x] Future Signed allowed across importer/editor/server/connector; preserve informational note.
+- [x] Remote import race, Show Not set reset, template/size/show correction, past-only standby pickers.
+- [x] Current database editor and guard updated additively; single-job project fields/history, deletion guards preserved.
+- [x] Isolated database function check including deleted job; existing suite once; commit without publishing. No browser checks.
+- Checks: isolated current-function check passed once, including deleted job/version and immutable issued values. Full suite once: 610 passed, 2 obsolete fixture failures, 14 skipped; explicit filing-year answers corrected those fixtures, their file passed 9/9. Final five-fix regression file passed 5/5. Browser/screenshots skipped as requested.

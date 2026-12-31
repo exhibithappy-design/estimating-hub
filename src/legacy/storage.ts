@@ -2058,7 +2058,8 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
         retries.delete(blockKey("projects", d, row.id));
       }
       trackOwner(d, row.doc);
-      if (local) set.PROJ[set.PROJ.indexOf(local)] = row.doc;
+      const current = find(row.id); // Import may have added this project while versions loaded.
+      if (current) set.PROJ[set.PROJ.indexOf(current)] = row.doc;
       else set.PROJ.push(row.doc);
       seenIds.projects[d].set(row.id, row.id);
       base.projects[d].set(row.id, JSON.stringify(row.doc));

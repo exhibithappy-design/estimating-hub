@@ -92,7 +92,7 @@ describe('reader follows headings and labels, not fixed cells', () => {
     expect(v25Blocked(100000, 105000)).toBe('');
     expect(v25Blocked(281110.17, 281110.17)).toBe('');
   });
-  it('future show dates come from Show Start Date or Show Date text; unknown dates stay normal and future shows never import as Signed', async () => {
+  it('future show dates come from Show Start Date or Show Date text; unknown dates stay normal and future shows can be Signed', async () => {
     expect(v25ShowDate('2027-04-07', 'March 25 - 27, 2026')).toBe('2027-04-07');
     expect(v25ShowDate('', 'March 25 - 27, 2026')).toBe('2026-03-25');
     expect(v25ShowDate(undefined, 'April 7-9, 2027')).toBe('2027-04-07');
@@ -110,7 +110,7 @@ describe('reader follows headings and labels, not fixed cells', () => {
     expect(futureText.parsed.details['showOpen']).toBe('2027-04-07');
     expect(futureText.report.futureShow).toBe(true);
     expect(futureText.report.futureNotice).toBe(V25_FUTURE_SHOW);
-    expect(() => makePastRecord(futureText, 'p', 'w', 'Signed', '', '2026-12', '', '2026-12-29')).toThrow(V25_FUTURE_SHOW);
+    expect(makePastRecord(futureText, 'p', 'w', 'Signed', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Signed');
     expect(makePastRecord(futureText, 'p', 'w', 'Lost', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Lost');
     expect(makePastRecord(futureText, 'p', 'w', 'Archived', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Archived');
     // Neither date present -> unknown, no notice, Signed allowed
@@ -148,7 +148,7 @@ describe('Import past jobs window', () => {
     const run=hub();
     expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:false,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
     expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
-    expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12',futureShow:true})")).toBe(false);
+    expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12',futureShow:true})")).toBe(true);
     expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',futureShow:true})")).toBe(true);
     expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',error:'Unreadable'})")).toBe(false);
     expect(run("pastImportHint({rows:[{details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',pricedMonth:'2026-12',outcome:''}]})")).toBe('');
@@ -198,7 +198,7 @@ describe.skipIf(!real('11370'))('11370 (newer template): the misread that gave $
     const file = parsePastFile(new Uint8Array(readFileSync(`${dir}/${name}`)), name, engine, '2026-12-29');
     expect(file.report.futureShow).toBe(true);
     expect(file.report.futureNotice).toBe(V25_FUTURE_SHOW);
-    expect(() => makePastRecord(file, 'p', 'w', 'Signed', '', '2026-12', '', '2026-12-29')).toThrow(V25_FUTURE_SHOW);
+    expect(makePastRecord(file, 'p', 'w', 'Signed', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Signed');
     expect(makePastRecord(file, 'p', 'w', 'Lost', '', '2026-12', '', '2026-12-29').workbook['past'].outcome).toBe('Lost');
   });
 });

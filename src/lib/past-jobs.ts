@@ -45,7 +45,7 @@ export function historicalProject(p:V25Parsed,id:string,estimator='',month=''):P
 export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,wid:string,outcome:Outcome='',estimator='',month='',signedDate='',today?:string) {
   if(file.report.blocked)throw new Error(`${V25_BLOCKED}. ${file.report.blocked}`);
   if(!['','Signed','Lost','Archived'].includes(outcome))throw new Error('Invalid past job outcome.');
-  if((file.report.futureShow||v25IsFutureShow(String(file.parsed.details['showOpen']||''),today))&&outcome==='Signed')throw new Error(`${V25_FUTURE_SHOW} Future shows can only be imported as Lost or Archived, never Signed.`);
+  void today; // Future show dates are information, not outcome eligibility.
   if(pastMissingDetails(file.parsed.details,month).length)throw new Error('Add job number, client, booth size and priced month.');
   if(!/^\d{4}-\d{2}$/.test(month||file.parsed.details['pricedMonth']))throw new Error('Pick the priced month and year.');
   if(signedDate&&!/^\d{4}-\d{2}-\d{2}$/.test(signedDate))throw new Error('Enter the signed date as a full date, or leave it empty.');

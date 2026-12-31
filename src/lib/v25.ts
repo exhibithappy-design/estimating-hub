@@ -136,8 +136,10 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   const title=str('Main','T1').match(/^#?(\d+)[,\s]+(.+?)\s*@\s*(.+)$/);
   const jobNumber=v25Detail(field('PO#'))||title?.[1]||filename.match(/^(\d+)/)?.[1]||'';
   const template=!v25Detail(field('Client')) && /CLIENT NAME/i.test(text(field('Client')));
-  let size=v25Detail(field('Booth Size')).match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
-  if(!size)for(let r=1;r<=max('Proposal PDF');r++){const t=['A','B','C','D'].map(c=>str('Proposal PDF',c+r)).join(' ');if(/carpet|flooring|vinyl|turf/i.test(t)){size=t.match(/(\d+(?:\.\d+)?)['’]?\s*[x×]\s*(\d+(?:\.\d+)?)/i);if(size)break;}}
+  const templateDate=/^March\s+1\s*[-–]\s*3\s*,\s*2026$/i.test(text(field('Show Date')));
+  const templateSize=templateDate&&/^30['’]?\s*[x×]\s*30['’]?$/i.test(text(field('Booth Size')));
+  let size=(templateSize?'':v25Detail(field('Booth Size'))).match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
+  if(!size&&!templateSize)for(let r=1;r<=max('Proposal PDF');r++){const t=['A','B','C','D'].map(c=>str('Proposal PDF',c+r)).join(' ');if(/carpet|flooring|vinyl|turf/i.test(t)){size=t.match(/(\d+(?:\.\d+)?)['’]?\s*[x×]\s*(\d+(?:\.\d+)?)/i);if(size)break;}}
 
   const issues:V25Issue[]=[]; const lines:V25Line[]=[];
   const issue=(sheet:string,cell:string,line:string,reason:string,affectsPrice=true)=>issues.push({sheet,cell,line,reason,affectsPrice});
@@ -152,13 +154,13 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     if(/expo|convention center|convention centre/i.test(v)&&!x.Sheets['Main']?.[a]?.f) venue=v;
     if(r>=15&&v&&!x.Sheets['Main']?.[a]?.f)notes.push({sheet:'Main',cell:a,text:v});
   }
-  const showOpen=template?'':v25ShowDate(field('Show Start Date')??val(info,'B7'),field('Show Date'));
-  const details:Doc={jobNumber,client:v25Detail(field('Client'))||title?.[2]||'',show:v25Detail(field('Show Name'))||title?.[3]||'',city:text(field('Show Location')),venue,
+  const showOpen=template||templateDate?'':v25ShowDate(field('Show Start Date')??val(info,'B7'),field('Show Date'));
+  const details:Doc={jobNumber,client:v25Detail(field('Client'))||title?.[2]||'',show:/^show$/i.test(v25Detail(field('Show Name'))||v25Detail(title?.[3]))?'':v25Detail(field('Show Name'))||v25Detail(title?.[3])||'',city:text(field('Show Location')),venue,
     width:+(size?.[1]||0),depth:+(size?.[2]||0),pricedDate:v25Date(field('Date Created')),pricedMonth:v25Date(field('Date Created')).slice(0,7),
     signedDate:v25Date(field('Signed Date')??field('Date Signed')??field('Signature Date')),
     fileModifiedDate:x.Props?.ModifiedDate?.toISOString()??'',fileLastEditor:text(x.Props?.LastAuthor),
     brandRep:v25Detail(field('Steelhead Rep')),repPhone:text(field('Rep Phone #')),repEmail:v25Detail(field('Rep Email')),
-    contact:v25Detail(field('Client Contact')),contactEmail:v25Detail(field('Client Email')),showDates:text(field('Show Date')),showOpen,
+    contact:v25Detail(field('Client Contact')),contactEmail:v25Detail(field('Client Email')),showDates:templateDate?'':text(field('Show Date')),showOpen,
     clientPO:text(field('Client PO')),estimator:v25Detail(field('Estimator')),notes,
     milestones:Array.from({length:6},(_,i)=>({name:str(info,'A'+(i+2)),date:template?'':date(info,'B'+(i+2)),notes:str(info,'C'+(i+2))}))};
   if(!details['pricedDate'])issue(info,'B10','Date Created','No priced date: person must select month and year.',false);

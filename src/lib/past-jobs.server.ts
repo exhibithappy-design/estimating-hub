@@ -17,7 +17,7 @@ export async function reviewPast(db:SupabaseClient,files:PastFile[],engine:HubEn
  const projects:PastDoc[]=[],versions:PastDoc[]=[];
  for(let offset=0;;){const page=await db.from('projects').select('id,job_no,client_id,doc').is("deleted_at",null).eq('dataset','live').order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;projects.push(...page.data);offset+=page.data.length;}
  for(let offset=0;;){const page=await db.from('workbooks').select('id,project_id,vno,past_meta:doc->past').is("deleted_at",null).eq('dataset','live').eq('is_past',true).order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;versions.push(...page.data.map(x=>({...x,doc:{past:x.past_meta||(x as PastDoc)['doc']?.past}})));offset+=page.data.length;}
- const teamResult=await db.from('team').select('doc').eq('dataset','live').eq('active',true).order('sort_order');const team=(teamResult.data||[]).map(x=>x.doc);
+ const teamResult=await db.from('team').select('doc').eq('dataset','live').order('sort_order');const team=(teamResult.data||[]).map(x=>x.doc).filter(t=>t.active!==false||t.standby===true);
  const existing={data:projects},wb={data:versions};
  const rows:PastDoc[]=[],records:PastDoc[]=[],replacements:PastDoc[]=[];const seen=new Set<string>();
  const today=todayIn(new Date());
@@ -26,7 +26,6 @@ export async function reviewPast(db:SupabaseClient,files:PastFile[],engine:HubEn
   let result:ReturnType<typeof parsePastFile>;
   try {result=parsedFiles.get(f)||parsePastFile(decodePast(f.base64),f.filename,engine,today);}
   catch(e){rows.push({filename:f.filename,status:'Not a V2.5 workbook',error:e instanceof Error?e.message:'Unable to read file'});continue;}
-  if(result.report.futureShow&&f.outcome==='Signed')throw new Error(`${V25_FUTURE_SHOW} Future shows can only be imported as Lost or Archived, never Signed.`);
   try {const parsed=result.parsed;const filing=await checkFiling(db,parsed.details,parsed.workbook['idd']?.['days']||[],f.filing,commitFiling);const job=parsed.details['jobNumber'];const same=job?existing.data.filter(x=>x['job_no']===job):[];
    const p=same[0];const prior=wb.data.filter(x=>x['project_id']===p?.['id']);const old=prior.find(x=>x['doc']['past'].revision===parsed.revision),again=!!job&&seen.has(job+':'+parsed.revision);const exact=!!old||again;seen.add(job+':'+parsed.revision);
    // An admin may read the same file again into the version it already is; never a new version.
