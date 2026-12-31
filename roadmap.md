@@ -88,3 +88,7 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 # Queue grouped list restyle (Dec 31)
 - [x] Queue-only markup and container-width styles; preserve all interactions and hours placeholders.
 - [x] Check 1440 light / 390 dark; existing suite once: 607 passed, 14 skipped. No new or changed tests; commit without publishing.
+
+# Public capacity availability-judgment removal (Dec 31)
+- [x] Remove estimator meter and labels, forecast, team row, open boxes and legends; rename Schedule, keep work bars and all other content.
+- [x] Public page checked at 1440 and 390 with all refreshes/writes blocked; Schedule and Projects checked. Existing removal-specific tests updated. Full suite once: 606 passed, 1 obsolete expectation failed, 14 skipped; corrected expectation and reran its file: 10 passed. Build OK; commit only, no publish.

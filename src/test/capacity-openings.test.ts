@@ -271,23 +271,23 @@ describe("Openings and Projects are the same Gantt", () => {
     expect(found.some((o) => o.from <= "2027-01-04")).toBe(false);
     for (const mode of ["open", "proj"]) {
       const html = e.pubPage(S, { capmode: mode, qweeks: 4 }).html;
-      // The sentence names the first day only, never a range.
-      expect(html, mode).toMatch(/<p class="opnext">Next likely opening: from Tue Jan 12\.<\/p>/);
-      expect(html, mode).toContain("A forecast, not a promise. Estimating confirms the date in the P2E channel.");
-      expect(html, mode).toContain("<b>Team availability</b>");
+      // The connector still calculates openings; the page no longer makes availability judgments.
+      expect(html, mode).not.toContain("opnext");
+      expect(html, mode).not.toContain("A forecast, not a promise");
+      expect(html, mode).not.toContain("Team availability");
     }
   });
 
-  it("offers Show when the next opening is outside the weeks on screen, and moves the Gantt to that week", () => {
+  it("keeps forecasts and Show off the page even when an opening falls outside the weeks on screen", () => {
     const S = example();
     // Two weeks from Mon Dec 28 end on Sun Jan 10; the opening is on Jan 12.
     const two = e.pubPage(S, { qweeks: 2 }).html;
-    expect(two).toContain(`Next likely opening: from Tue Jan 12. <button class="btn sm opshow" onclick="S.qfrom='2027-01-11';render()">Show</button>`);
+    expect(two).not.toContain("Next likely opening");
     expect(e.pubPage(S, { qweeks: 4 }).html).not.toContain("opshow");
     const moved = e.pubPage(S, { qweeks: 2, qfrom: "2027-01-11" });
     expect(moved.html).not.toContain("opshow");
     // Two estimators are open on Jan 12 and 13, four from Jan 14: one block to the end of that week.
-    expect(moved.tips).toContain("Jan 12 to Jan 15, Likely opening");
+    expect(moved.tips).not.toContain("Jan 12 to Jan 15, Likely opening");
   });
 
   it("shows one job from Jan 4 to Jan 8 as work on all five days in Openings, and as a bar on the same five days in Projects", () => {
@@ -299,8 +299,8 @@ describe("Openings and Projects are the same Gantt", () => {
     expect(proj?.bars).toEqual([[0, 5, 6]]);
     expect(open?.bars).toEqual([[0, 5, 6]]);
     // No "Open" on any of the five days; the next week is open.
-    expect(open?.open).toEqual([[7, 5]]);
-    expect(lane(e.pubPage(S, { ...view, capmode: "open" }).html, B)?.open).toEqual([[0, 5], [7, 5]]);
+    expect(open?.open).toEqual([]);
+    expect(lane(e.pubPage(S, { ...view, capmode: "open" }).html, B)?.open).toEqual([]);
     expect(e.pubPage(S, { ...view, capmode: "open" }).tips).toContain("Jan 4 to Jan 8, Has work");
     // Projects leaves days with no work blank.
     expect(lane(e.pubPage(S, { ...view, capmode: "proj" }).html, B)?.open).toEqual([]);
@@ -322,8 +322,8 @@ describe("Openings and Projects are the same Gantt", () => {
     for (const mode of ["open", "proj"]) expect(lane(e.pubPage(S, { capmode: mode }).html, A)?.bars, mode).toEqual([[0, 3, 6]]);
     expect(e.pubPage(S, { capmode: "proj" }).html).toMatch(/class="qbarb  late"/);
     // Not open today (Wed Dec 30); open from Thursday.
-    expect(lane(e.pubPage(S, {}).html, A)?.open[0]).toEqual([3, 1]);
-    expect(lane(e.pubPage(S, {}).html, B)?.open[0]).toEqual([2, 2]);
+    expect(lane(e.pubPage(S, {}).html, A)?.open).toEqual([]);
+    expect(lane(e.pubPage(S, {}).html, B)?.open).toEqual([]);
     // Thursday, then Monday (Friday is the holiday): two working days in a row.
     expect(e.pubOpenings(S, NOW, 8)[0]).toMatchObject({ from: "2026-12-31", n: 2 });
   });
@@ -333,7 +333,7 @@ describe("Openings and Projects are the same Gantt", () => {
     const S = scene(e, [A, B], [{ est: A, start: "2027-01-04", due: "2027-01-06", state: "design" }]);
     const open = e.pubPage(S, { qweeks: 2 });
     expect(lane(open.html, A)?.bars).toEqual([[7, 3, 6]]);
-    expect(lane(open.html, A)?.open).toEqual([[2, 2], [10, 2]]);
+    expect(lane(open.html, A)?.open).toEqual([]);
     expect(e.pubPage(S, { capmode: "proj" }).html).toMatch(/class="qbarb fc "/);
     expect(open.html).not.toMatch(/class="qbarb[^"]*fc/);
     expect(e.pubOpenings(S, NOW, 8).some((o) => o.from <= "2027-01-06" && o.to >= "2027-01-04")).toBe(false);
@@ -348,11 +348,11 @@ describe("Openings and Projects are the same Gantt", () => {
     expect(found.some((o) => o.from <= "2027-01-08" && o.to >= "2027-01-04")).toBe(false);
     expect(found.some((o) => o.from === "2027-01-11")).toBe(true);
     const p = e.pubPage(S, { qweeks: 4 });
-    expect(p.tips).toContain("Jan 4 to Jan 8, Held for incoming work");
+    expect(p.tips).not.toContain("Jan 4 to Jan 8, Held for incoming work");
     expect(p.html).not.toContain("Unassigned");
     expect(p.html).not.toContain("Zephyr Client");
     // Both estimators still read as open on those days: the job is nobody's yet.
-    expect(lane(p.html, A)?.open.some(([a, w]) => a === 7 && w === 5)).toBe(true);
+    expect(lane(p.html, A)?.open).toEqual([]);
   });
 
   it("puts every bar in the same place, at the same width and on the same row, in both views at 2, 4, 6 and 8 weeks", () => {
@@ -379,55 +379,22 @@ describe("Openings and Projects are the same Gantt", () => {
       }
   });
 
-  it("shows Open in Openings only where Projects has no bar and no time off, for every estimator and working day from today on", async () => {
-    const check = (eng: HubEngine, S: Doc, today: string, name: string) => {
-      const view = { qweeks: 8 };
-      const open = lanesOf(eng.pubPage(S, { ...view, capmode: "open" }).html).filter((l) => l.name !== "Team availability");
-      const proj = lanesOf(eng.pubPage(S, { ...view, capmode: "proj" }).html).filter((l) => l.name !== "Team availability");
-      const hol = new Set(((S["doc"] as Doc)["holidays"] as { d: string }[]).map((h) => h.d));
-      const first = monday(today);
-      let seen = 0;
-      let opens = 0;
-      expect(open.length, name).toBeGreaterThan(0);
-      open.forEach((l, k) => {
-        for (let i = 0; i < 56; i++) {
-          const d = plus(first, i);
-          const isOpen = covers(l.open, i);
-          if (d < today || weekend(d) || hol.has(d)) {
-            expect(isOpen, `${name}: ${l.name} ${d}`).toBe(false);
-            continue;
-          }
-          const p = proj[k];
-          expect(isOpen, `${name}: ${l.name} ${d}`).toBe(!covers(p?.bars ?? [], i) && !covers(p?.out ?? [], i));
-          seen++;
-          if (isOpen) opens++;
-        }
-      });
-      expect(seen, name).toBeGreaterThan(50);
-      expect(opens, name).toBeGreaterThan(0);
-    };
-    check(e, example() as Doc, NOW, "example");
-    const c = copyOf(e);
-    check(e, { doc: c.doc, photos: c.photos, sample: true }, NOW, "practice shows");
-    // The practice shows read as the live set, with client and show names switched off.
-    const live = await liveEngine("2026-11-05T20:00:00+00:00");
-    const lc = copyOf(live, true);
-    expect(lc.doc["names"]).toBe(false);
-    check(live, { doc: lc.doc, photos: lc.photos }, TODAY, "live-shaped");
+  it("leaves days without work blank in Schedule and Projects", () => {
+    for (const mode of ["open", "proj"]) {
+      const html = e.pubPage(example(), { capmode: mode, qweeks: 8 }).html;
+      expect(lanesOf(html).every(l => l.open.length === 0)).toBe(true);
+      expect(html).not.toContain('class="opb');
+      expect(html).not.toContain("Team availability");
+    }
   });
 
-  it("says Has room or Busy by estimator from the same days as the Gantt, and never a percentage", () => {
-    const [A, B, C, D, E] = N as [string, string, string, string, string];
+  it("keeps estimator counts and next due dates without availability meters or labels", () => {
     const html = e.pubPage(example(), {}).html;
-    const word = (n: string) => new RegExp(`<b>${n}</b>[\\s\\S]*?<span class="caplv ok">([^<]+)</span>`).exec(html.slice(html.indexOf("pubppl"), html.indexOf("capseg")))?.[1];
-    // In the two weeks from Dec 30: A is open on Jan 4, B on Jan 12, C most days, D today; E has work every day.
-    expect([A, B, C, D, E].map(word)).toEqual(["Has room", "Has room", "Has room", "Has room", "Busy"]);
-    // E: work on every working day in the office, so a full bar. C: no work at all.
-    const bar = (n: string) => new RegExp(`<b>${n}</b>[\\s\\S]*?<span class="qbar" role="img" aria-label="([^"]+)"><i class="ok" style="width:(\\d+)%">`).exec(html)?.slice(1);
-    expect(bar(E)).toEqual(["Busy", "100"]);
-    expect(bar(C)).toEqual(["Has room", "0"]);
-    // A is out through Dec 31, then has work on 6 of the 7 days in the office.
-    expect(bar(A)).toEqual(["Has room", "86"]);
+    const people = html.slice(html.indexOf("pubppl"), html.indexOf("capseg"));
+    for (const name of N) expect(people).toContain(`<b>${name}</b>`);
+    expect(people).toContain("active");
+    expect(people).toContain("Next due");
+    for (const removed of ["Has room", "Busy", 'class="qbar"', "caplv"]) expect(people).not.toContain(removed);
   });
 
   it("has no percentage card, no Room to take work and no percentage anywhere on the page", () => {
@@ -518,8 +485,8 @@ describe("Openings and Projects are the same Gantt", () => {
   it("uses the same legend place in both views, with the words each view needs", () => {
     const S = example();
     const legend = (h: string) => /<div class="qlegend oplegend">(.*?)<\/div>/.exec(h)?.[1]?.replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
-    expect(legend(e.pubPage(S, { capmode: "open" }).html)).toEqual(["Has work", "Open", "Out", "Likely opening", "Today"]);
-    expect(legend(e.pubPage(S, { capmode: "proj" }).html)).toEqual(["Fast Lane ballpark", "Guaranteed proposal", "Revision", "Coming from design", "Out", "Likely opening", "Today"]);
+    expect(legend(e.pubPage(S, { capmode: "open" }).html)).toEqual(["Has work", "Out", "Today"]);
+    expect(legend(e.pubPage(S, { capmode: "proj" }).html)).toEqual(["Fast Lane ballpark", "Guaranteed proposal", "Revision", "Coming from design", "Out", "Today"]);
     for (const mode of ["open", "proj"]) {
       const h = e.pubPage(S, { capmode: mode }).html;
       expect(h.indexOf("oplegend"), mode).toBeGreaterThan(h.indexOf("This week"));
@@ -657,7 +624,7 @@ describe("openings from the queue", () => {
     const html = e.pubPage({ doc: c.doc, photos: c.photos, sample: true }).html;
     expect(lanesOf(html).map((l) => l.name)).toContain(ADAM);
     // With nothing of his own in the queue, he is open from today.
-    expect(lanesOf(html).find((l) => l.name === ADAM)?.open.length).toBeGreaterThan(0);
+    expect(lanesOf(html).find((l) => l.name === ADAM)?.open).toEqual([]);
   });
 
   it("names an opening in week three while the page shows two weeks", async () => {
@@ -669,7 +636,7 @@ describe("openings from the queue", () => {
     const p = page(e);
     expect(p.html).toContain("--n:14");
     expect(p.html).toMatch(/<button class="on"[^>]*>2 weeks<\/button>/);
-    expect(p.html).toMatch(/Next likely opening: from [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}\. <button class="btn sm opshow"/);
+    expect(p.html).not.toContain("Next likely opening");
     expect(p.html).not.toMatch(/Next likely opening: [^<]* to /);
     expect(e.openings({}) as Doc).toMatchObject({ status: "ok" });
   });
@@ -677,9 +644,7 @@ describe("openings from the queue", () => {
   it("says so when there is no opening in the next 8 weeks", async () => {
     const e = await startEngine(TODAY, {});
     for (const n of e.people().estimators) e.addTimeOff(n, TODAY, "2027-01-31");
-    expect(page(e).html).toContain(
-      "No likely opening in the next 8 weeks. Check with estimating before you promise a date.",
-    );
+    expect(page(e).html).not.toContain("No likely opening");
     expect(e.openings({}) as Doc).toMatchObject({ status: "ok", openings: [], next_opening: null });
   });
 
@@ -893,15 +858,15 @@ describe("what the public page shows", () => {
     expect(un.length).toBeGreaterThan(0);
   });
 
-  it("opens on Gantt at 2 weeks with Openings on, in the order Gantt, List, Calendar", () => {
+  it("opens on Gantt at 2 weeks with Schedule on, in the order Gantt, List, Calendar", () => {
     const html = page(e).html;
     expect(html).toMatch(/aria-label="View"><button class="on"[^>]*>Gantt<\/button><button class=""[^>]*>List<\/button><button class=""[^>]*>Calendar<\/button>/);
-    expect(html).toMatch(/aria-label="Gantt shows"><button class="on"[^>]*>Openings<\/button><button class=""[^>]*>Projects<\/button>/);
+    expect(html).toMatch(/aria-label="Gantt shows"><button class="on"[^>]*>Schedule<\/button><button class=""[^>]*>Projects<\/button>/);
     expect(html).toMatch(/<button class="on"[^>]*>2 weeks<\/button>/);
     expect(html).toContain("--n:14");
-    expect(html).toContain("Team availability");
-    expect(html).toContain("A forecast, not a promise. Estimating confirms the date in the P2E channel.");
-    for (const l of ["Has work", "Open", "Out", "Likely opening", "Today"]) expect(html).toContain(`</i>${l}</span>`);
+    expect(html).not.toContain("Team availability");
+    expect(html).not.toContain("A forecast, not a promise");
+    for (const l of ["Has work", "Out", "Today"]) expect(html).toContain(`</i>${l}</span>`);
   });
 
   it("keeps the 4, 6 and 8 week buttons working in both Gantt views", () => {

@@ -1021,8 +1021,8 @@ html[data-eh="dark"] .pubbrand .lg-d{display:block} html[data-eh="dark"] .pubbra
 .pubtitle{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap} .pubtitle h1{margin:4px 0 6px;font-size:34px} .pubtitle p{margin:0;max-width:620px}
 .pubstats .qtile{cursor:default}
 .pubppl{display:grid;gap:4px} .pubppl h3{margin:0 0 6px}
-.capp{display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(120px,.8fr) minmax(140px,1.6fr) 110px 120px;align-items:center;gap:14px;padding:8px 0;border-top:1px solid var(--eh-border)}
-.capp .qbar{display:block;height:6px;width:100%;grid-column:auto;margin:0} .capp .avn{display:flex;align-items:center;gap:8px}
+.capp{display:grid;grid-template-columns:minmax(180px,1fr) minmax(120px,1fr) minmax(120px,1fr);align-items:center;gap:14px;padding:8px 0;border-top:1px solid var(--eh-border)}
+.capp .avn{display:flex;align-items:center;gap:8px}
 .capseg{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap} .capgrp{display:flex;align-items:center;gap:10px}
 .pubbody .qcb,.pubbody .qbarb,.pubbody .qside{cursor:default}
 .pubbody button.qcb,.pubbody button.qbarb,.pubbody button.qside{pointer-events:auto}
@@ -1049,7 +1049,7 @@ html[data-eh="dark"] .pubbrand .lg-d{display:block} html[data-eh="dark"] .pubbra
 .qtc-h b{display:block;font-size:14px} .qtc-h span{color:var(--eh-muted)}
 .qtc-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
 .qtc-d{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;padding-top:10px;border-top:1px solid var(--eh-border)} .qtc-d dt{color:var(--eh-muted)} .qtc-d dd{margin:0;display:flex;align-items:center;gap:6px;font-weight:500} .qtc-d dd.late{color:#E5484D}
-@media (max-width:760px){.pubtitle h1{font-size:28px}.pubhd{padding:12px 16px}.pubin{padding:20px 16px 40px}.capp{grid-template-columns:1fr auto;gap:6px 10px}.capp .qbar{grid-column:1/-1}.capp>span:nth-child(2),.capp>span:last-child{display:none}}
+@media (max-width:760px){.pubtitle h1{font-size:28px}.pubhd{padding:12px 16px}.pubin{padding:20px 16px 40px}.capp{grid-template-columns:1fr auto;gap:6px 10px}.capp .avn{grid-column:1/-1}.capp>span:last-child{text-align:right}}
 
 .qwin .qdue{text-align:left;justify-self:start;display:inline}
 .qwin>span{justify-self:start;text-align:left}

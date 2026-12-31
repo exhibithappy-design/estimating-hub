@@ -97,8 +97,10 @@ describe("the public capacity page's content", () => {
     expect(view).not.toMatch(/ hrs\b|hours/i);
     expect(view).not.toContain("Updated");
     expect(view).not.toContain("pubhd");
-    // A word per estimator, from the same days as the Gantt; never a percentage.
-    expect(view).toContain("lv = [x.room ? 'Has room' : 'Busy', 'ok']");
+    // Estimator details stay, without an availability judgment or meter.
+    expect(view).not.toContain("Has room");
+    expect(view).not.toContain("Busy");
+    expect(view).not.toContain('class="qbar"');
     expect(view).not.toContain("pubgauge");
     expect(view).toContain("'Next due '");
   });

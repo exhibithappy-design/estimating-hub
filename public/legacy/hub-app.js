@@ -5877,12 +5877,10 @@ function capAvail(view){ const w = capWin(view), names = activeTeam().map(t=>t.n
 function capView(){ const c = capCfg(); const ok = c.on;
   if (!ok) return `<div class="pubv"><div class="pubempty"><div class="pubbrand">${brand()}</div><h1>This page is switched off</h1><p class="mut">Ask the estimating team to switch it back on.</p></div></div>`;
   // Shows nobody is assigned to are left off this page everywhere (the signed-in queue keeps them); each still takes one estimator off the open count in capOpenings.
-  const rows = capRows().filter(q=>q.est!=='Unassigned'), view = S.capv || 'gantt', mode = S.capmode==='proj' ? 'proj' : 'open', grp = S.capgrp || 'status', lim = isoOf(addDays(TODAY, 13));
-  const Q = capQueue(S.pub ? !!S.pubSample : DMODE!=='clean'), O = Q.ok ? capOpenings(TODAY, 8, isoOf(addDays(S.qfrom || weekStart(TODAY), (S.qweeks || 2)*7 - 1))) : null;
-  // By estimator: the same days as the Gantt. Days with work out of the person's working days in the office, over the next two weeks; never a percentage.
+  const rows = capRows().filter(q=>q.est!=='Unassigned'), view = S.capv || 'gantt', mode = S.capmode==='proj' ? 'proj' : 'open', grp = S.capgrp || 'status';
+  const Q = capQueue(S.pub ? !!S.pubSample : DMODE!=='clean');
   const ppl = activeTeam().map(t=>{ const mine = rows.filter(q=>q.est===t.name && (qWork(q) || q.state==='design')), next = mine.filter(qWork).map(q=>q.due).sort()[0];
-    const cl = O ? O.calc.cells[t.name] || {} : {}, inn = Object.keys(cl).filter(d=>d <= lim && cl[d].state!=='out'), busy = inn.filter(d=>cl[d].state==='work').length;
-    return {n:t.name, mine, next, p: inn.length ? busy/inn.length : 0, room: inn.length > busy}; });
+    return {n:t.name, mine, next}; });
   const kp = [['Active', rows.filter(qWork).length], ['In progress', rows.filter(q=>q.state==='progress').length], ['Queued', rows.filter(q=>q.state==='queued').length], ['Due this week', rows.filter(QM.week[1]).length], ['Coming from design', rows.filter(q=>q.state==='design').length]];
   const av = capAvail(view);
   const qat = Q.at ? `Queue last updated ${efWhen(Q.at)}.` : '';
@@ -5902,10 +5900,9 @@ function capView(){ const c = capCfg(); const ok = c.on;
     <div class="pubin"><div class="pubtop"><div class="pubbrand">${brand()}</div>${S.pubSample?'<span class="pubsample">Sample data</span>':''}</div>
       <div class="pubtitle"><div><span class="lbl">Estimating department</span><h1>Capacity</h1><p class="mut">How busy estimating is right now and over the next two weeks.</p>${av?`<p class="pubavail"><b>Team capacity ${av.lbl}: ${av.ok} of ${av.n} estimator${av.n===1?'':'s'} in the office.</b>${av.out.length?` <span class="mut">Out: ${av.out.map(n=>esc(firstName(n))).join(', ')}.</span>`:''}</p>`:''}${Q.ok ? '' : `<p class="pubstalemsg" role="status">${CAP_STALE}</p>`}${qat?`<p class="mut sm pubqat">${qat}</p>`:''}</div></div>
       <div class="qstats pubstats">${kp.map(([l,v])=>`<div class="qtile"><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>
-      <div class="card pubppl"><h3>By estimator</h3>${ppl.map(x=>{ const p = x.p, lv = [x.room ? 'Has room' : 'Busy', 'ok']; return `<div class="capp"><span class="avn">${qAv(x.n,'sm')}<b>${esc(x.n)}</b>${capOut(x.n)}</span><span class="mut sm">${x.mine.filter(qWork).length} active${x.mine.some(q=>q.state==='design')?`, ${x.mine.filter(q=>q.state==='design').length} coming`:''}</span>
-        ${Q.ok ? `<span class="qbar" role="img" aria-label="${lv[0]}"><i class="${lv[1]}" style="width:${Math.min(100, p*100).toFixed(0)}%"></i></span><span class="caplv ${lv[1]}">${lv[0]}</span>` : '<span></span><span></span>'}<span class="mut sm">${x.next?'Next due '+dshort(x.next):'Nothing due'}</span></div>`; }).join('')}</div>
-      <div class="capseg"><div class="capsegl">${seg('capv', view, [['gantt','Gantt'],['list','List'],['calendar','Calendar']], 'View')}${view==='gantt'?seg('capmode', mode, [['open','Openings'],['proj','Projects']], 'Gantt shows'):''}</div>${view==='list'?`<div class="capgrp"><span class="lbl">Group by</span>${seg('capgrp', grp, [['status','Status'],['est','Estimator'],['rep','Rep']], 'Group by')}</div>`:''}</div>
-      <div class="pubbody">${(view==='gantt' ? qGantt(rows, {mode, O}) : view==='calendar' ? qCal(rows) : list()).replace(/<button class="(qbarb|qcb|qside)([^>]*?) onclick="[^"]*"/g, '<button class="$1$2')}</div>
+      <div class="card pubppl"><h3>By estimator</h3>${ppl.map(x=>`<div class="capp"><span class="avn">${qAv(x.n,'sm')}<b>${esc(x.n)}</b>${capOut(x.n)}</span><span class="mut sm">${x.mine.filter(qWork).length} active${x.mine.some(q=>q.state==='design')?`, ${x.mine.filter(q=>q.state==='design').length} coming`:''}</span><span class="mut sm">${x.next?'Next due '+dshort(x.next):'Nothing due'}</span></div>`).join('')}</div>
+      <div class="capseg"><div class="capsegl">${seg('capv', view, [['gantt','Gantt'],['list','List'],['calendar','Calendar']], 'View')}${view==='gantt'?seg('capmode', mode, [['open','Schedule'],['proj','Projects']], 'Gantt shows'):''}</div>${view==='list'?`<div class="capgrp"><span class="lbl">Group by</span>${seg('capgrp', grp, [['status','Status'],['est','Estimator'],['rep','Rep']], 'Group by')}</div>`:''}</div>
+      <div class="pubbody">${(view==='gantt' ? qGantt(rows, {mode}) : view==='calendar' ? qCal(rows) : list()).replace(/<button class="(qbarb|qcb|qside)([^>]*?) onclick="[^"]*"/g, '<button class="$1$2')}</div>
       <p class="mut sm pubfoot">Exhibit Happy by Steelhead. Read only. No pricing is shown.${S.pubSample?' These are practice shows with made-up clients.':''}</p></div></div>`; }
 
 
@@ -6027,7 +6024,7 @@ function qTipHtml(e){ if (e.o) return `<div class="qtc-o">${e.o}</div>`; const q
   document.addEventListener('click', e => { const el = pick(e); if (el && touch && S.pub) show(el); }, true);
   document.addEventListener('focusin', e => { const el = pick(e); if (el && e.target.matches(':focus-visible')) show(el); });
   document.addEventListener('focusout', hide); })();
-function qGantt(rows, V){ QT = []; const pub = !!V, open = pub && V.mode==='open', O = pub ? V.O : null, C = O ? O.calc : null;
+function qGantt(rows, V){ QT = []; const pub = !!V, open = pub && V.mode==='open';
   const weeks = S.qweeks || (S.pub ? 2 : 4), from0 = S.qfrom || isoOf(addDays(TODAY, -((new Date(TODAY+'T12:00:00').getDay()+6)%7)));
   const days = Array.from({length:weeks*7}, (_,i)=>isoOf(addDays(from0, i))), n = days.length, last = days[n-1];
   const pos = iso => Math.max(0, Math.min(n, Math.round((new Date(iso+'T12:00:00') - new Date(from0+'T12:00:00'))/864e5)));
@@ -6043,33 +6040,20 @@ function qGantt(rows, V){ QT = []; const pub = !!V, open = pub && V.mode==='open
     return {name, L, h:Math.max(1, tracks.length)}; });
   const ti = days.indexOf(TODAY), today = ti>=0 ? `<i class="qgtoday" style="left:calc(${ti+0.5} / var(--n) * 100%)"></i>` : '';
   const nav = d => isoOf(addDays(from0, d*7)), geo = g => `left:calc(${g.s} / var(--n) * 100%);width:calc(${g.e-g.s} / var(--n) * 100% - 3px);top:${6+g.t*34}px`;
-  // Working days in the same state side by side are drawn week by week, so closed days stay closed and a hover card never names more than the days under it. From today onward only.
-  const seq = C ? Object.keys(C.team).sort() : [];
-  const blocks = (on, cls, word, label) => { let h = '', i = 0; while (i < seq.length) { if (!on(seq[i])) { i++; continue; } let j = i; while (j+1 < seq.length && on(seq[j+1])) j++;
-    for (let m = i; m <= j; ) { let e = m; while (e+1 <= j && isoOf(addDays(seq[e], 1))===seq[e+1]) e++;
-      if (seq[e] >= from0 && seq[m] <= last) { const txt = `${capSpan(seq[m], seq[e])}, ${word}`, tip = tipO(txt), x = seq[m] < from0 ? 0 : days.indexOf(seq[m]), y = seq[e] > last ? n-1 : days.indexOf(seq[e]);
-        h += `<i class="opb ${cls}" style="left:calc(${x} / var(--n) * 100%);width:calc(${y-x+1} / var(--n) * 100% - 3px)" data-qt="${tip}" tabindex="0" role="img" aria-label="${txt}">${label?`<span>${label}</span>`:''}</i>`; }
-      m = e+1; }
-    i = j+1; } return h; };
   const out = l => oooAll().filter(e=>e.name===l.name && e.to>=from0 && e.from<=last).map(e=>{ const a = pos(e.from), b = pos(e.to)+1; return `<i class="qgout${e.half?' half':''}" style="left:calc(${a} / var(--n) * 100%);width:calc(${b-a} / var(--n) * 100%)" data-tip="${oooTip(e)}">${l.L.some(q=>q._g.t===l.h-1 && q._g.s<b && q._g.e>a)?'':'<span>Out</span>'}</i>`; }).join('');
   // In Openings a bar says only that there is work: no client, show, rep or pricing type anywhere in it, and it opens nothing.
   const bar = q => { const g = q._g; if (open) { const t = `${capSpan(q._sp.s, q._sp.e)}, Has work`; return `<i class="qbarb ow" style="${geo(g)}" data-qt="${tipO(t)}" tabindex="0" role="img" aria-label="${t}"></i>`; }
     const st = QSTYLE[q.style]; return `<button class="qbarb ${q.state==='design'?'fc':''} ${dueIn(q.due)<0&&qWork(q)?'late':''}" style="--qc:${st.color};${geo(g)}" data-qt="${qTip(q)}" aria-label="${esc(q.p.client)}, ${esc(q.p.show)}. ${st.long}, ${QSTATE[q.state].toLowerCase()}. Due ${dshort(q.due)}." onclick="${q.cur&&q.state==='progress'?`openWb('${q.cur.id}')`:`openProj('${q.p.id}')`}">${S.pub && (g.e-g.s)/n >= 0.1 ? capRepAv(q.p) : ''}<b>${esc(q.p.client)}</b><span>${st.name}</span></button>`; };
-  const nx = O && O.next, far = nx && (nx.from < from0 || nx.from > last);
-  const head = pub && C ? `<p class="opnext">${nx ? `Next likely opening: from ${capDay(nx.from)}.${far?` <button class="btn sm opshow" onclick="S.qfrom='${weekStart(nx.from)}';render()">Show</button>`:''}` : 'No likely opening in the next 8 weeks. Check with estimating before you promise a date.'}</p>
-    <p class="mut sm opnote">A forecast, not a promise. Estimating confirms the date in the P2E channel.</p>` : '';
   const types = Object.values(QSTYLE).map(v=>`<span><i style="background:${v.color}"></i>${v.long}</span>`).join('');
   const legend = !pub ? `<span class="qlegend">${types}<span><i class="fc"></i>Coming from design</span><span><i class="oo"></i>Out of office</span><span><i class="tl"></i>Today</span></span>`
-    : `<div class="qlegend oplegend">${open ? `<span><i class="ob work"></i>Has work</span>${C?'<span><i class="ob open"></i>Open</span>':''}` : `${types}<span><i class="fc"></i>Coming from design</span>`}<span><i class="oo"></i>Out</span>${C?'<span><i class="ob lo"></i>Likely opening</span>':''}<span><i class="tl"></i>Today</span></div>`;
-  const team = pub ? `<div class="qgr opteam"><div class="qglab"><span><b>Team availability</b><span class="mut sm">${C ? 'Likely openings' : 'Not shown yet'}</span></span></div>
-        <div class="qgcols qgbody" style="min-height:46px">${shade}${today}${C ? blocks(d=>C.team[d].state==='open', 'lo', 'Likely opening', 'Likely opening') + blocks(d=>C.team[d].held, 'held', 'Held for incoming work', '') : ''}</div></div>` : '';
+    : `<div class="qlegend oplegend">${open ? `<span><i class="ob work"></i>Has work</span>` : `${types}<span><i class="fc"></i>Coming from design</span>`}<span><i class="oo"></i>Out</span><span><i class="tl"></i>Today</span></div>`;
   const grid = `<div class="qg" style="--n:${n}">
       <div class="qgh"><div class="qglab">Estimator</div><div class="qgcols"><div class="qgm">${months.map(m=>`<span style="grid-column:${m.i+1} / span ${m.c}">${new Date(m.m+'-01T12:00:00').toLocaleDateString('en-US',{month:'short'})}</span>`).join('')}</div>
         <div class="qgd">${days.map((d,i)=>`<span class="${shut[i]?'wk':''} ${d===TODAY?'td':''}"${holTip[i]<0?'':` data-qt="${holTip[i]}"`}>${+d.slice(8)}</span>`).join('')}</div></div></div>
-      ${team}${lanes.map(l=>`<div class="qgr"><div class="qglab">${qAv(l.name)}<span><b>${esc(l.name)}</b><span class="mut sm">${l.L.filter(qWork).length} active</span>${l.name==='Unassigned'?'':oooChip(l.name)}</span></div>
-        <div class="qgcols qgbody" style="min-height:${l.h*34+12}px">${shade}${out(l)}${today}${open && C && C.cells[l.name] ? blocks(d=>C.cells[l.name][d].state==='open', 'open', 'Open', 'Open') : ''}${l.L.map(bar).join('')}</div></div>`).join('')}
+      ${lanes.map(l=>`<div class="qgr"><div class="qglab">${qAv(l.name)}<span><b>${esc(l.name)}</b><span class="mut sm">${l.L.filter(qWork).length} active</span>${l.name==='Unassigned'?'':oooChip(l.name)}</span></div>
+        <div class="qgcols qgbody" style="min-height:${l.h*34+12}px">${shade}${out(l)}${today}${l.L.map(bar).join('')}</div></div>`).join('')}
     </div>`;
-  return `<div class="card qgant${pub?' opcard':''}">${head}
+  return `<div class="card qgant${pub?' opcard':''}">
     <div class="row-a qgtools"><div class="seg">${[2,4,6,8].map(w=>`<button class="${weeks===w?'on':''}" onclick="S.qweeks=${w};render()">${w} weeks</button>`).join('')}</div>
       <span class="row-a" style="gap:6px"><button class="icon-btn" aria-label="Earlier" onclick="S.qfrom='${nav(-1)}';render()">${ico('prev')}</button><button class="btn sm" onclick="S.qfrom=null;render()">This week</button><button class="icon-btn" aria-label="Later" onclick="S.qfrom='${nav(1)}';render()">${ico('next')}</button></span>
       ${pub ? '' : legend}</div>${pub ? legend : ''}
