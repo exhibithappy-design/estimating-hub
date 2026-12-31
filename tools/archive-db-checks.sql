@@ -29,3 +29,32 @@ end $$;
 insert into workbooks(dataset,id,project_id,vno,phase,round,status,doc) select 'live','synthetic-'||i,'move',i,'C&C',1,'issued',json_build_object('id','synthetic-'||i,'pid','move','past',json_build_object('revision',i),'pastSummary',json_build_object('format',1,'figures',json_build_object('total',100+i),'sum',json_build_object('sub',100+i),'booth',json_build_object('w',20,'d',20))) from generate_series(1,2000) i;
 do $$begin if (select count(*) from past_workbook_summaries)<>2000 then raise exception 'Missing summary';end if;end $$;
 select 'PASS: aliases, distinct pairs, suffixes, show years, geography, trigger, combine, undo, sync, roles, summary guard, 2000 stored summaries' as result;
+-- Waiting for an admin to combine (Dec 31 2026): two saved names stay listed; a new name closes its question.
+do $$declare a1 uuid;b1 uuid;a2 uuid;b2 uuid;c json;st text;begin
+ perform set_config('request.role','admin',false);
+ insert into clients(name) values('Harbor Pointe') returning id into a1;insert into clients(name) values('Harbor Point') returning id into b1;
+ insert into clients(name) values('Falcon') returning id into a2;insert into clients(name) values('Falcon Aero') returning id into b2;
+ insert into name_checks(kind,a,b,a_id,b_id) values('client','Harbor Pointe','Harbor Point',a1,b1),('client','Falcon','Falcon Aero',a2,b2);
+ insert into projects(dataset,id,client,client_id,show,doc) values('live','hp-old','Harbor Pointe',a1,'ISC West','{}');
+ perform set_config('request.role','estimator',false);
+ perform hub_answer_name('client','Harbor Pointe',b1,false);perform hub_answer_name('client','Falcon',b2,false);
+ if (select count(*) from name_checks where a in('Harbor Pointe','Falcon') and status='waiting')<>2 then raise exception 'Saved pairs must wait for an admin';end if;
+ if hub_known_name('client','Harbor Pointe')<>b1 then raise exception 'Same answer was not remembered';end if;
+ if (select client_id from projects where id='hp-old')<>a1 then raise exception 'An estimator answer moved a job';end if;
+ perform hub_answer_name('client','Harbor Pointe',b1,false);if (select status from name_checks where a='Harbor Pointe')<>'waiting' then raise exception 'Repeat answer changed the pair';end if;
+ begin perform hub_answer_name('client','Harbor Pointe',null,true);raise exception 'Estimator closed a waiting pair';exception when raise_exception then if sqlerrm='Estimator closed a waiting pair' then raise;end if;end;
+ perform set_config('request.role','admin',false);
+ perform hub_answer_name('client','Harbor Pointe',null,true);
+ if (select status from name_checks where a='Harbor Pointe')<>'distinct' then raise exception 'Different must close the waiting pair';end if;
+ if hub_known_name('client','Harbor Pointe')<>a1 then raise exception 'Different must clear the remembered Same answer';end if;
+ perform hub_combine_names('client',a2,b2);if (select status from name_checks where a='Falcon')<>'same' then raise exception 'Combine must close the waiting pair';end if;
+ c:=hub_name_check('client','Falcon Aer');if c->>'status'<>'question' then raise exception 'New name must ask';end if;
+ perform set_config('request.role','estimator',false);perform hub_answer_name('client','Falcon Aer',b2,false);
+ select string_agg(distinct status,',') into st from name_checks where a='Falcon Aer';if st<>'same' then raise exception 'A new name must close its question, got %',st;end if;
+ if hub_known_name('client','Falcon Aer')<>b2 then raise exception 'New name not remembered';end if;
+ perform set_config('request.role','admin',false);
+end $$;
+-- A past version saved without a summary (an older app version): no summary row, and nothing else stops.
+insert into workbooks(dataset,id,project_id,vno,phase,round,status,doc) values('live','no-summary','move',9001,'C&C',1,'issued','{"id":"no-summary","pid":"move","past":{"revision":9001}}');
+do $$begin if exists(select 1 from past_workbook_summaries where id='no-summary') then raise exception 'Unexpected summary';end if;if (select count(*) from workbooks where is_past and id='no-summary')<>1 then raise exception 'Past version missing';end if;end $$;
+select 'PASS: waiting pairs, remembered answers cleared by Different, new names close, version without summary' as result;

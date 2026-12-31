@@ -309,6 +309,13 @@
       "when": 1798680608050,
       "tag": "0043_derived_history_price_issue_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798702245949,
+      "tag": "0044_name_checks_waiting_for_admin",
+      "breakpoints": true
     }
   ]
 }

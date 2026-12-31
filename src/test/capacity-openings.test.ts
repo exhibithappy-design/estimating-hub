@@ -859,13 +859,16 @@ describe("the rep on every job", () => {
     expect(source).toContain("[['status','Status'],['est','Estimator'],['rep','Rep']]");
   });
 
-  it("names the rep and their role in the Projects and Calendar hover cards, and puts their photo or initials on the bar", () => {
+  it("names the rep without their role in the Projects and Calendar hover cards, and puts their photo or initials on the bar", () => {
     const proj = page(e, { capmode: "proj", qweeks: 2 });
-    expect(proj.cards.some((c) => c.includes("<dt>Rep</dt>") && c.includes("Dana Whitlock") && c.includes("Brand rep"))).toBe(true);
+    expect(proj.cards.some((c) => c.includes("<dt>Rep</dt>") && c.includes("Dana Whitlock"))).toBe(true);
+    // The role is left off this card only (Alex, Dec 31 2026).
+    expect(proj.cards.join("")).not.toMatch(/Brand rep|Account manager|qtc-rep/);
     expect(proj.cards.some((c) => c.includes("No rep set"))).toBe(true);
     expect(proj.html).toMatch(/<button class="qbarb[^>]*><span class="qav[^"]*xs[^"]*">/);
     const cal = page(e, { capv: "calendar" });
-    expect(cal.cards.some((c) => c.includes("Priya Raman") && c.includes("Account manager"))).toBe(true);
+    expect(cal.cards.some((c) => c.includes("<dt>Rep</dt>") && c.includes("Priya Raman"))).toBe(true);
+    expect(cal.cards.join("")).not.toMatch(/Brand rep|Account manager/);
   });
 });
 

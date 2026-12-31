@@ -60,7 +60,7 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live",fullRe
     pagedQuery<any>(db.from("profiles").select("user_id,name,email")),
     pagedQuery<any>(db.from("user_roles").select("user_id,role")),
     allPages(o=>db.from("projects").select("id,doc,updated_at").is("deleted_at",null).eq("dataset",dataset).order("id").range(o,o+199)),
-    loadLightWorkbooks(db,[dataset]),
+    import('../past-summary.server').then(m=>loadLightWorkbooks(db,[dataset],undefined,m.serverRebuild(db))),
     pagedQuery<any>(db.from("rate_cards").select("version,status,published_at,published_by,note,doc,meta").order("updated_at").order("version")),
     pagedQuery<any>(db.from("team").select("name,doc").eq("dataset", dataset).order("sort_order").order("id")),
     // The cross-department people are one live list, shown with both data sets.

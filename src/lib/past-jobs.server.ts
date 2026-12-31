@@ -16,7 +16,7 @@ export async function reviewPast(db:SupabaseClient,files:PastFile[],engine:HubEn
  if(!files.length||files.length>25)throw new Error('Select 1 to 25 workbooks.');
  const projects:PastDoc[]=[],versions:PastDoc[]=[];
  for(let offset=0;;){const page=await db.from('projects').select('id,job_no,client_id,doc').is("deleted_at",null).eq('dataset','live').order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;projects.push(...page.data);offset+=page.data.length;}
- for(let offset=0;;){const page=await db.from('past_workbook_summaries').select('id,project_id,vno,past_meta').is("deleted_at",null).eq('dataset','live').order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;versions.push(...page.data.map(x=>({...x,doc:{past:x.past_meta||(x as PastDoc)['doc']?.past}})));offset+=page.data.length;}
+ for(let offset=0;;){const page=await db.from('workbooks').select('id,project_id,vno,past_meta:doc->past').is("deleted_at",null).eq('dataset','live').eq('is_past',true).order('id').range(offset,offset+199);if(page.error)throw page.error;if(!page.data.length)break;versions.push(...page.data.map(x=>({...x,doc:{past:x.past_meta||(x as PastDoc)['doc']?.past}})));offset+=page.data.length;}
  const teamResult=await db.from('team').select('doc').eq('dataset','live').eq('active',true).order('sort_order');const team=(teamResult.data||[]).map(x=>x.doc);
  const existing={data:projects},wb={data:versions};
  const rows:PastDoc[]=[],records:PastDoc[]=[],replacements:PastDoc[]=[];const seen=new Set<string>();

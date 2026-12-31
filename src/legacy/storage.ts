@@ -1,4 +1,5 @@
 import {allPages,loadLightWorkbooks,pagedQuery} from '@/lib/past-summary';
+import {rebuildPast} from './past-rebuild';
 // Storage for the legacy screens, on Lovable Cloud.
 // The prototype keeps everything in one browser entry (eh-pw-v3-state-11) that load() reads
 // and saveNow() writes. Before its scripts run, that entry is written from the database in
@@ -430,7 +431,7 @@ async function fetchState(state: SessionState, userId: string): Promise<string> 
     names,
   ] = await Promise.all([
     allPages(o=>db.from("projects").select("dataset,id,doc,updated_at").is("deleted_at",null).in("dataset",sets).order("dataset").order("id").range(o,o+199)),
-    loadLightWorkbooks(db,sets),
+    loadLightWorkbooks(db,sets,undefined,rebuildPast),
     pagedQuery<any>(db
       .from("rate_cards")
       .select("id,version,status,published_at,published_by,note,doc,meta")
@@ -2003,7 +2004,7 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
       .filter((r) => onRemoteSave(known[table][d].get(r.id), r.at ?? "", false) !== "ignore")
       .map((r) => r.id);
     if (wanted.length === 0) return;
-    const res = table === 'workbooks' ? await loadLightWorkbooks(db,[d],wanted) : await db.from(table).select('id,doc,updated_at').eq('dataset',d).in('id',wanted).order('id');
+    const res = table === 'workbooks' ? await loadLightWorkbooks(db,[d],wanted,rebuildPast) : await db.from(table).select('id,doc,updated_at').eq('dataset',d).in('id',wanted).order('id');
     const arrived = rows<{ id: string; doc: Doc; updated_at: string }>(res);
     if(res.error)throw res.error;
     const absent=wanted.filter(id=>!arrived.some(r=>r.id===id));
@@ -2032,7 +2033,7 @@ async function takeRemote(d: Dataset, bell: Bell, confirmedDeleted=false): Promi
       const listed = Array.isArray(row.doc["wbs"]) ? (row.doc["wbs"] as string[]) : [];
       const missing = listed.filter((id) => !set.WBK[id]);
       if (missing.length) {
-        const more = await loadLightWorkbooks(db,[d],missing);
+        const more = await loadLightWorkbooks(db,[d],missing,rebuildPast);
         const found = rows<{ id: string; doc: Doc; updated_at: string }>(more).map((r) => ({
           ...r,
           doc: outOf(d, r.doc),

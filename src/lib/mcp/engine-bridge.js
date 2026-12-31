@@ -137,7 +137,7 @@ function __timelineOf(w) { return withW(w, () => { const pj = projOf(W), T = tlP
 function __project(ref) { const p = __findProject(ref); if (!p) return null;
   const ws = p.wbs.map(id => WBK[id]).filter(Boolean), cur = ws.length ? (__findWorkbook({project: p.id}) || ws[ws.length - 1]) : null, fl = flOf(p);
   const versions = ws.map(w => { const s = wsum(w); return {workbook_id: w.id, version_no: w.vno, label: vLabel(w), phase: PN(w.version.phase), status: __vStatus(w), concept: conceptsOf(p) ? (w.concept || 'A') : null,
-    created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), rate_card_version: __str(w.rcv), price: __cent(s.sub), margin: __num(s.margin, 4), has_design_deck: !!w.deck,
+    created: __day(w.created), issued: __day(w.issuedAt), signed: __day(w.signedAt), rate_card_version: __str(w.rcv), price: w.summaryUnavailable ? null : __cent(s.sub), margin: w.summaryUnavailable ? null : __num(s.margin, 4), has_design_deck: !!w.deck, ...(w.summaryUnavailable ? {summary_unavailable: true} : {}),
       ...(w.past ? (PI => ({past_job: true, revision: pastRevLabel(w), issued_values_captured: PI.issued_values_captured, issued: PI.issued, hub_recalculation: PI.hub_recalculation, ...(PI.note ? {note: PI.note} : {})}))(__pastIssued(w)) : {})}; });
   let sections = [];
   if (cur && !cur._summary) sections = withW(cur, () => { let st = {}; try { st = bsStats(compute(W)).st; } catch (e) {} return secList(W).map(s => ({id: s.id, name: s.name || 'Section', lines: (st[s.id] || {}).n || 0, price: __cent((st[s.id] || {}).v || 0)})); });
@@ -183,7 +183,10 @@ function __workbook(w, steps) { return withW(w, () => { const R = compute(W), J 
 // ---------- summary and deal ----------
 // A past job's totals are the workbook's issued values. The Hub's own recalculation is reported apart, with the difference, and a job
 // whose issued values were never captured says so instead of passing the Hub's math off as issued (Alex, Dec 30 2026).
-function __pastIssued(w) { if (!w || !w.past) return null; const R = pastResult(w), M = R.main, gc = R.gc ? n0(R.gc.total) : 0;
+function __pastIssued(w) { if (!w || !w.past) return null;
+  // A version whose summary could not be read or rebuilt: said so, with no figures. Never a $0 total.
+  if (w.summaryUnavailable) return {issued_values_captured: null, summary_unavailable: true, note: 'Summary unavailable. This version is left out of totals until its summary can be read.', issued: null, hub_recalculation: null};
+  const R = pastResult(w), M = R.main, gc = R.gc ? n0(R.gc.total) : 0;
   if (M.notCaptured) { const hs = {}; M.rows.forEach(x => { const nm = PAST_SECTIONS[x.gr]; if (nm) hs[nm] = (hs[nm] || 0) + x.disc; });
     return {issued_values_captured: false, note: PAST_NOT_CAPTURED + '. Re-import this workbook to capture them.', issued: null,
       hub_recalculation: {by_section: Object.keys(hs).map(k => ({section: k, price: __cent(hs[k])})), subtotal: __cent(M.sub + gc), tax: __cent(M.tax), total_investment: __cent(M.withTax + gc), margin: __num(M.margin, 4), difference: null, difference_percent: null, matches_issued: null}}; }
@@ -261,7 +264,7 @@ function __rateCard(f) { f = f || {}; const V = RCS.versions.find(z => z.v === f
   const data = {}; Object.keys(D).forEach(k => { data[k] = k === 'inventory' ? `${D[k].length} items. Ask for table "inventory", or use search_inventory.` : D[k]; });
   return {...head, data}; }
 function __comparables(f) { f = f || {}; const sq = +f.sq_ft || 0, tol = f.tolerance_percent != null ? +f.tolerance_percent / 100 : 0.3, city = String(f.city || '').trim().toLowerCase(), lim = Math.max(1, Math.min(50, +f.limit || 10));
-  const past = PROJ.filter(p => (p.past ? pastWon(p) : (p.signed || p.status === 'signed')) && p.wbs.length).map(p => { const w = WBK[(p.signed && p.signed.wid) || p.wbs[p.wbs.length - 1]]; return w && !pastRatesPending(w) ? {p, w} : null; }).filter(Boolean)
+  const past = PROJ.filter(p => (p.past ? pastWon(p) : (p.signed || p.status === 'signed')) && p.wbs.length).map(p => { const w = WBK[(p.signed && p.signed.wid) || p.wbs[p.wbs.length - 1]]; return w && !pastRatesPending(w) && !w.summaryUnavailable ? {p, w} : null; }).filter(Boolean)
     .filter(({p}) => (!sq || Math.abs(p.w * p.d - sq) <= sq * tol) && (!city || String(p.city || '').toLowerCase().includes(city)));
   past.sort((a, b) => Math.abs(a.p.w * a.p.d - sq) - Math.abs(b.p.w * b.p.d - sq));
   return {count: past.length, type_filter_applied: false, jobs: past.slice(0, lim).map(({p, w}) => withW(w, () => { const R = pastResult(W), area = p.w * p.d, days = (W.idd && W.idd.days) || [];

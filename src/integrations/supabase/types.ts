@@ -576,6 +576,7 @@ export type Database = {
           confirmed_by: string | null
           id: string
           kind: string
+          remembered: Json | null
           status: string
         }
         ComputedFields: never
@@ -588,6 +589,7 @@ export type Database = {
           confirmed_by?: string | null
           id?: string
           kind: string
+          remembered?: Json | null
           status?: string
         }
         Update: {
@@ -599,6 +601,7 @@ export type Database = {
           confirmed_by?: string | null
           id?: string
           kind?: string
+          remembered?: Json | null
           status?: string
         }
         Relationships: []
