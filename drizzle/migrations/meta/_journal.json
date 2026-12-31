@@ -316,6 +316,13 @@
       "when": 1798702245949,
       "tag": "0044_name_checks_waiting_for_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798706067566,
+      "tag": "0045_name_combine_fixed_statements",
+      "breakpoints": true
     }
   ]
 }
