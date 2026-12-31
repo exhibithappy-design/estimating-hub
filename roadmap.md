@@ -78,3 +78,9 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] Approved Archive Clients/All jobs, unfolding, filters, preserved actions, import/name filing states.
 - [x] Derived-only Needs a price, source names/copy/show date/booth integrity.
 - [x] Full section F suite: 599 passed, 3 skipped; numeric parity, all six screen sizes/themes, isolated database checks and 2,000-version benchmark passed. Commit only; no publish.
+
+## Dec 31: Archive and Import fixes, missing summaries, capacity Gantt
+- [x] Missing or unreadable summaries never block; rebuilt by id through a staff-only path; "Summary unavailable" otherwise.
+- [x] Check names: Same opens Combine for admins; estimators' Same waits for an admin (migration 0044, additive).
+- [x] Phone and all-size Archive/Import fixes; working-day badge, rep without role, estimator column.
+- [ ] Not published, as asked.
