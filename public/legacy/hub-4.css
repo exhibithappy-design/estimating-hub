@@ -794,15 +794,6 @@ html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(4){grid-column:
 html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(5)::before{content:'Show: ';color:var(--eh-muted)}
 html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(6)::before{content:'Priced: ';color:var(--eh-muted)}
 html.ehx:not(.pubopen) .shell:not(.inwb) .archivetb td:nth-child(8){grid-column:1/-1}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:is(:nth-child(2),:nth-child(4),:nth-child(5),:nth-child(7)){display:none}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(1){grid-column:1/-1;padding-right:44px}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable .qproj{gap:0}.qtable .qmobilejob{display:block;font-weight:700}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable :is(.pthumb,.qpt>div:last-child){display:none}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(3){position:absolute;right:8px;top:8px}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(6){grid-column:1/-1}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable td:nth-child(8){display:flex;flex-wrap:wrap;grid-column:1/-1;gap:8px;align-items:center}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable .qmobiledue{display:block;flex:1;min-width:0}
-html.ehx:not(.pubopen) .shell:not(.inwb) .qtable .qmobileest{display:block;flex-basis:100%;color:var(--eh-muted)}
 html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:first-child{grid-column:1/-1;padding-right:44px;font-weight:700}
 html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:last-child{position:absolute;right:8px;top:8px}
 html.ehx:not(.pubopen) .shell:not(.inwb) .dir td:is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(8),:nth-child(9)){display:none}
@@ -1082,3 +1073,92 @@ html.ehx:not(.pubopen) :is(.pastdetails,.paststart,.pastimport) .ar-pair label i
 }
 /* Phones: the public page's narrow estimator column holds the longest surname whole, so a name wraps between words only. */
 @media (max-width:700px){.opg .qgh,.opg .qgr{grid-template-columns:148px minmax(0,1fr)}.opg .qg{min-width:calc(148px + var(--n) * 22px)}}
+/* Queue grouped list: breakpoints belong to the list, not the browser. */
+.qgrp{container:queue-list / inline-size}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .tw{overflow:visible;max-height:none;background:transparent;box-shadow:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable{display:block;width:100%;min-width:0;table-layout:auto}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(colgroup,thead){display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable tbody{display:grid;gap:12px;padding:0 12px 12px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable tbody tr{display:grid;position:relative;grid-template-columns:40px 58px minmax(0,1fr) auto;grid-template-rows:auto auto auto auto;gap:14px 8px;padding:18px 16px;border:1px solid var(--eh-border-soft);border-radius:16px;background:var(--eh-surface);align-items:center}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(td,th){min-width:0;padding:0;border:0;background:transparent;white-space:nowrap;overflow:visible;overflow-wrap:normal;text-align:left;font-size:13px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(.ql-thumb,.ql-rep,.ql-asked){display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-client{display:block;grid-column:1/4;grid-row:1}
+.qgrp .ql-client .linkbtn{font-size:inherit;text-align:left;white-space:nowrap}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-status{display:block;grid-column:4;grid-row:1;justify-self:end}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-show{display:block;grid-column:1/3;grid-row:2;overflow:hidden;text-overflow:ellipsis}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-size{display:block;grid-column:3;grid-row:2;justify-self:end;color:var(--eh-muted)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-pricing{display:block;grid-column:4;grid-row:2}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-due{display:block;grid-column:1/3;grid-row:3}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-turn{display:block;grid-column:3/5;grid-row:3;justify-self:end}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-est{display:block;position:static;grid-column:1;grid-row:4}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-hours{display:block;grid-column:2/4;grid-row:4}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-action{display:block;grid-column:4;grid-row:4;justify-self:end}
+.qgrp .qtable .qsty{display:block;max-width:100%}
+.qgrp .qtable .qsty :is(.in,.sel){width:100%;background:var(--eh-surface);border:1px solid var(--eh-border-strong);border-radius:8px;color:var(--eh-ink);font-size:12px;min-height:32px;padding:6px 8px}
+.qgrp .qtable .ql-pricing :is(.in,.sel){min-height:28px;padding:4px 6px;font-size:11px}
+.qgrp .qtable .qdue{font-size:13px;font-weight:700;color:var(--eh-ink);padding:0;white-space:nowrap}
+.qgrp .qtable .qhrs{gap:6px}
+.qgrp .qtable .qhin{width:46px!important;height:32px!important;min-height:32px!important;padding:4px 6px!important;border:1px solid var(--eh-ink);border-radius:8px;background:var(--eh-surface);color:var(--eh-ink);font-size:13px!important;font-weight:700;text-align:center}
+.qgrp .qtable .qhin.default{border:1px dashed var(--eh-border-strong);font-weight:400}
+.qgrp .qtable .qhin.default::placeholder{color:var(--eh-muted);opacity:1}
+.qgrp .qtable .qstate{max-width:none;overflow:visible;font-size:11px;gap:4px;padding:5px 8px;white-space:nowrap}
+.qgrp .qtable .qstate svg{width:12px;height:12px}
+.qgrp .qtable .qtc-b{font-size:11px;padding:3px 8px;white-space:nowrap;line-height:1.4}
+.qgrp .qtable .qtc-b.today{background:var(--eh-warn-chip);color:var(--eh-warn-chip-ink)}
+.qgrp .qtable .qturn{font-size:12px;color:var(--eh-muted);white-space:nowrap}
+.qgrp .qtable .ql-action .btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;height:36px;max-width:none;padding:6px 10px;border:1px solid var(--eh-ink);background:var(--eh-surface);color:var(--eh-ink);border-radius:8px;white-space:nowrap;font-size:11px;line-height:1.25}
+.qgrp .qtable .ql-action .btn:hover{background:var(--eh-surface-2);border-color:var(--eh-ink)}
+.qgrp .qtable .qacts{display:flex;gap:5px;align-items:center;flex-wrap:nowrap}
+.qgrp .qtable .qopenversion svg{width:16px;height:16px}
+.qgrp .qtable .qrep{padding:0;min-width:0;min-height:0}
+.qgrp .qtable .ql-est .qrep{width:36px;height:36px}
+.qgrp .qtable .qav.sm{width:28px;height:28px;min-width:28px}
+@container queue-list (min-width:1080px){
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable thead{display:block}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable tbody{display:block;padding:0}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(thead tr,tbody tr){display:grid;grid-template-columns:minmax(100px,1.1fr) minmax(100px,1.3fr) 52px 38px 38px 130px 70px 58px 112px 142px 146px;grid-template-rows:auto;gap:0;padding:0 10px;border:0;border-radius:0;align-items:center}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable thead tr{height:38px;background:var(--eh-surface-2)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable tbody tr{height:56px;border-top:1px solid var(--eh-border-soft)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(td,th){display:block;grid-column:auto;grid-row:auto;justify-self:stretch;padding:0 5px;font-size:12.5px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(.ql-thumb,.ql-asked){display:none}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-rep{display:block}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(.ql-size,.ql-turn,.ql-action){justify-self:stretch;color:inherit}
+.qgrp .qtable :is(.ql-label,.ql-dot){display:none}
+.qgrp .qtable .qth{font-size:11px;text-transform:none;letter-spacing:0;gap:2px;padding:0;font-weight:500}
+.qgrp .qtable th{font-size:11px;text-transform:none;letter-spacing:0}
+.qgrp .qtable .qar svg{width:12px;height:12px}
+.qgrp .qtable .ql-pricing :is(.in,.sel){font-size:12px;min-height:32px;padding:6px 8px}
+.qgrp .qtable .ql-action{text-align:right!important}
+.qgrp .qtable .ql-action>.btn:not(.qopenversion){min-width:120px}
+.qgrp .qtable .ql-est .qrep{width:28px;height:28px}
+.qgrp .qtable .qacts{justify-content:flex-end}
+}
+@container queue-list (min-width:1400px){
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(thead tr,tbody tr){grid-template-columns:60px minmax(100px,1.1fr) minmax(120px,1.3fr) 50px 38px 38px 130px 100px 70px 58px 112px 142px 146px;padding:0 14px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable tbody tr{height:64px}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(.ql-thumb,.ql-asked){display:block}
+.qgrp .qtable .pthumb{width:48px;height:38px;min-width:0;border-radius:8px;display:grid;place-items:center;padding:0;background:var(--eh-surface-2);border:1px solid var(--eh-border-soft)}
+.qgrp .qtable .pthumb svg{width:18px;height:18px;color:var(--eh-muted)}
+.qgrp .qtable .pthumb img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+}
+@container queue-list (min-width:1080px){
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(.ql-client,.ql-show,.ql-size,.ql-rep,.ql-est,.ql-pricing,.ql-due,.ql-hours,.ql-status,.ql-turn,.ql-action){grid-column:auto;grid-row:auto;justify-self:stretch;position:static}
+}
+@container queue-list (max-width:1079px){
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable tbody tr{grid-template-columns:44px 58px minmax(0,1fr) 108px;grid-template-rows:32px 32px 32px 44px;gap:10px 6px;padding:16px 12px;min-height:0;height:auto}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable td{justify-self:stretch;max-width:100%;width:auto;min-height:0}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-show{grid-column:1/4;grid-row:2;text-align:left;justify-self:stretch;padding-right:48px;overflow:hidden;text-overflow:ellipsis}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable .ql-size{grid-column:3;grid-row:2;justify-self:end;position:relative;background:var(--eh-surface)}
+html.ehx:not(.pubopen) .shell:not(.inwb) .qgrp .qtable :is(.ql-status,.ql-turn,.ql-action){justify-self:end}
+.qgrp .qtable .ql-est .qrep{width:44px;height:44px}
+.qgrp .qtable .ql-pricing :is(.in,.sel){width:108px!important;font-size:10px!important;padding:4px 5px!important;min-height:32px!important;height:32px!important}
+.qgrp .qtable .ql-client .linkbtn{font-size:13px!important}
+.qgrp .qtable .ql-action .btn{height:44px;min-height:44px;padding:6px 8px;font-size:11px!important}
+.qgrp .qtable .qhin{height:44px!important;min-height:44px!important}
+.qgrp .qtable .qstate{min-height:32px!important;font-size:10px!important;padding:5px 6px!important}
+}
+
+.qgrp .qtable .qsty .sel{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;padding:6px 8px;background:var(--eh-surface);border:1px solid var(--eh-border-strong);border-radius:8px;min-height:32px;height:32px;font-size:12px;color:var(--eh-ink)}
+.qgrp .qtable .qsty .sel>span{min-width:0;white-space:nowrap}
+.qgrp .qtable .qsty .sel>svg{width:12px;height:12px;flex:none}
+@container queue-list (max-width:1079px){.qgrp .qtable .qsty .sel{font-size:11px!important;padding:4px 6px!important}}

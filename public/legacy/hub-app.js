@@ -5527,20 +5527,16 @@ function capDefSet(style, b, v){ const D = TCFG.capDef = TCFG.capDef || {}; (D[s
 const qHrs = q => { const own = +q.p.planHrs || 0; return own > 0 ? {hrs:own, def:false} : {hrs:capDefAt(q.style, capBand(q.p.w*q.p.d)), def:true}; };
 function qSetHrs(pid, v){ const p = PROJ.find(x=>x.id===String(pid).split('~')[0]); if (!p) return; const n = Math.max(0, Math.round((+v||0)*10)/10); if (n) p.planHrs = n; else delete p.planHrs; commit(); toast(n ? `${p.client}: ${n} planned hours.` : `${p.client}: back to the default hours.`); }
 const qWork = q => q.state==='queued' || q.state==='progress';
-function qTurn(q){ if (q.state==='client') { const at = q.cur && q.cur.issuedAt; return `<span class="qturn">With client${at?' since '+dshort(at):''}</span>`; }
-  if (q.state==='hold') return `<span class="qturn">On hold</span>`;
-  const req = q.style==='revision', s0 = req ? (q.req ? q.req.at : q.start) : q.p.p2e.date, bd = s0 ? bizBetween(s0, q.p.due) : null;
-  const sub = bd==null ? `<span class="mut sm">${req?'Ask':'P2E'} not set</span>` : `<span class="mut sm">${bd>0 ? `${bd} business day${bd===1?'':'s'}, ${req?'ask':'P2E'} to due` : 'Due before it starts'}</span>`;
-  if (q.state==='design') return `<span class="qturn qt2"><span>${bd!=null && bd>0 ? `${bd} business day${bd===1?'':'s'}` : bd!=null ? 'Due before P2E' : 'P2E not set'}</span>${bd!=null && bd>0 ? `<span class="mut sm">P2E to due</span>` : ''}</span>`;
-  const d = dueIn(q.due), top = d < 0 ? `<span class="late">${-d}d overdue</span>` : d===0 ? `<span class="soon">Due today</span>` : d<=3 ? `<span class="soon">${d} day${d===1?'':'s'} left</span>` : `<span>${d} days left</span>`;
-  return `<span class="qturn qt2">${top}${sub}</span>`; }
+function qTurn(q){ if (q.state==='client') { const at = q.cur && q.cur.issuedAt; return `<span class="qturn">${at?'Since '+dshort(at):''}</span>`; }
+  if (q.state==='hold') return '';
+  const b = capDueBadge(q); return b ? `<span class="qtc-b${b.late?' late':''}${b.t==='Due today'?' today':''}"${b.a?` aria-label="${esc(b.a)}"`:''}>${esc(b.t)}</span>` : ''; }
 function qAction(q){ const p = q.p, id = p.id;
   if (q.state==='progress' && q.cur && q.cur.version.status==='Draft') return `<button class="btn primary sm" onclick="openWb('${q.cur.id}')">Open v${q.cur.vno}</button>`;
   if (q.state==='progress' && q.style==='fastlane') return `<button class="btn dk sm" onclick="S.fl={pid:'${id}', low:'', high:'', note:''};render()">Log Fast Lane</button>`;
-  if (q.state==='progress') { const lbl = q.cur ? nextLabelOf(q.cur.version) : 'C&C 1'; return `<button class="btn dk sm" title="${q.cur?`Copies v${q.cur.vno} into a new draft and opens it`:'Creates the first workbook and opens it'}" onclick="qStart('${id}','${lbl}')">${lbl==='C&C 1'?'Start Creative and Cost':'Start round '+lbl.split(' ')[1]}</button>`; }
+  if (q.state==='progress') { const lbl = q.cur ? nextLabelOf(q.cur.version) : 'C&C 1'; return `<button class="btn dk sm" title="${q.cur?`Copies v${q.cur.vno} into a new draft and opens it`:'Creates the first workbook and opens it'}" onclick="qStart('${id}','${lbl}')">${lbl==='C&C 1'?'Start C&C':'Start round '+lbl.split(' ')[1]}</button>`; }
   if (q.state==='queued' && q.style==='fastlane') return `<button class="btn dk sm" onclick="S.fl={pid:'${id}', low:'', high:'', note:''};render()">Run Fast Lane</button>`;
-  if (q.state==='queued') { const lbl = q.cur ? nextLabelOf(q.cur.version) : 'C&C 1'; const t = lbl==='C&C 1' ? 'Start Creative and Cost' : 'Start round '+lbl.split(' ')[1]; return `<button class="btn dk sm" title="${q.cur?`Copies v${q.cur.vno} into a new draft and opens it`:'Creates the first workbook and opens it'}" onclick="qStart('${id}','${lbl}')">${t}</button>`; }
-  if (q.state==='client') return `<span class="qacts">${q.cur?`<button class="linkbtn sm" onclick="openWb('${q.cur.id}')" title="Open the latest version, v${q.cur.vno}">Open v${q.cur.vno}</button>`:''}<button class="btn sm" onclick="qRevise('${id}')">Client asked for changes</button></span>`;
+  if (q.state==='queued') { const lbl = q.cur ? nextLabelOf(q.cur.version) : 'C&C 1'; const t = lbl==='C&C 1' ? 'Start C&C' : 'Start round '+lbl.split(' ')[1]; return `<button class="btn dk sm" title="${q.cur?`Copies v${q.cur.vno} into a new draft and opens it`:'Creates the first workbook and opens it'}" onclick="qStart('${id}','${lbl}')">${t}</button>`; }
+  if (q.state==='client') return `<span class="qacts">${q.cur?`<button class="btn sm qopenversion" onclick="openWb('${q.cur.id}')" title="Open the latest version, v${q.cur.vno}" aria-label="Open v${q.cur.vno}">${ico('next')}</button>`:''}<button class="btn sm" onclick="qRevise('${id}')">Changes</button></span>`;
   return `<button class="btn sm" onclick="openProj('${id}')">Go to project</button>`; }
 function qStart(pid, lbl){ const p = projById(pid); if (p.p2e.status!=='done') { toast('Hold the P2E meeting first. Open the project to mark it held.'); return; } startVersion(baseProj(p).id, lbl, p.concept); }
 function qRevise(pid){ const p = projById(pid); p.req = {style:'revision', n:p.wbs.length, at:TODAY}; p.due = qBiz(TODAY, 5); commit(); toast(`Revision queued for ${p.client}, due ${dshort(p.due)}. In V3 this writes the stage and due date to the Hub.`); }
@@ -5951,20 +5947,17 @@ function qEstPop(){ const P = S.qep; if (!P) return ''; const p = projById(P.pid
     <div class="qrpl">${activeTeam().map(t=>{ const x = qLoad(t.name); return `<button class="${t.name===cur?'on':''}" onclick="S.qep=null;setOwner('${p.id}','${A(t.name)}')">${qAv(t.name,'sm')}<span>${esc(t.name)}<small class="qrph">${Math.round(x.hrs)} of ${x.cap} hrs booked${oooNext(t.name).length?` &#183; out ${oooRange(oooNext(t.name)[0])}`:''}</small></span>${t.name===cur?ico('check'):''}</button>`; }).join('')}
     ${cur!=='Unassigned' ? `<button onclick="S.qep=null;setOwner('${p.id}','Unassigned')"><span class="qav un sm">?</span><span>Unassigned</span></button>` : ''}</div></div>`; }
 
-function qWin(q){ const p = q.p, H = qHrs(q); const req = q.req && q.req.style==='revision';
-  const sLbl = req ? 'Asked' : 'P2E', sIso = req ? q.req.at : p.p2e.date; const sState = req ? '' : p.p2e.status==='done' ? '' : p.p2e.date ? 'scheduled' : '';
-  const bd = sIso ? bizBetween(sIso, p.due) : null;
-  return `<div class="qwin"><span class="lbl">${sLbl}</span><span>${sIso?dshort(sIso):'<span class="mut">Not set</span>'}${sState?` <span class="mut sm">${sState}</span>`:''}</span>
-    <span class="lbl">Due</span><span><button class="linkbtn qdue" onclick="qDuePop(event,'${p.id}')">${dshort(p.due)}</button></span>
-    <span class="lbl">Hours</span><span class="qhrs"><input class="cell num qhin" inputmode="decimal" aria-label="Planned hours for ${esc(p.client)}" value="${H.def?'':H.hrs}" placeholder="${+(qExp(q)/3600).toFixed(1)}" onchange="qSetHrs('${p.id}',this.value)"></span>${H.def?`<span></span><span class="qdef" data-tip="${H.hrs?'From Settings, Capacity defaults.':'No default is set for this type and size yet, so this is the team&#39;s average.'} Type the hours this show needs.">default hours</span>`:''}</div>`; }
-function qRow(q){ const p = q.p, st = QSTYLE[q.style], fl = flOf(p);
-  return `<tr><td><span class="qmobilejob">Job ${esc(p.jobno||'Not recorded')}</span><div class="qproj"><button class="pthumb sm" onclick="openProj('${p.id}')">${q.cur?`<img src="${imgSrc(q.cur)}" alt="">`:p.img?`<img src="${p.img.data}" alt="">`:`<span class="mut sm">No render</span>`}</button><div class="qpt"><button class="linkbtn strong" onclick="openProj('${p.id}')">${esc(p.client)}</button><div class="mut sm">${srcTag(p)}${esc(p.show)} &#183; ${p.w}x${p.d}${ctag(p)}</div><div class="mut sm">Design: ${esc(p.designer||'not set')}${fl && q.style!=='fastlane' ? ` &#183; <span class="flhint" title="Fast Lane ${money(fl.low)} to ${money(fl.high)}">Fast Lane ${money(fl.total)}</span>` : ''}</div></div></div></td>
-    <td class="qrepc">${qRepBtn(p)}</td>
-    <td class="qrepc">${qEstBtn(q)}</td>
-    <td><span class="qsty" style="--qc:${st.color}">${selIn('qs.'+p.id, q.style, Object.entries(QSTYLE).map(([k,v])=>[k, v.name]), `qSetStyle('${p.id}', this.value)`)}</span></td>
-    <td>${qWin(q)}</td>
-    <td><button class="qstate ${q.state} qstbtn" onclick="qStatusPop(event,'${p.id}')" aria-haspopup="menu" title="Change status">${QSTATE[q.state]}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></td>
-    <td>${qTurn(q)}</td><td class="r"><span class="qmobiledue">Due ${q.due?dLong(q.due):'Not recorded'}</span><span class="qmobileest">Estimator: ${esc(q.est||'Unassigned')}</span>${qAction(q)}</td></tr>`; }
+function qWin(q){ const p = q.p, H = qHrs(q), req = q.req && q.req.style==='revision', at = req ? q.req.at : p.p2e.date;
+  return `<td class="ql-asked">${req?'Asked':'P2E'} ${at?dshort(at):'not set'}</td><td class="ql-due"><span class="ql-label">Due </span><button class="linkbtn qdue" onclick="qDuePop(event,'${p.id}')">${dshort(p.due)}</button></td>
+    <td class="ql-hours"><span class="qhrs"><input class="cell num qhin${H.def?' default':''}" inputmode="decimal" aria-label="Planned hours for ${esc(p.client)}" value="${H.def?'':H.hrs}" placeholder="${+(qExp(q)/3600).toFixed(1)}" onchange="qSetHrs('${p.id}',this.value)"><span class="ql-label">hrs</span></span></td>`; }
+function qRow(q){ const p = q.p, st = QSTYLE[q.style], fl = flOf(p), req = q.req && q.req.style==='revision', at = req ? q.req.at : p.p2e.date;
+  const tip = [srcOn(p)?SRC_LBL[p.src.kind]:'', p.src && p.src.notes, 'Design: '+(p.designer||'not set'), (req?'Asked: ':'P2E: ')+(at?dshort(at):'not set'), fl?'Fast Lane '+money(fl.total)+' ('+money(fl.low)+' to '+money(fl.high)+')':''].filter(Boolean).join(' · ');
+  return `<tr><td class="ql-thumb"><button class="pthumb sm" onclick="openProj('${p.id}')" aria-label="Open ${esc(p.client)}">${q.cur?`<img src="${imgSrc(q.cur)}" alt="">`:p.img?`<img src="${p.img.data}" alt="">`:ico('graphics')}</button></td>
+    <td class="ql-client"><button class="linkbtn strong" data-tip="${esc(tip)}" onclick="openProj('${p.id}')">${esc(p.client)}</button></td><td class="ql-show">${esc(p.show)}</td><td class="ql-size">${p.w}x${p.d}<span class="ql-dot"> &#183; </span></td>
+    <td class="ql-rep">${qRepBtn(p)}</td><td class="ql-est">${qEstBtn(q)}</td>
+    <td class="ql-pricing"><span class="qsty" style="--qc:${st.color}">${selIn('qs.'+p.id, q.style, Object.entries(QSTYLE).map(([k,v])=>[k, v.name]), `qSetStyle('${p.id}', this.value)`)}</span></td>
+    ${qWin(q)}<td class="ql-status"><button class="qstate ${q.state} qstbtn" onclick="qStatusPop(event,'${p.id}')" aria-haspopup="menu" title="Change status">${q.state==='design'?'From design':QSTATE[q.state]}${ico('chev')}</button></td>
+    <td class="ql-turn">${qTurn(q)}</td><td class="ql-action">${qAction(q)}</td></tr>`; }
 const QCOLS = `<colgroup><col style="width:24%"><col style="width:56px"><col style="width:56px"><col style="width:13%"><col style="width:16%"><col style="width:14%"><col style="width:13%"><col style="width:14%"></colgroup>`;
 // Sorting (beta feedback, Dec 2026): any column, either direction, inside whatever grouping is on. Due date, soonest first, to start.
 const QSORT = {due:q=>q.due, project:q=>(q.p.client+' '+q.p.show).toLowerCase(), rep:q=>qRep(q.p).toLowerCase() || '\uffff', est:q=>q.est==='Unassigned' ? '\uffff' : q.est.toLowerCase(),
@@ -5975,13 +5968,13 @@ function qSorted(L){ const f = QSORT[qSortKey()], dir = S.qdir===-1 ? -1 : 1;
   return L.slice().sort((a,b)=>{ const x = f(a), y = f(b), c = x<y ? -1 : x>y ? 1 : 0; return c*dir || a.due.localeCompare(b.due) || String(a.p.id).localeCompare(String(b.p.id)); }); }
 function qSortBy(k){ if (qSortKey()===k) S.qdir = S.qdir===-1 ? 1 : -1; else { S.qsort = k; S.qdir = 1; } render(); }
 function qHead(){ const k = qSortKey(), dn = S.qdir===-1;
-  return [['project','Project',''],['rep','Rep','qrepc'],['est','Est.','qrepc'],['pricing','Pricing',''],['due','Window',''],['status','Status',''],['turn','Turnaround','']].map(([c,l,cls])=>{ const on = c===k;
-    return `<th class="${cls}" aria-sort="${on?(dn?'descending':'ascending'):'none'}"><button class="qth${on?' on':''}" onclick="qSortBy('${c}')" title="Sort by ${(QSORT_L.find(x=>x[0]===c)||[0,l])[1].toLowerCase()}">${l}<span class="qar" aria-hidden="true">${on?(dn?'&#8595;':'&#8593;'):'&#8597;'}</span></button></th>`; }).join(''); }
+  return [['','', 'ql-thumb'],['project','Client','ql-client'],['project','Show','ql-show'],['','Size','ql-size'],['rep','Rep','ql-rep'],['est','Est.','ql-est'],['pricing','Pricing','ql-pricing'],['window','P2E or asked','ql-asked'],['due','Due','ql-due'],['','Hours','ql-hours'],['status','Status','ql-status'],['turn','Time left','ql-turn'],['','','ql-action']].map(([c,l,cls])=>{ const on = c===k;
+    return `<th class="${cls}"${c?` aria-sort="${on?(dn?'descending':'ascending'):'none'}"`:''}>${c?`<button class="qth${on?' on':''}" onclick="qSortBy('${c}')" title="Sort by ${(QSORT_L.find(x=>x[0]===c)||[0,l])[1].toLowerCase()}">${l}${on?`<span class="qar" aria-hidden="true">${ico(dn?'down':'up')}</span>`:''}</button>`:l}</th>`; }).join(''); }
 function qSortCtl(){ const k = qSortKey(), dn = S.qdir===-1;
   return `<span class="qsortctl"><label class="inline"><span class="lbl">Sort by</span><span class="qsortsel">${selIn('qsort', k, QSORT_L, `S.qsort=this.value;S.qdir=1;render()`)}</span></label><button class="btn icb qdirb" aria-label="${dn?'Descending. Switch to ascending.':'Ascending. Switch to descending.'}" data-tip="${dn?'Descending':'Ascending'}" onclick="S.qdir=${dn?1:-1};render()">${ico(dn?'down':'up')}</button></span>`; }
 function qGroup(key, title, L, sub, open=true){ const k = 'qg:'+key; const isOpen = S[k]!==undefined ? S[k] : open;
   return `<details class="qgrp" ${isOpen?'open':''} ontoggle="S['${A(k)}']=this.open"><summary><b>${title}</b><span class="mut">${L.length}</span>${sub?`<span class="qgsub">${sub}</span>`:''}</summary>
-    <div class="tw flat"><table class="qtable">${QCOLS}<thead><tr>${qHead()}<th></th></tr></thead><tbody>
+    <div class="tw flat"><table class="qtable"><thead><tr>${qHead()}</tr></thead><tbody>
     ${qSorted(L).map(qRow).join('')}</tbody></table></div></details>`; }
 function qList(rows){
   if (!rows.length) return qEmpty();

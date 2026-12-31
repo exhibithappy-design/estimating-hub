@@ -84,3 +84,7 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] Check names: Same opens Combine for admins; estimators' Same waits for an admin (migration 0044, additive).
 - [x] Phone and all-size Archive/Import fixes; working-day badge, rep without role, estimator column.
 - [ ] Not published, as asked.
+
+# Queue grouped list restyle (Dec 31)
+- [x] Queue-only markup and container-width styles; preserve all interactions and hours placeholders.
+- [x] Check 1440 light / 390 dark; existing suite once: 607 passed, 14 skipped. No new or changed tests; commit without publishing.
