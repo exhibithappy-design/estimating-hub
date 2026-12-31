@@ -16,6 +16,7 @@ export interface V25Parsed {
 export interface V25Engine { makeW(p: Doc, o?: Doc): Doc; clone<T>(v:T):T; compute(w:unknown,rc?:unknown):Doc; RC0:Doc; GFX_CUSTOM?:string }
 const n = (v: unknown): number => typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? +v : 0;
 const text = (v: unknown): string => v == null ? '' : String(v).trim();
+export const v25Detail = (v: unknown): string => { const t=text(v);return /^(?:PO#\s*12345|12345|CLIENT NAME|SHOW NAME|y'\s*x\s*y'|name|email@email)$/i.test(t)?'':t; };
 const key = (v: unknown): string => text(v).toLowerCase().replace(/[^a-z0-9]/g,'');
 // Cents the way Excel shows them: 15 significant digits, then half up.
 const cents = (v: number): number => Math.round(Number((v*100).toPrecision(15)))/100;
@@ -73,12 +74,11 @@ export function v25ScheduleDate(label: string, showOpen: string): string {
   else if (showMonth - month > 6) year++;
   return validIso(year, month, day);
 }
-/** A row that did not read properly can never be imported: no issued total, or the Hub more than 5% away from it. */
+/** Only an absent issued total blocks a readable workbook; variance is a review tag. */
 export function v25Blocked(workbookTotal: number, hubTotal: number, totalFound = true): string {
   if (!totalFound) return 'No Total investment line was found on the Proposal PDF tab.';
   if (!(workbookTotal > 0)) return 'Not a finished V2.5 workbook: its Proposal PDF tab shows no total investment.';
-  const off = Math.abs(hubTotal - workbookTotal) / workbookTotal;
-  if (off > 0.05) return `The Hub total differs from the workbook total by ${(off * 100).toFixed(1)}%, more than 5%.`;
+  void hubTotal;
   return '';
 }
 export function v25Revision(filename: string): number {
@@ -101,9 +101,9 @@ const FLOOR_TYPED=new Set(["Wood Pallets - 4'x10'",'Shipping tube - holds vinyl 
 export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine): V25Parsed {
   if (!/\.xlsx$/i.test(filename)) throw new Error('Not a V2.5 workbook');
   if (bytes.byteLength>15*1024*1024) throw new Error('Workbook exceeds 15 MB');
-  const x=XLSX.read(bytes,{type:'array',cellDates:true,cellFormula:true});
+  let x:XLSX.WorkBook;try{x=XLSX.read(bytes,{type:'array',cellDates:true,cellFormula:true});}catch(e){const m=e instanceof Error?e.message:'';throw new Error(/password|encrypt/i.test(m)?'This file is password protected':'This file is damaged or could not be opened');}
   const required=['Milestones & Client Info','Main','Proposal PDF','SH - Items','Rental Labor'];
-  if(required.some(s=>!x.Sheets[s])) throw new Error('Not a V2.5 workbook');
+  if(required.some(s=>!x.Sheets[s])) throw new Error('Not a V2.5 workbook: '+required.filter(s=>!x.Sheets[s]).map(s=>'No '+s+' tab').join('; '));
   const source: Record<string,Doc>={};
   for(const name of x.SheetNames) {
     const sheet=x.Sheets[name]!; const cells:Doc={};
@@ -133,9 +133,12 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     for(let r=1;r<=max(info);r++) if(key(val(info,'A'+r))===key(label))return val(info,'B'+r);
     return undefined;
   };
-  const jobNumber=text(field('PO#'));
-  const size=text(field('Booth Size')).match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
-  if(!jobNumber||!size)throw new Error('V2.5 job number or booth dimensions missing');
+  const title=str('Main','T1').match(/^#?(\d+)[,\s]+(.+?)\s*@\s*(.+)$/);
+  const jobNumber=v25Detail(field('PO#'))||title?.[1]||filename.match(/^(\d+)/)?.[1]||'';
+  const template=!v25Detail(field('Client')) && /CLIENT NAME/i.test(text(field('Client')));
+  let size=v25Detail(field('Booth Size')).match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/);
+  if(!size)for(let r=1;r<=max('Proposal PDF');r++){const t=['A','B','C','D'].map(c=>str('Proposal PDF',c+r)).join(' ');if(/carpet|flooring|vinyl|turf/i.test(t)){size=t.match(/(\d+(?:\.\d+)?)['’]?\s*[x×]\s*(\d+(?:\.\d+)?)/i);if(size)break;}}
+
   const issues:V25Issue[]=[]; const lines:V25Line[]=[];
   const issue=(sheet:string,cell:string,line:string,reason:string,affectsPrice=true)=>issues.push({sheet,cell,line,reason,affectsPrice});
   const track=(sheet:string,cell:string,name:string,amount:unknown,path:string,index:number)=>{
@@ -149,15 +152,15 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     if(/expo|convention center|convention centre/i.test(v)&&!x.Sheets['Main']?.[a]?.f) venue=v;
     if(r>=15&&r<=23&&v&&!x.Sheets['Main']?.[a]?.f&&c!==19&&c!==21)notes.push({sheet:'Main',cell:a,text:v});
   }
-  const showOpen=v25ShowDate(field('Show Start Date')??val(info,'B7'),field('Show Date'));
-  const details:Doc={jobNumber,client:text(field('Client')),show:text(field('Show Name')),city:text(field('Show Location')),venue,
-    width:+size[1]!,depth:+size[2]!,pricedDate:v25Date(field('Date Created')),pricedMonth:v25Date(field('Date Created')).slice(0,7),
+  const showOpen=template?'':v25ShowDate(field('Show Start Date')??val(info,'B7'),field('Show Date'));
+  const details:Doc={jobNumber,client:v25Detail(field('Client'))||title?.[2]||'',show:v25Detail(field('Show Name'))||title?.[3]||'',city:text(field('Show Location')),venue,
+    width:+(size?.[1]||0),depth:+(size?.[2]||0),pricedDate:v25Date(field('Date Created')),pricedMonth:v25Date(field('Date Created')).slice(0,7),
     signedDate:v25Date(field('Signed Date')??field('Date Signed')??field('Signature Date')),
     fileModifiedDate:x.Props?.ModifiedDate?.toISOString()??'',fileLastEditor:text(x.Props?.LastAuthor),
-    brandRep:text(field('Steelhead Rep')),repPhone:text(field('Rep Phone #')),repEmail:text(field('Rep Email')),
-    contact:text(field('Client Contact')),contactEmail:text(field('Client Email')),showDates:text(field('Show Date')),showOpen,
-    clientPO:text(field('Client PO')),estimator:text(field('Estimator')),notes,
-    milestones:Array.from({length:6},(_,i)=>({name:str(info,'A'+(i+2)),date:date(info,'B'+(i+2)),notes:str(info,'C'+(i+2))}))};
+    brandRep:v25Detail(field('Steelhead Rep')),repPhone:text(field('Rep Phone #')),repEmail:v25Detail(field('Rep Email')),
+    contact:v25Detail(field('Client Contact')),contactEmail:v25Detail(field('Client Email')),showDates:text(field('Show Date')),showOpen,
+    clientPO:text(field('Client PO')),estimator:v25Detail(field('Estimator')),notes,
+    milestones:Array.from({length:6},(_,i)=>({name:str(info,'A'+(i+2)),date:template?'':date(info,'B'+(i+2)),notes:str(info,'C'+(i+2))}))};
   if(!details['pricedDate'])issue(info,'B10','Date Created','No priced date: person must select month and year.',false);
   if(!details['estimator'])issue(info,'','Estimator','No named estimator found in Milestones & Client Info; assignment requires review.',false);
   const revision=v25Revision(filename);
@@ -203,6 +206,15 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     } else if(inv) {row['uc']=inv['cost'];row['ur']=inv['retail'];}
     else issue(ps,'F'+pr,sku,'No usable rental price or embedded inventory rate. No price substituted.');
     w['items'].push(row);track(ps,'H'+pr,sku,val(ps,'H'+pr),'items.lines',w['items'].length-1);
+  }
+  for(let r=2;r<=Math.min(max('Rental Item Price'),237);r++){
+    const ps='Rental Item Price',qty=num(ps,'B'+r),sku=str(ps,'C'+r),cost=val(ps,'G'+r),price=val(ps,'H'+r);
+    if(qty&&sku&&sku!=='0')continue;
+    const typed=(typeof cost==='number'&&!x.Sheets[ps]?.['G'+r]?.f)||(typeof price==='number'&&!x.Sheets[ps]?.['H'+r]?.f);
+    if(!typed||!n(cost)&&!n(price))continue;
+    const name=sku&&sku!=='0'?sku:`Rental item [${ps}!G${r}]`;
+    w['items'].push({sku:name,qty:1,uc:n(cost),ur:n(price),uh:0,manualHours:true,src:'v25',rateSource:{manualCost:true,manualRetail:true,manualTotal:true},sourceInput:{totalCost:n(cost),totalPrice:n(price),qty}});
+    track(ps,'H'+r,name,price,'items.lines',w['items'].length-1);
   }
   setting('sqft_hrs',num('SH - Items','J2')); w['idd']['complex']=!!val('SH - Items','P3');
   // Repeated 21-row build blocks, material rows and the separate typed miscellaneous rows.
@@ -278,14 +290,22 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     if(/1\/2" - Pad/.test(desc))w['padOvr']=num('Flooring','A'+r);
     if(num('Flooring','A'+r))track('Flooring','G'+r,desc,val('Flooring','G'+r),'floor.rows',card['flooring'].length-1);
   }
-  for(let r=2;r<=Math.min(max('AV'),50);r++) {
-    const desc=str('AV','D'+r);if(!desc||typeof val('AV','E'+r)!=='number')continue;
-    // A line with a vendor beside it is that vendor's quote, whatever it is called ("CUSTOM quote from TST", "TST Quote").
-    // Delivery and service are ticks, not quantities: they count only when the workbook put a price beside them.
-    // A tick whose price is $0 charges nothing and must not switch on the Hub's own delivery fee (11182 R5: AV!C25 ticked by its formula, AV!H25 $0).
-    const avC=val('AV','C'+r),avH=val('AV','H'+r),qty=typeof avC==='boolean'?(avC&&typeof avH==='number'&&avH!==0?1:0):n(avC);if(/CUSTOM/i.test(desc)||str('AV','A'+r)){if(qty)w['avCx'].push({id:'av-'+r,desc,qty,cost:num('AV','E'+r),mu:num('AV','G'+r),vendor:str('AV','A'+r),quote:true});}
-    else {card['av'].push({desc,cost:num('AV','E'+r),mu:num('AV','G'+r)});w['av'][desc]=qty;}
-    if(qty)track('AV','H'+r,desc,val('AV','H'+r),'av.rows',-1);
+  const avRates=new Map<string,{desc:string;cost:number;mu:number;qty:number;quote:boolean;vendor:string;cells:{r:number;amount:unknown}[]}>();
+  for(let r=2;r<=max('AV');r++) {
+    const avC=val('AV','C'+r),avH=val('AV','H'+r),qty=typeof avC==='boolean'?(avC&&typeof avH==='number'&&avH!==0?1:0):n(avC);
+    if(!qty)continue;
+    const desc=str('AV','D'+r),cost=num('AV','E'+r),mu=num('AV','G'+r),vendor=str('AV','A'+r),quote=/CUSTOM/i.test(desc)||!!vendor;
+    if(!desc||typeof val('AV','E'+r)!=='number')continue;
+    const k=desc+'|'+cost+'|'+mu+'|'+quote;
+    const row=avRates.get(k)||{desc,cost,mu,qty:0,quote,vendor,cells:[]};row.qty+=qty;row.cells.push({r,amount:avH});avRates.set(k,row);
+  }
+  const avNames=new Map<string,number>();
+  for(const row of avRates.values()){
+    const count=(avNames.get(row.desc)||0)+1;avNames.set(row.desc,count);
+    const name=count===1?row.desc:`${row.desc} [AV!E${row.cells[0]!.r}]`;
+    if(row.quote)w['avCx'].push({id:'av-'+row.cells[0]!.r,desc:name,qty:row.qty,cost:row.cost,mu:row.mu,vendor:row.vendor,quote:true});
+    else {card['av'].push({desc:name,cost:row.cost,mu:row.mu});w['av'][name]=row.qty;}
+    track('AV','H'+row.cells[0]!.r,name,row.cells.every(c=>typeof c.amount==='number')?row.cells.reduce((a,c)=>a+n(c.amount),0):undefined,'av.rows',-1);
   }
   const fu='Furniture',fuMu=head(fu,1,/^m\/u$/i,'G'),fuAfr=head(fu,1,/AFR/i,'');
   // The newer template has a "2% Fee AFR ONLY" tick per line, which pushes the side block one column right.
@@ -332,7 +352,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     w['idd']['days'].push(day);track(id,a(idPrice),label,val(id,a(idPrice)),'idDays',w['idd']['days'].length-1);
   }
   w['job']['installStart']=w['idd']['days'].find((d:Doc)=>d['kind']==='Install')?.['date']||w['job']['showOpen'];
-  w['job']['ms']={gfx:date(info,'B3'),pre:date(info,'B4'),pay:date(info,'B5'),ship:date(info,'B6')};
+  w['job']['ms']={gfx:template?'':date(info,'B3'),pre:template?'':date(info,'B4'),pay:template?'':date(info,'B5'),ship:template?'':date(info,'B6')};
   const gs='Graphics - Print & Hanging Sign';const subMap=new Map<string,string>();
   for(let r=2;r<=22;r++) {
     const material=str(gs,'E'+r);if(!material||material==='-')continue;
@@ -352,7 +372,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
     track(gs,'V'+r,str(gs,'N'+r),val(gs,'V'+r),'gfx.rows',w['gfx'].length-1);
   }
   for(let r=2;r<=22;r++)if(num(gs,'C'+r))track(gs,'K'+r,str(gs,'E'+r),val(gs,'K'+r),'gfx.bySub',r-2);
-  w['hanging']=[{desc:'Hanging sign',l:num(gs,'O4'),w:num(gs,'O5'),hgt:num(gs,'O6'),sides:val(gs,'O7')?4:2,double:!!val(gs,'O8')}];setting('hang_double',num(gs,'R4'));setting('hang_single',num(gs,'R4'));setting('hang_mu',num(gs,'T4'));
+  w['hanging']=[{...(!x.Sheets[gs]?.['P4']?.f&&typeof val(gs,'P4')==='number'?{sourceSqft:num(gs,'P4')}:{}),desc:'Hanging sign',l:num(gs,'O4'),w:num(gs,'O5'),hgt:num(gs,'O6'),sides:val(gs,'O7')?4:2,double:!!val(gs,'O8')}];setting('hang_double',num(gs,'R4'));setting('hang_single',num(gs,'R4'));setting('hang_mu',num(gs,'T4'));
   const ls='Graphics - 3D Logos Worksheet';
   for(let r=1;r<=max(ls);r++)if(str(ls,'A'+r)==='Letter Quantity'||r===8||r===10||r===18||r===20) {
     const t=r-1; const count=num(ls,'D'+r)+num(ls,'E'+r)+num(ls,'F'+r);if(!count&&!num(ls,'C'+r))continue;
@@ -370,6 +390,8 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   }
   const categories:Record<string,string>={2:'cp',3:'rental',4:'rental',5:'rental',6:'rental',7:'floor',8:'av',9:'furn',10:'freight',11:'id',12:'graphics',13:'graphics'};
   for(let r=2;r<=13;r++) {const gr=categories[r]!;if(r!==4&&r!==5&&r!==6&&r!==13)w['disc'][gr]=num('Main','O'+r)*100;}
+  const mainNames:Record<number,string>={2:'Client Purchase',3:'Rental: SH Items',4:'Rental: New Build',5:'Rental: Labor',6:'Rental: Misc',7:'Flooring',8:'AV',9:'Furniture',12:'Graphics',13:'Hanging Sign'};
+  for(const [r,name] of Object.entries(mainNames))if(val('Main','K'+r)){w['lowmu'][name]=true;w['muVal'][name]=num('Main','L'+r);}
   // Proposal PDF: every subtotal and the total are found by their label, never by row number.
   const pdf='Proposal PDF';const pdfLabels:[number,string][]=[];
   for(let r=1;r<=max(pdf);r++){const t=str(pdf,'B'+r)||str(pdf,'A'+r);if(t)pdfLabels.push([r,t]);}
@@ -381,7 +403,7 @@ export function parseV25(bytes: Uint8Array, filename: string, engine: V25Engine)
   track('Rental Misc','F'+odcRow,'Rental ODC',val('Rental Misc','F'+odcRow),'misc.odc',0);
   track('Rental Labor','G14','Onsite subtotal',val('Rental Labor','G14'),'labor.onsiteSubtotal',0);
   const targets:Record<string,number>={};
-  const sections:Record<string,number>={Rental:pdfRow(/rental package.*subtotal/i,0),'Client Purchase':pdfRow(/rental package.*subtotal/i,1),Graphics:pdfRow(/^graphics production subtotal/i),AV:pdfRow(/^audio\/visual.*subtotal/i),Flooring:pdfRow(/^flooring subtotal/i),Furniture:pdfRow(/^furniture subtotal/i),Transportation:pdfRow(/^transportation subtotal/i),'I&D':pdfRow(/^installation & dismantle subtotal/i),GC:pdfRow(/^(gc services )?subtotal$/i)};
+  const sections:Record<string,number>={Rental:pdfRow(/rental package.*subtotal/i,0),'Client Purchase':pdfRow(/rental package.*subtotal/i,1),Graphics:pdfRow(/^graphics production subtotal/i),AV:pdfRow(/^audio\/visual.*subtotal/i),Flooring:pdfRow(/^flooring subtotal/i),Furniture:pdfRow(/^furniture subtotal/i),Transportation:pdfRow(/^transportation subtotal/i),'I&D':pdfRow(/^installation & dismantle subtotal/i),GC:pdfLabels.find(([r,t])=>/^gc services subtotal$/i.test(t)||/^subtotal$/i.test(t)&&/\b(?:gc|general (?:contractor|conditions))\b/i.test(pdfLabels.filter(([h,v])=>h<r&&/^\d+(?:\.\d+)?\)|^(?:gc|general (?:contractor|conditions))\b/i.test(v)).at(-1)?.[1]||''))?.[0]||0};
   for(const [cat,row] of Object.entries(sections)){targets[cat]=row?num(pdf,'F'+row):0;if(!row&&cat!=='GC')moved.push({sheet:pdf,what:cat+' subtotal line'});}
   const pdfSub=pdfRow(/^subtotal \(all sections\)/i);if(!pdfSub)moved.push({sheet:pdf,what:'Subtotal (All Sections) line'});
   const mainDisc=rowOf('Main','T',/^total dis\w*ount applied/i,10,1,40),mainTax=rowOf('Main','T',/^total est\. taxes/i,11,1,40);

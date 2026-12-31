@@ -72,7 +72,7 @@ describe('reader follows headings and labels, not fixed cells', () => {
       expect(report.blocked).toBe('');
     }
   });
-  it('a workbook with no issued total, or one the Hub is more than 5% away from, is blocked and can never be imported', async () => {
+  it('no issued total is refused; more than 5% imports locked at its issued total with a review tag', async () => {
     const engine = await startEngine('2026-12-29', {});
     const zero = parsePastFile(book(transportNew, proposal(150, 0)), 'zero.xlsx', engine);
     expect(zero.report.status).toBe(V25_BLOCKED); expect(zero.report.blocked).toContain('Not a finished V2.5 workbook');
@@ -80,16 +80,15 @@ describe('reader follows headings and labels, not fixed cells', () => {
     const none = parsePastFile(book(transportNew, proposal(null, 0)), 'none.xlsx', engine);
     expect(none.report.blocked).toContain('No Total investment line');
     const far = parsePastFile(book(transportNew, proposal(150, 2500)), 'far.xlsx', engine);
-    expect(far.report.status).toBe(V25_BLOCKED); expect(far.report.blocked).toContain('more than 5%');
-    expect(() => makePastRecord(far, 'p', 'w', 'Signed', '', '2026-12')).toThrow(V25_BLOCKED);
+    expect(far.report.blocked).toBe('');const rec=makePastRecord(far, 'p', 'w', 'Signed', '', '2026-12');expect(rec.workbook['past']['ratesToReview']).toBe(true);expect(rec.workbook['issuedValues']['investment']).toBe(2500);expect(rec.workbook['version']['status']).toBe('Issued');
     const near = parsePastFile(book(transportNew, proposal(150, 2600)), 'near.xlsx', engine);
     expect(near.report.blocked).toBe(''); expect(near.report.status).toBe('Needs review');
   });
-  it('blocking rules: $0 or missing total, or more than 5% apart; anything smaller stays reviewable', () => {
+  it('blocking rules: $0 or missing total only; any math variance stays importable', () => {
     expect(v25Blocked(0, 3442685.37)).toContain('Not a finished V2.5 workbook');
     expect(v25Blocked(0, 0, false)).toContain('No Total investment line');
-    expect(v25Blocked(100000, 105000.01)).toContain('more than 5%');
-    expect(v25Blocked(100000, 94999.99)).toContain('more than 5%');
+    expect(v25Blocked(100000, 105000.01)).toBe('');
+    expect(v25Blocked(100000, 94999.99)).toBe('');
     expect(v25Blocked(100000, 105000)).toBe('');
     expect(v25Blocked(281110.17, 281110.17)).toBe('');
   });
@@ -147,12 +146,12 @@ describe('Import past jobs window', () => {
   });
   it('readable new revisions are ready without selection or an outcome', () => {
     const run=hub();
-    expect(run("pastImportReady({status:'Ready',selected:false,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
-    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
-    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12',futureShow:true})")).toBe(false);
-    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',futureShow:true})")).toBe(true);
-    expect(run("pastImportReady({status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',error:'Unreadable'})")).toBe(false);
-    expect(run("pastImportHint({rows:[{status:'Ready',pricedMonth:'2026-12',outcome:''}]})")).toBe('');
+    expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:false,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
+    expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12'})")).toBe(true);
+    expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Signed',pricedMonth:'2026-12',futureShow:true})")).toBe(false);
+    expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',futureShow:true})")).toBe(true);
+    expect(run("pastImportReady({details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',selected:true,outcome:'Lost',pricedMonth:'2026-12',error:'Unreadable'})")).toBe(false);
+    expect(run("pastImportHint({rows:[{details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',pricedMonth:'2026-12',outcome:''}]})")).toBe('');
   });
   it('keeps added files, and a read finishing after close cannot repopulate a new window', async () => {
     const run=hub();
@@ -164,11 +163,11 @@ describe('Import past jobs window', () => {
     run("pastClose();S.drawer='new';S.newStep='past';S.past={rows:[]};window.finishRead([])");await pending;
     expect(run('S.past.rows.length')).toBe(0);
   });
-  it('releases stored bytes on remove, close and successful import without rereading a native file',async()=>{
+  it('retains bytes for Undo on removal and releases them on close and successful import',async()=>{
     const run=hub();run("render=()=>{};S.past={rows:[{bytes:new Uint8Array([1]),filename:'one.xlsx'}]};window.row=S.past.rows[0];pastRemove(0)");
-    expect(run('window.row.bytes')).toBeUndefined();expect(run('S.past.rows.length')).toBe(0);
+    expect(run('Array.from(window.row.bytes)')).toEqual([1]);expect(run('S.past.rows.length')).toBe(0);run('pastUndoGo()');expect(run('S.past.rows[0]===window.row')).toBe(true);run('pastClose()');expect(run('window.row.bytes')).toBeUndefined();
     run("S.past={rows:[{bytes:new Uint8Array([2])}]};window.row=S.past.rows[0];pastClose()");expect(run('window.row.bytes')).toBeUndefined();
-    run("S.past={rows:[{bytes:new Uint8Array([3]),filename:'three.xlsx',selected:true,status:'Ready',outcome:'Lost',pricedMonth:'2026-12'}]};window.row=S.past.rows[0];window.EH_past={call:async(input,files)=>{window.upload=files;return {imported:1}}}");
+    run("S.past={rows:[{bytes:new Uint8Array([3]),filename:'three.xlsx',details:{jobNumber:'3',client:'Test',show:'Show',width:20,depth:20},selected:true,status:'Ready',outcome:'Lost',pricedMonth:'2026-12'}]};window.row=S.past.rows[0];window.EH_past={call:async(input,files)=>{window.upload=files;return {imported:1}}}");
     await run('pastImport()');expect(run('window.upload[0].filename')).toBe('three.xlsx');expect(run('Array.from(window.upload[0].bytes)')).toEqual([3]);expect(run('window.row.bytes')).toBeUndefined();
   });
   it('starts capture before the first render and resets the file input after reading',async()=>{
@@ -176,9 +175,9 @@ describe('Import past jobs window', () => {
     await run("pastRead([],window.input)");expect(run('window.order[0]')).toBe('capture');expect(run('window.input.value')).toBe('');expect(run("'file' in S.past.rows[0]")).toBe(false);
   });
   it('the toolbar uses singular file and states the missing outcome or selection',()=>{
-    const run=hub();expect(run("pastCount({rows:[{status:'Ready',outcome:'',pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready · 1 without an outcome');
-    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:false,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready');
-    expect(run("pastCount({rows:[{status:'Ready',outcome:'Lost',selected:true,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready');
+    const run=hub();expect(run("pastCount({rows:[{details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',outcome:'',pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready · 1 without an outcome');
+    expect(run("pastCount({rows:[{details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',outcome:'Lost',selected:false,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready');
+    expect(run("pastCount({rows:[{details:{jobNumber:'1',client:'Test',show:'Show',width:20,depth:20},status:'Ready',outcome:'Lost',selected:true,pricedMonth:'2026-12'}]})")).toBe('1 file · 1 job · 1 ready');
   });
 });
 

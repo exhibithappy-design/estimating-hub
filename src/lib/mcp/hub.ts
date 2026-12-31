@@ -52,6 +52,7 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     reasons,
     viewed,
     rooms,
+    pastReviews,
   ] = await Promise.all([
     db.from("profiles").select("user_id,name,email"),
     db.from("user_roles").select("user_id,role"),
@@ -69,6 +70,7 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     db.from("time_off_reasons").select("time_off_id,reason"),
     db.from("view_time").select("workbook_id,entries").eq("dataset", "live"),
     db.from("rooms").select("confirmed,version_id:body->pub->>wbId"),
+    db.from("past_job_reviews").select("workbook_id,issue_key").eq("issue_key","rates-to-review"),
   ]);
   const failed = [
     profiles,
@@ -83,6 +85,7 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     reasons,
     viewed,
     rooms,
+    pastReviews,
   ].find((r) => r.error);
   if (failed?.error) {
     console.error("[mcp] read failed", failed.error.message);
@@ -175,6 +178,7 @@ export async function openHub(ctx: ToolContext, dataset: Dataset = "live"): Prom
     [STORE_KEY]: JSON.stringify(blob),
     [ME_KEY]: JSON.stringify(mergeMe(null, state.self)),
     "eh-ef-sync": JSON.stringify(ef),
+    "eh-past-reviews": JSON.stringify(pastReviews.data||[]),
     // When each show and version was last saved: the openings check reads the newest of the queue's.
     "eh-queue-at": JSON.stringify(queueSavedAt(projects.data, workbooks.data)),
     "eh-pnames": JSON.stringify(

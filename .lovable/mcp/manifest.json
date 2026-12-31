@@ -19,7 +19,7 @@
       {
         "name": "import_past_jobs",
         "title": "Import past jobs",
-        "description": "Review 1–25 original V2.5 XLSX files encoded as base64, preserving issued line values and frozen historical rates. Outcome is optional: omitted means Not set; no outcome is assumed. Workbooks whose show date is in the future can only be imported as Lost or Archived, never Signed. A matched active team member is prefilled from the file last editor; estimator remains optional. Date Created is the priced date; give signedDate only when the person knows it, otherwise the job reads Signed date not recorded. Live data only, no notifications. Dry run first, then identical arguments with preview_id and dry_run false within 15 minutes.",
+        "description": "Review 1–25 original V2.5 XLSX files encoded as base64, preserving issued line values and frozen historical rates. Outcome is optional: omitted means Not set; no outcome is assumed. Workbooks whose show date is in the future can only be imported as Lost or Archived, never Signed. A matched active team member is prefilled from the file last editor; estimator remains optional. Date Created is the priced date; give signedDate only when the person knows it, otherwise the job reads Signed date not recorded. Missing job number, client, booth size or priced month needs an answer; use details to supply corrections. Show is optional. Variance never blocks import; more than 5% is tagged Rates to review and kept out of repricing and Comparables until cleared in the Hub. Live data only, no notifications. Dry run first, then identical arguments with preview_id and dry_run false within 15 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false
@@ -62,6 +62,29 @@
                   },
                   "estimator": {
                     "type": "string"
+                  },
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "jobNumber": {
+                        "type": "string"
+                      },
+                      "client": {
+                        "type": "string"
+                      },
+                      "show": {
+                        "type": "string"
+                      },
+                      "width": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "depth": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "selected": {
                     "type": "boolean"

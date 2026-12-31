@@ -91,3 +91,5 @@ use the editor.
 - Imported job details change only through `update_past_job_details`, with internal role checks and owner-context trigger guards; Archive shares the engine outcome rules. Why: direct updates must never alter historical prices or bypass Not set metrics.
 
 - Version and past-job deletion/restoration, live version metadata and past renders use protected atomic hub_delete_restore, never legacy save or MCP writes. Expiry runs daily; ordinary reads filter tombstones, restore reads are role-gated. Why: retain immutable issued pricing and prevent stale browsers restoring deleted data.
+
+- Past-import variance tags never block readable files; clearance uses `past_job_reviews`, role-checked and audited, gating Comparables/repricing without changing issued data. Why: history stays locked.

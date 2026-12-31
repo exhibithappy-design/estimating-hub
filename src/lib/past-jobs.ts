@@ -9,6 +9,8 @@ export const roundMoney=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export const excelCents=(n:number)=>Math.round(Number((n*100).toPrecision(15)))/100;
 export const SIGNED_NOT_RECORDED='Signed date not recorded';
 export const SECTIONS=['Rental','Client Purchase','Graphics','AV','Flooring','Furniture','Transportation','I&D'] as const;
+export const PAST_RATES_REVIEW='rates-to-review';
+export function pastMissingDetails(d:PastDoc,month=''){return [!String(d['jobNumber']||'').trim()?'jobNumber':'',!String(d['client']||'').trim()?'client':'',!(Number(d['width'])>0&&Number(d['depth'])>0)?'size':'',!/^\d{4}-(0[1-9]|1[0-2])$/.test(month||String(d['pricedMonth']||''))?'pricedMonth':''].filter(Boolean);}
 export const pastRole=(role:string)=>role==='Admin'||role==='Estimator';
 export function issuedV25(p:V25Parsed,engine:V25Engine,today?:string) {
   const w=engine.clone(p.workbook), card=engine.clone(p.card);
@@ -20,7 +22,7 @@ export function issuedV25(p:V25Parsed,engine:V25Engine,today?:string) {
   w['issuedValues']={...(onsite?.workbook!=null?{onsite:roundMoney(onsite.workbook)}:{}),...(odc?.workbook!=null?{odc:roundMoney(odc.workbook)}:{}),sections,subtotal:excelCents(t['Subtotal']??0),discounts:excelCents(t['Discounts']??0),tax:excelCents(t['Tax']??0),investment:excelCents(t['Investment']??0)};
   const onsiteDiff=math.lineDifferences.find(l=>l['path']==='labor.onsiteSubtotal');
   const formulaFlag=onsiteDiff ? (p.details['jobNumber']==='10534'&&p.revision===0?FORMULA_ERROR:`Workbook formula error: onsite subtotal as issued differs from the entered day charges by $${onsiteDiff['difference']}. Repricing uses the Hub's math.`):'';
-  w['past']={revision:p.revision,filename:p.filename,pricedMonth:p.details['pricedMonth'],pricedDate:p.details['pricedDate']||'',signedDate:'',formulaFlag,outcome:''};
+  w['past']={revision:p.revision,filename:p.filename,pricedMonth:p.details['pricedMonth'],pricedDate:p.details['pricedDate']||'',signedDate:'',formulaFlag,outcome:'',ratesToReview:Math.abs(math.categories.find(c=>c.category==='Investment')?.difference||0)/(p.targets['Investment']||1)>0.05};
   // Raw cells remain in the private source XLSX; keep commercial rows and source line evidence on the version.
   delete card['referenceSheets']; w['frozenCard']=card; w['rcv']=card['name'];
   w['v25Source']={filename:p.filename,revision:p.revision,details:p.details,lines:p.lines};
@@ -30,7 +32,7 @@ export function issuedV25(p:V25Parsed,engine:V25Engine,today?:string) {
   return {workbook:w,card,report:{...report,hubMath:math.categories,formulaFlag,blocked:math.blocked,futureShow,futureNotice:futureShow?V25_FUTURE_SHOW:'',status:math.status}};
 }
 /** The total row of a review: as issued, or the Hub's own math when the file did not read properly, so the reason and the numbers agree. */
-export function pastTotals(report:ReturnType<typeof issuedV25>['report']){const pick=(list:{category:string;workbook:number;hub:number;difference:number}[])=>list.find(c=>c.category==='Investment');const t=report.blocked?pick(report.hubMath):pick(report.categories);return {workbookTotal:t?.workbook,hubTotal:t?.hub,difference:t?.difference};}
+export function pastTotals(report:ReturnType<typeof issuedV25>['report']){const pick=(list:{category:string;workbook:number;hub:number;difference:number}[])=>list.find(c=>c.category==='Investment');const t=pick(report.hubMath);return {workbookTotal:t?.workbook,hubTotal:t?.hub,difference:t?.difference};}
 export function parsePastFile(bytes:Uint8Array,filename:string,engine:V25Engine,today?:string) {
   const parsed=parseV25(bytes,filename,engine);const issued=issuedV25(parsed,engine,today);
   return {parsed,...issued};
@@ -43,6 +45,7 @@ export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,w
   if(file.report.blocked)throw new Error(`${V25_BLOCKED}. ${file.report.blocked}`);
   if(!['','Signed','Lost','Archived'].includes(outcome))throw new Error('Invalid past job outcome.');
   if((file.report.futureShow||v25IsFutureShow(String(file.parsed.details['showOpen']||''),today))&&outcome==='Signed')throw new Error(`${V25_FUTURE_SHOW} Future shows can only be imported as Lost or Archived, never Signed.`);
+  if(pastMissingDetails(file.parsed.details,month).length)throw new Error('Add job number, client, booth size and priced month.');
   if(!/^\d{4}-\d{2}$/.test(month||file.parsed.details['pricedMonth']))throw new Error('Pick the priced month and year.');
   if(signedDate&&!/^\d{4}-\d{2}-\d{2}$/.test(signedDate))throw new Error('Enter the signed date as a full date, or leave it empty.');
   const p=historicalProject(file.parsed,id,estimator,month),w=structuredClone(file.workbook);
@@ -57,6 +60,7 @@ export function makePastRecord(file:ReturnType<typeof parsePastFile>,id:string,w
   return {project:p,workbook:w};
 }
 export function repriceWorkbook(source:PastDoc,card:PastDoc,version:string,engine:V25Engine) {
+  if(source['past']?.['ratesToReview'])throw new Error('Clear Rates to review on the past job before repricing.');
   const w=engine.clone(source);delete w['past'];delete w['frozenCard'];delete w['issuedValues'];delete w['priced'];delete w['signedAt'];delete w['issuedAt'];delete w['importDifferences'];
   w['rcv']=version;w['version']={phase:'C&C',round:1,status:'Draft'};
   for(const row of w['items']||[]) {

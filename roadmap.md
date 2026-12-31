@@ -58,3 +58,10 @@ Workbook phone limitations inspected, not rebuilt: Main (980px), Steelhead Items
 - [x] Planned hours and qPlan data removed from the published copy; CAPACITY_FORMAT 4.
 - [x] Tests: same days on Calendar and Gantt, hours unchanged, no planned hours in the copy.
 - [ ] Not published, as asked. The saved copy is remade on the first check after publishing.
+
+# Approved past-job import rebuild
+- [x] Real 10899/10942 parser fixes and zero-variance acceptance; no live pricing changes.
+- [x] Shared browser/server/MCP acceptance, detail correction, rates-review protection and audited clearance.
+- [x] Approved dialog: empty, reading, bulk mixed/ready/details, single ready/missing/refused, imported; neutral controls and undo.
+- [x] Real-workbook and regression tests: 585 passed, 3 skipped; build OK. All states in light/dark at 1280/1440 and phone; isolated Import, month/year, outcome, missing details and Undo exercised, zero live writes. Stored 11182 and 11200 issued totals unchanged; original XLSX files unavailable for those two.
+- [x] Ready to commit only; do not publish.
